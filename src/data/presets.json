@@ -1,0 +1,526 @@
+{
+  "version": 1,
+  "generated": "2026-12-17",
+  "default_dpi": 300,
+  "unverified_reminder": "Entries with verified=false contain values we could not confirm on an official page. Check before release.",
+  "presets": [
+    {
+      "id": "us-passport",
+      "label": "US Passport (2×2 in)",
+      "label_th": "พาสปอร์ตสหรัฐฯ (2×2 นิ้ว)",
+      "country": "US",
+      "document": "passport",
+      "width_mm": 50.8,
+      "height_mm": 50.8,
+      "head_height_pct": [
+        49.2,
+        68.9
+      ],
+      "head_height_mm": [
+        25,
+        35
+      ],
+      "eye_line_from_bottom_pct": [
+        55.1,
+        68.9
+      ],
+      "eye_line_from_bottom_mm": [
+        28,
+        35
+      ],
+      "background_colors": [
+        "#FFFFFF",
+        "#F8F8F2"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "no",
+      "glasses_allowed": false,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": true,
+      "source_url": "https://travel.state.gov/content/travel/en/passports/requirements/photos.html",
+      "notes": "Official page: 'Submit the original, unchanged photo' and no software, apps or filters. Background must be white or off-white. Eye-line range comes from the State Dept visa composition template (same 2x2 photo); the passport page itself gives none. Off-white hex is our approximation.",
+      "notes_th": "หน้าทางการระบุว่าต้องส่ง \"รูปต้นฉบับที่ไม่ผ่านการแก้ไข\" ห้ามใช้ซอฟต์แวร์ แอป หรือฟิลเตอร์ พื้นหลังต้องเป็นสีขาวหรือขาวนวล ช่วงระดับตามาจากแม่แบบรูปวีซ่าของกระทรวงการต่างประเทศสหรัฐฯ (รูป 2×2 นิ้วแบบเดียวกัน) เพราะหน้าพาสปอร์ตไม่ได้ระบุไว้ ค่าสีขาวนวลเป็นค่าประมาณของเรา",
+      "dpi": 300,
+      "width_px": 600,
+      "height_px": 600
+    },
+    {
+      "id": "us-visa",
+      "label": "US Visa (2×2 in / digital 600–1200 px)",
+      "label_th": "วีซ่าสหรัฐฯ (2×2 นิ้ว / ดิจิทัล 600–1200 px)",
+      "country": "US",
+      "document": "visa",
+      "width_mm": 50.8,
+      "height_mm": 50.8,
+      "head_height_pct": [
+        50,
+        69
+      ],
+      "head_height_mm": [
+        25,
+        35
+      ],
+      "eye_line_from_bottom_pct": [
+        56,
+        69
+      ],
+      "eye_line_from_bottom_mm": [
+        28,
+        35
+      ],
+      "background_colors": [
+        "#FFFFFF",
+        "#F8F8F2"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "no",
+      "glasses_allowed": false,
+      "max_file_kb": 240,
+      "digital": {
+        "format": "jpeg",
+        "min_px": [
+          600,
+          600
+        ],
+        "max_px": [
+          1200,
+          1200
+        ],
+        "aspect": "1:1",
+        "color": "sRGB 24-bit",
+        "max_compression": "20:1"
+      },
+      "verified": true,
+      "source_url": "https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos/photo-composition-template.html",
+      "notes": "Digital upload: square JPEG 600x600 to 1200x1200 px, max 240 kB (digital-image-requirements page). Head 50-69% and eye 56-69% of image height are the official digital ranges. Glasses not allowed since 1 Nov 2016. TODO verify background wording on the main visa photo page.",
+      "notes_th": "ไฟล์ดิจิทัล: JPEG สี่เหลี่ยมจัตุรัส 600×600 ถึง 1200×1200 px ไม่เกิน 240 KB ขนาดศีรษะ 50–69% และระดับตา 56–69% ของความสูงรูปเป็นช่วงทางการสำหรับไฟล์ดิจิทัล ห้ามสวมแว่นตั้งแต่ 1 พ.ย. 2016 ยังต้องตรวจสอบข้อความเรื่องพื้นหลังในหน้ารูปวีซ่าหลัก",
+      "dpi": 300,
+      "width_px": 600,
+      "height_px": 600
+    },
+    {
+      "id": "uk-passport-print",
+      "label": "UK Passport (printed, 35×45 mm)",
+      "label_th": "พาสปอร์ตสหราชอาณาจักร (แบบพิมพ์ 35×45 มม.)",
+      "country": "GB",
+      "document": "passport",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        64.4,
+        75.6
+      ],
+      "head_height_mm": [
+        29,
+        34
+      ],
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#E6E6E6",
+        "#F2F2F2",
+        "#F3EDDC"
+      ],
+      "default_background": "#EBEBEB",
+      "digital_edits_allowed": "no",
+      "glasses_allowed": null,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": true,
+      "source_url": "https://www.gov.uk/government/publications/passport-photos-guide-for-photographers/guidance-for-photographers",
+      "notes": "Head measured chin to crown (top of head, not top of hair). Background: plain light grey or cream; 5-10% grey recommended (hex values are our approximation of 5-10% grey). Photos must not be manipulated; digital enhancement not acceptable. Eye line not specified. TODO check current glasses rule on gov.uk.",
+      "notes_th": "วัดศีรษะจากคางถึงยอดศีรษะ (ยอดศีรษะ ไม่ใช่ยอดผม) พื้นหลังเรียบสีเทาอ่อนหรือสีครีม แนะนำเทา 5–10% (ค่าสีเป็นค่าประมาณของเรา) ห้ามตกแต่งรูปหรือปรับแต่งด้วยดิจิทัล ไม่ได้กำหนดระดับตา ยังต้องตรวจสอบกฎเรื่องแว่นตาล่าสุดบน gov.uk",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    },
+    {
+      "id": "uk-passport-digital",
+      "label": "UK Passport (online application)",
+      "label_th": "พาสปอร์ตสหราชอาณาจักร (ยื่นออนไลน์)",
+      "country": "GB",
+      "document": "passport",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": null,
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#E6E6E6",
+        "#F3EDDC"
+      ],
+      "default_background": "#EBEBEB",
+      "digital_edits_allowed": "no",
+      "glasses_allowed": null,
+      "max_file_kb": 10240,
+      "min_file_kb": 50,
+      "digital": {
+        "format": "jpeg",
+        "min_px": [
+          600,
+          750
+        ],
+        "max_px": null,
+        "aspect": null,
+        "crop": "do_not_crop"
+      },
+      "verified": true,
+      "source_url": "https://www.gov.uk/photos-for-passports/digital-photo-rules",
+      "notes": "IMPORTANT: gov.uk says 'Do not crop your photo - it will be done for you' and the photo must be 'unaltered by computer software'. The app should export the original framing (head, shoulders, upper body) without cropping, background replacement or adjustments. Min 600x750 px, 50 KB to 10 MB, taken in the last month. width/height_mm here are placeholders only.",
+      "notes_th": "สำคัญ: gov.uk ระบุว่า \"อย่าครอปรูป ระบบจะครอปให้\" และรูปต้อง \"ไม่ผ่านการแก้ไขด้วยซอฟต์แวร์\" แอปจะบันทึกรูปตามต้นฉบับ (ศีรษะ ไหล่ และลำตัวช่วงบน) โดยไม่ครอป ไม่เปลี่ยนพื้นหลัง และไม่ปรับแต่ง ขนาดอย่างน้อย 600×750 px ไฟล์ 50 KB ถึง 10 MB และต้องถ่ายภายใน 1 เดือน ค่ามิลลิเมตรของรายการนี้เป็นค่าสมมติเท่านั้น",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    },
+    {
+      "id": "schengen-visa",
+      "label": "Schengen Visa (35×45 mm)",
+      "label_th": "วีซ่าเชงเก้น (35×45 มม.)",
+      "country": "EU",
+      "document": "visa",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        71.1,
+        80.0
+      ],
+      "head_height_mm": [
+        32,
+        36
+      ],
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "eye_to_chin_min_mm": 13,
+      "background_colors": [
+        "#FFFFFF",
+        "#EBEBEB"
+      ],
+      "default_background": "#EBEBEB",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": null,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://mzv.gov.cz/jnp/en/information_for_aliens/supporting_documents_overview/photo.html",
+      "extra_sources": [
+        "https://hongkong.diplo.de/resource/blob/2572988/11fbf86d05a1668f0488a650e7d50aa6/biometric-passport-photos-d-e-data.pdf"
+      ],
+      "notes": "Requirements are set per member state/consulate; there is no single EU page we could verify. Czech MFA: 35x45 mm, eye-to-chin at least 13 mm. German mission: face chin to hairline 32-36 mm (hairline, not crown), background 'one colour and bright'. TODO pick the target consulate and verify; TODO confirm whether digital background replacement is allowed (ICAO-style rules usually forbid alteration).",
+      "notes_th": "แต่ละประเทศหรือสถานกงสุลกำหนดเอง ไม่มีหน้ากลางของ EU ที่เราตรวจสอบได้ กระทรวงการต่างประเทศเช็ก: 35×45 มม. ระยะตาถึงคางอย่างน้อย 13 มม. สถานทูตเยอรมนี: คางถึงแนวไรผม 32–36 มม. (แนวไรผม ไม่ใช่ยอดศีรษะ) พื้นหลัง \"สีเดียวและสว่าง\" ยังต้องเลือกสถานกงสุลที่จะยื่นและตรวจสอบ รวมถึงยืนยันว่าเปลี่ยนพื้นหลังแบบดิจิทัลได้หรือไม่ (กฎแบบ ICAO มักห้ามแก้ไขรูป)",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    },
+    {
+      "id": "th-visa",
+      "label": "Thailand Visa (3.5×4.5 cm)",
+      "label_th": "วีซ่าไทย (3.5×4.5 ซม.)",
+      "country": "TH",
+      "document": "visa",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        65,
+        75
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#F8F8F2"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://image.mfa.go.th/mfa/0/nrpgTpGLMX/Checklist_Feb_2022/SMART_Visa_18_Feb_2022.pdf",
+      "extra_sources": [
+        "https://singapore.thaiembassy.org/en/page/photograph-specifications-e-visa"
+      ],
+      "notes": "MFA checklist: 3.5 x 4.5 cm, plain white or off-white background, taken within 6 months. Royal Thai Embassy Singapore e-visa page: head about 70% of photo height (head_height_pct 65-75 is OUR tolerance around 70%, not official). TODO verify e-visa pixel and file-size limits (in a linked PDF we could not read).",
+      "notes_th": "รายการเอกสารของกระทรวงการต่างประเทศ: 3.5×4.5 ซม. พื้นหลังสีขาวหรือขาวนวลเรียบ ถ่ายภายใน 6 เดือน หน้า e-visa ของสถานเอกอัครราชทูตไทยในสิงคโปร์: ศีรษะประมาณ 70% ของความสูงรูป (ช่วง 65–75% เป็นค่าเผื่อของเรารอบ 70% ไม่ใช่ค่าทางการ) ยังต้องตรวจสอบขนาดพิกเซลและขนาดไฟล์ของ e-visa (อยู่ใน PDF ที่เราเปิดอ่านไม่ได้)",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    },
+    {
+      "id": "cn-visa",
+      "label": "China Visa (33×48 mm)",
+      "label_th": "วีซ่าจีน (33×48 มม.)",
+      "country": "CN",
+      "document": "visa",
+      "width_mm": 33,
+      "height_mm": 48,
+      "head_height_pct": [
+        58.3,
+        68.8
+      ],
+      "head_height_mm": [
+        28,
+        33
+      ],
+      "head_width_mm": [
+        15,
+        22
+      ],
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": true,
+      "source_url": "https://visaforchina.cn/SGP2_EN/generalinformation/news/282849.shtml",
+      "notes": "Head width 15-22 mm, height 28-33 mm, white background with no border, natural tone, not over/under exposed or distorted. Thick-rimmed, tinted or glare glasses not allowed. TODO verify top-margin rule and online (COVA) digital pixel/file limits.",
+      "notes_th": "ความกว้างศีรษะ 15–22 มม. ความสูง 28–33 มม. พื้นหลังสีขาวไม่มีขอบ สีผิวเป็นธรรมชาติ ไม่สว่างหรือมืดเกินไป และไม่บิดเบี้ยว ห้ามแว่นกรอบหนา แว่นสี หรือแว่นที่สะท้อนแสง ยังต้องตรวจสอบกฎระยะขอบบนและขนาดพิกเซล/ไฟล์สำหรับยื่นออนไลน์ (COVA)",
+      "dpi": 300,
+      "width_px": 390,
+      "height_px": 567
+    },
+    {
+      "id": "jp-visa",
+      "label": "Japan Visa (45×45 mm)",
+      "label_th": "วีซ่าญี่ปุ่น (45×45 มม.)",
+      "country": "JP",
+      "document": "visa",
+      "width_mm": 45,
+      "height_mm": 45,
+      "head_height_pct": null,
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": null,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://www.mumbai.in.emb-japan.go.jp/en/visa/photo.html",
+      "notes": "Embassy of Japan in India: 45 x 45 mm, no border, plain white background, front-facing, no hat, taken within 6 months. Head size not specified. Size varies by embassy (some ask 35x45 or 45x35 mm). TODO confirm for the user's embassy; consider a 35x45 variant.",
+      "notes_th": "สถานทูตญี่ปุ่นในอินเดีย: 45×45 มม. ไม่มีขอบ พื้นหลังสีขาวเรียบ หันหน้าตรง ไม่สวมหมวก ถ่ายภายใน 6 เดือน ไม่ได้กำหนดขนาดศีรษะ ขนาดต่างกันตามสถานทูต (บางแห่งขอ 35×45 หรือ 45×35 มม.) โปรดตรวจสอบกับสถานทูตที่คุณยื่น",
+      "dpi": 300,
+      "width_px": 531,
+      "height_px": 531
+    },
+    {
+      "id": "th-1in",
+      "label": "1-inch photo (2.5×3 cm)",
+      "label_th": "รูป 1 นิ้ว (2.5×3 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 25,
+      "height_mm": 30,
+      "head_height_pct": [
+        60,
+        75
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://joelin.cc/th/p/200023",
+      "extra_sources": [
+        "https://thaigraph.com/th/sizes/id-photo/"
+      ],
+      "notes": "Thai shop convention, not a government standard; sizes differ between sources. Most common 1-inch size. Head range and blue hex are our guesses. Check the receiving organization's form.",
+      "notes_th": "ขนาดตามธรรมเนียมร้านถ่ายรูปในไทย ไม่ใช่มาตรฐานราชการ แต่ละแหล่งระบุไม่ตรงกัน เป็นขนาด 1 นิ้วที่พบบ่อยที่สุด ช่วงขนาดศีรษะและค่าสีฟ้าเป็นค่าที่เราคาดเอง โปรดตรวจสอบกับแบบฟอร์มของหน่วยงานที่รับรูป",
+      "dpi": 300,
+      "width_px": 295,
+      "height_px": 354
+    },
+    {
+      "id": "th-1in-kmitl",
+      "label": "1-inch photo (2.5×3.25 cm)",
+      "label_th": "รูป 1 นิ้ว (2.5×3.25 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 25,
+      "height_mm": 32.5,
+      "head_height_pct": [
+        60,
+        75
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://joelin.cc/th/p/200023",
+      "extra_sources": [
+        "https://thaigraph.com/th/sizes/id-photo/"
+      ],
+      "notes": "Thai shop convention, not a government standard; sizes differ between sources. Variant used by some universities (e.g. KMITL student ID guideline cites 2.5x3.25 cm). Head range and blue hex are our guesses. Check the receiving organization's form.",
+      "notes_th": "ขนาดตามธรรมเนียมร้านถ่ายรูปในไทย ไม่ใช่มาตรฐานราชการ แต่ละแหล่งระบุไม่ตรงกัน เป็นขนาดที่บางมหาวิทยาลัยใช้ (เช่น แนวทางบัตรนักศึกษา สจล. ระบุ 2.5×3.25 ซม.) ช่วงขนาดศีรษะและค่าสีฟ้าเป็นค่าที่เราคาดเอง โปรดตรวจสอบกับแบบฟอร์มของหน่วยงานที่รับรูป",
+      "dpi": 300,
+      "width_px": 295,
+      "height_px": 384
+    },
+    {
+      "id": "th-1_5in",
+      "label": "1.5-inch photo (3×4 cm)",
+      "label_th": "รูป 1.5 นิ้ว (3×4 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 30,
+      "height_mm": 40,
+      "head_height_pct": [
+        60,
+        75
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://joelin.cc/th/p/200023",
+      "extra_sources": [
+        "https://thaigraph.com/th/sizes/id-photo/"
+      ],
+      "notes": "Thai shop convention, not a government standard; sizes differ between sources. Some sources call 3.5x4.5 cm '1.5 inch' too; use the Standard 35x45 preset for that. Head range and blue hex are our guesses. Check the receiving organization's form.",
+      "notes_th": "ขนาดตามธรรมเนียมร้านถ่ายรูปในไทย ไม่ใช่มาตรฐานราชการ แต่ละแหล่งระบุไม่ตรงกัน บางแหล่งเรียก 3.5×4.5 ซม. ว่า \"1.5 นิ้ว\" เช่นกัน ถ้าต้องการขนาดนั้นให้ใช้ \"มาตรฐาน 35×45 มม.\" ช่วงขนาดศีรษะและค่าสีฟ้าเป็นค่าที่เราคาดเอง โปรดตรวจสอบกับแบบฟอร์มของหน่วยงานที่รับรูป",
+      "dpi": 300,
+      "width_px": 354,
+      "height_px": 472
+    },
+    {
+      "id": "th-2in",
+      "label": "2-inch photo (4×5.23 cm)",
+      "label_th": "รูป 2 นิ้ว (4×5.23 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 40,
+      "height_mm": 52.3,
+      "head_height_pct": [
+        60,
+        75
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://joelin.cc/th/p/200023",
+      "extra_sources": [
+        "https://thaigraph.com/th/sizes/id-photo/"
+      ],
+      "notes": "Thai shop convention, not a government standard; sizes differ between sources. Most cited 2-inch size in Thai sources. Head range and blue hex are our guesses. Check the receiving organization's form.",
+      "notes_th": "ขนาดตามธรรมเนียมร้านถ่ายรูปในไทย ไม่ใช่มาตรฐานราชการ แต่ละแหล่งระบุไม่ตรงกัน เป็นขนาด 2 นิ้วที่แหล่งข้อมูลไทยอ้างถึงบ่อยที่สุด ช่วงขนาดศีรษะและค่าสีฟ้าเป็นค่าที่เราคาดเอง โปรดตรวจสอบกับแบบฟอร์มของหน่วยงานที่รับรูป",
+      "dpi": 300,
+      "width_px": 472,
+      "height_px": 618
+    },
+    {
+      "id": "th-2in-4x6",
+      "label": "2-inch photo (4×6 cm)",
+      "label_th": "รูป 2 นิ้ว (4×6 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 40,
+      "height_mm": 60,
+      "head_height_pct": [
+        60,
+        75
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": "https://joelin.cc/th/p/200023",
+      "extra_sources": [
+        "https://thaigraph.com/th/sizes/id-photo/"
+      ],
+      "notes": "Thai shop convention, not a government standard; sizes differ between sources. Variant cited for some uses, e.g. international driving permits. Head range and blue hex are our guesses. Check the receiving organization's form.",
+      "notes_th": "ขนาดตามธรรมเนียมร้านถ่ายรูปในไทย ไม่ใช่มาตรฐานราชการ แต่ละแหล่งระบุไม่ตรงกัน เป็นขนาดที่ใช้กับบางงาน เช่น ใบขับขี่สากล ช่วงขนาดศีรษะและค่าสีฟ้าเป็นค่าที่เราคาดเอง โปรดตรวจสอบกับแบบฟอร์มของหน่วยงานที่รับรูป",
+      "dpi": 300,
+      "width_px": 472,
+      "height_px": 709
+    },
+    {
+      "id": "generic-35x45",
+      "label": "Standard 35×45 mm",
+      "label_th": "มาตรฐาน 35×45 มม.",
+      "country": null,
+      "document": "generic",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        70,
+        80
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#EBEBEB",
+        "#438EDB"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": null,
+      "digital": null,
+      "verified": false,
+      "source_url": null,
+      "notes": "General-purpose size used by many ID and student cards. Head 70-80% follows the common ICAO-style guidance, not one official source.",
+      "notes_th": "ขนาดทั่วไปที่บัตรประจำตัวและบัตรนักเรียนหลายแห่งใช้ ช่วงศีรษะ 70–80% อิงแนวทางแบบ ICAO ที่ใช้กันทั่วไป ไม่ได้มาจากแหล่งทางการแหล่งเดียว",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    }
+  ]
+}

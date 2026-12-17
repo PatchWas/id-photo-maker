@@ -1,0 +1,4 @@
+{
+  "buildCommand": "npm run fetch-models && npm run build",
+  "outputDirectory": "dist"
+}
