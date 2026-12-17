@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@theme {
+  --font-sans: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Outfit', 'Noto Sans Thai', 'Inter', system-ui, sans-serif;
+  --color-bg: light-dark(#ffffff, #0d1524);
+  --color-panel: light-dark(#f2f5fa, #16213a);
+  --color-line: light-dark(#d5dce8, #2a3858);
+  --color-ink: light-dark(#14213d, #eef2f9);
+  --color-muted: light-dark(#4d5b75, #a9b5cc);
+  --color-brand: light-dark(#2563c9, #5b93f0);
+  --color-brand-ink: #ffffff;
+  --color-band: light-dark(#2563c9, #12244a);
+  --color-accent: light-dark(#d9362b, #ff7a6e);
+  --color-ok: light-dark(#127a45, #4cc98a);
+  --color-warn: light-dark(#9a5b00, #f0b34a);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; }
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: 16px/1.55 var(--font-sans);
+  overflow-x: clip;
+}
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.1; }
+/* Thai has stacked vowels and tone marks: give lines more room */
+:lang(th) h1, :lang(th) h2, :lang(th) h3 { line-height: 1.35; }
+:lang(th) body { line-height: 1.7; }
+:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+input, select, button { font: inherit; }
+input[type='range'] { accent-color: var(--color-brand); height: 28px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* shared component classes */
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@layer components {
+  .btn-primary { @apply btn bg-brand text-brand-ink hover:brightness-110; }
+  .btn-ghost { @apply btn border border-line bg-bg text-ink hover:bg-panel; }
+  .chip {
+    @apply inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-brand-ink;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-base text-ink;
+  }
+  .card { @apply rounded-2xl border border-line bg-bg; }
+  .label { @apply text-sm font-medium text-muted; }
+}

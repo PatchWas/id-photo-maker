@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { autoFrame, frameStats, nudge, toOutput, toSource, type Markers } from '../src/lib/geometry';
+
+const m: Markers = { crown: { x: 500, y: 200 }, eyes: { x: 500, y: 420 }, chin: { x: 500, y: 700 }, roll: 0 };
+
+describe('autoFrame', () => {
+  it('puts head size and eye line in the middle of the ranges (US 2x2)', () => {
+    const spec = { W: 600, H: 600, headPct: [50, 69] as [number, number], eyePct: [56, 69] as [number, number] };
+    const f = autoFrame(m, spec);
+    const s = frameStats(f, m, 600, 600, 1000, 1400);
+    expect(s.headPct).toBeCloseTo(59.5, 5);
+    expect(s.eyePct).toBeCloseTo(62.5, 5);
+    expect(toOutput(f, 600, 600, m.eyes).x).toBeCloseTo(300, 5);
+  });
+  it('without an eye rule keeps the crown inside the frame', () => {
+    const spec = { W: 413, H: 531, headPct: [64.4, 75.6] as [number, number], eyePct: null };
+    const f = autoFrame(m, spec);
+    const s = frameStats(f, m, 413, 531, 1000, 1400);
+    expect(s.headPct).toBeCloseTo(70, 5);
+    expect(s.crownY).toBeGreaterThan(0);
+    expect(s.chinY).toBeLessThan(531);
+  });
+  it('levels a tilted head', () => {
+    const a = 0.1;
+    const tilted: Markers = { ...m, roll: a };
+    const f = autoFrame(tilted, { W: 600, H: 600, headPct: [50, 69], eyePct: null });
+    expect(f.rot).toBeCloseTo(a);
+  });
+});
+
+describe('transforms', () => {
+  it('toSource inverts toOutput', () => {
+    const f = { c: { x: 300, y: 400 }, s: 0.7, rot: 0.2 };
+    const p = { x: 123, y: 456 };
+    const back = toSource(f, 413, 531, toOutput(f, 413, 531, p));
+    expect(back.x).toBeCloseTo(p.x);
+    expect(back.y).toBeCloseTo(p.y);
+  });
+  it('nudge moves the photo by output pixels', () => {
+    const f = { c: { x: 300, y: 400 }, s: 0.5, rot: 0.3 };
+    const p = { x: 200, y: 250 };
+    const a = toOutput(f, 600, 600, p);
+    const b = toOutput(nudge(f, 10, -5), 600, 600, p);
+    expect(b.x - a.x).toBeCloseTo(10);
+    expect(b.y - a.y).toBeCloseTo(-5);
+  });
+  it('reports when the photo does not cover the frame', () => {
+    const f = { c: { x: 50, y: 50 }, s: 1, rot: 0 };
+    expect(frameStats(f, m, 600, 600, 1000, 1400).covers).toBe(false);
+  });
+});
