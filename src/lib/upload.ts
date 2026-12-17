@@ -1,0 +1,70 @@
+// Turning a picked file or camera frame into a working photo, then finding the face
+// and the background. Everything runs on the device.
+import type { AppState, Photo } from '../state';
+import { detect, preloadTools } from './detect';
+import { edgeMask } from './mask';
+import { guessMarkers } from './geometry';
+import { newCanvas } from './render';
+import { t } from '../i18n';
+
+const MAX_SIDE = 1600;
+
+export function isImageFile(file: File) {
+  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+}
+
+export async function loadImage(file: Blob): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url; // browsers apply EXIF orientation when drawing <img>
+    await img.decode();
+    return img;
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+export function toPhoto(source: CanvasImageSource, w: number, h: number, name: string): Photo {
+  const [full, fctx] = newCanvas(w, h);
+  fctx.drawImage(source, 0, 0, w, h);
+  const k = Math.min(1, MAX_SIDE / Math.max(w, h));
+  const [src, sctx] = newCanvas(Math.round(w * k), Math.round(h * k));
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(full, 0, 0, src.width, src.height);
+  return { src, full, name };
+}
+
+/** Background mask from the plain wall around the person (used when the AI model is unavailable). */
+export function plainWallMask(src: HTMLCanvasElement, tolerance: number) {
+  const k = Math.min(1, 480 / Math.max(src.width, src.height));
+  const [c, ctx] = newCanvas(Math.round(src.width * k), Math.round(src.height * k));
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  return edgeMask(ctx.getImageData(0, 0, c.width, c.height), tolerance);
+}
+
+/** Find the face and the background. `progress` gets stage targets between 0 and 1. */
+export async function analyse(photo: Photo, tolerance: number, progress: (p: number) => void): Promise<Partial<AppState>> {
+  progress(0.2);
+  const tools = await preloadTools();
+  progress(0.75);
+  // let the progress popup paint before the heavy, blocking model run
+  await new Promise((r) => setTimeout(r, 30));
+  const det = tools ? await detect(photo.src) : null;
+  progress(0.95);
+  let note: string | null = null;
+  if (!det) note = t.aiUnavailable;
+  else if (!det.markers) note = t.noFace;
+  else if (det.faces > 1) note = t.multipleFaces;
+  const markers = det?.markers ?? guessMarkers(photo.src.width, photo.src.height);
+  const mask = det?.mask ?? plainWallMask(photo.src, tolerance);
+  return {
+    photo,
+    markers,
+    markerSource: det?.markers ? 'auto' : 'guess',
+    mask,
+    note,
+    ai: det ? 'ready' : 'unavailable',
+  };
+}

@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '../i18n';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** Hide the visible title (it is still read by screen readers). */
+  hideTitle?: boolean;
+  children: ReactNode;
+  footer?: ReactNode;
+}
+
+/** Sheet that slides up from the bottom, with a drag handle (drag down or tap outside to close). */
+export default function BottomSheet({ open, onClose, title, hideTitle, children, footer }: Props) {
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(false);
+  const [drag, setDrag] = useState(0);
+  const start = useRef<number | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      opener.current = document.activeElement;
+      setMounted(true);
+      const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+      return () => cancelAnimationFrame(id);
+    }
+    setShown(false);
+    const id = setTimeout(() => setMounted(false), 260);
+    (opener.current as HTMLElement | null)?.focus?.();
+    return () => clearTimeout(id);
+  }, [open]);
+
+  useEffect(() => {
+    if (shown) panel.current?.focus();
+  }, [shown]);
+
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', k);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      removeEventListener('keydown', k);
+      document.body.style.overflow = prev;
+    };
+  }, [open, onClose]);
+
+  if (!mounted) return null;
+
+  const handle = {
+    onPointerDown: (e: React.PointerEvent) => {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      start.current = e.clientY;
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (start.current != null) setDrag(Math.max(0, e.clientY - start.current));
+    },
+    onPointerUp: () => {
+      if (drag > 90) onClose();
+      start.current = null;
+      setDrag(0);
+    },
+    onPointerCancel: () => {
+      start.current = null;
+      setDrag(0);
+    },
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center">
+      <div className={`absolute inset-0 bg-black/45 transition-opacity duration-250 ${shown ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        className="relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-[28px] bg-bg shadow-2xl outline-none transition-transform duration-250 ease-out"
+        style={{ transform: shown ? `translateY(${drag}px)` : 'translateY(100%)', transitionDuration: drag ? '0ms' : undefined }}
+      >
+        <div className="flex cursor-grab touch-none justify-center pb-1 pt-3 active:cursor-grabbing" {...handle}>
+          <button className="flex h-8 w-16 items-center justify-center rounded-full" onClick={onClose} aria-label={`${t.close} (${t.dragToClose})`}>
+            <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true">
+              <path d="M3 3l14 6 14-6" fill="none" stroke="var(--color-line)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+        <h2 className={hideTitle ? 'sr-only' : 'm-0 px-6 pb-3 text-center text-xl font-semibold'}>{title}</h2>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
+        {footer && <div className="px-5 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>{footer}</div>}
+      </div>
+    </div>
+  );
+}

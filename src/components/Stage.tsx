@@ -13,10 +13,14 @@ interface Props {
   interactive?: boolean;
   onFraming?: (f: Framing) => void;
   label?: string;
+  /** Display width in CSS px. Without it the stage fits its container. */
+  width?: number;
+  /** Rounded corners and shadow (off for the flat editor look). */
+  flat?: boolean;
 }
 
 /** Live preview of the ID photo at its true output pixels, scaled to fit, with optional guides. */
-export default function Stage({ state, spec, cut, guides, original, interactive, onFraming, label }: Props) {
+export default function Stage({ state, spec, cut, guides, original, interactive, onFraming, label, width, flat }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const { W, H } = spec;
@@ -27,10 +31,10 @@ export default function Stage({ state, spec, cut, guides, original, interactive,
     const c = canvas.current;
     if (!c || !photo || !framing) return;
     const id = requestAnimationFrame(() => {
-      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust }, original);
+      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust, markers, outfit: state.outfit }, original);
     });
     return () => cancelAnimationFrame(id);
-  }, [photo, framing, cut, bg, state.adjust, original, W, H]);
+  }, [photo, framing, cut, bg, state.adjust, state.outfit, markers, original, W, H]);
 
   // Interaction: drag to move, wheel / pinch to zoom, arrow keys to nudge.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -100,11 +104,11 @@ export default function Stage({ state, spec, cut, guides, original, interactive,
   const fs = Math.max(11, W / 26);
 
   return (
-    <div className="flex w-full flex-col items-center gap-2">
+    <div className={width ? 'flex' : 'flex w-full flex-col items-center gap-2'}>
       <div
         ref={box}
-        className={`relative w-full overflow-hidden rounded-lg shadow-[0_8px_30px_rgba(0,0,0,.18)] ring-1 ring-line ${interactive ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
-        style={{ aspectRatio: `${W} / ${H}`, maxWidth: `min(100%, calc(62dvh * ${W / H}))` }}
+        className={`relative w-full overflow-hidden ${flat ? 'ring-1 ring-black/10' : 'rounded-lg shadow-[0_8px_30px_rgba(0,0,0,.18)] ring-1 ring-line'} ${interactive ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
+        style={width ? { aspectRatio: `${W} / ${H}`, width } : { aspectRatio: `${W} / ${H}`, maxWidth: `min(100%, calc(62dvh * ${W / H}))` }}
         tabIndex={interactive ? 0 : undefined}
         role={interactive ? 'application' : 'img'}
         aria-label={label ?? (interactive ? `${t.reviewTitle}. ${t.nudgeHint}` : t.previewAlt)}

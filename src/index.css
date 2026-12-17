@@ -16,6 +16,8 @@
   --color-muted: light-dark(#4d5b75, #a9b5cc);
   --color-brand: light-dark(#2563c9, #5b93f0);
   --color-brand-ink: #ffffff;
+  --color-tint: light-dark(#e9f0ff, #1a2b4f);
+  --color-tint-ink: light-dark(#1d4fa3, #b9d0ff);
   --color-band: light-dark(#2563c9, #12244a);
   --color-accent: light-dark(#d9362b, #ff7a6e);
   --color-ok: light-dark(#127a45, #4cc98a);
@@ -56,4 +58,19 @@ input[type='range'] { accent-color: var(--color-brand); height: 28px; }
   }
   .card { @apply rounded-2xl border border-line bg-bg; }
   .label { @apply text-sm font-medium text-muted; }
+}
+
+/* Redesign helpers */
+@keyframes print-out {
+  0% { transform: translateY(30px); }
+  70% { transform: translateY(0); }
+  100% { transform: translateY(0); }
+}
+.animate-print { animation: print-out 1.6s ease-in-out infinite alternate; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.hero-bg {
+  background:
+    radial-gradient(120% 90% at 10% 0%, light-dark(#e6f0ff, #19305e) 0%, transparent 60%),
+    linear-gradient(160deg, light-dark(#d8e7ff, #142a52) 0%, light-dark(#eef4ff, #0d1524) 100%);
 }

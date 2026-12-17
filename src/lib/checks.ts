@@ -20,6 +20,8 @@ export interface CheckInput {
   bg: string | null; // replacement colour or null = original background kept
   adjustOn: boolean;
   rotated: boolean;
+  retouchOn?: boolean;
+  outfitOn?: boolean;
   srcPx?: { w: number; h: number }; // for do-not-crop exports
   fileKb: number | null;
 }
@@ -108,13 +110,13 @@ export function runChecks(i: CheckInput): Check[] {
     });
   }
 
-  const edits = !!i.bg || i.adjustOn || i.rotated;
+  const edits = !!i.bg || i.adjustOn || i.rotated || !!i.retouchOn || !!i.outfitOn;
   out.push({
     id: 'edits',
     label: t.checkEdits,
     status: !edits ? 'pass' : p.digital_edits_allowed === 'no' ? 'fail' : p.digital_edits_allowed === 'unknown' ? 'warn' : 'pass',
     detail: edits
-      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt].filter(Boolean).join(', ')}`
+      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt, i.retouchOn && t.editRetouch, i.outfitOn && t.editOutfit].filter(Boolean).join(', ')}`
       : t.noEdits,
   });
 
