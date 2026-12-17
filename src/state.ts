@@ -2,6 +2,7 @@ import type { Preset } from './lib/presets';
 import type { Framing, Markers } from './lib/geometry';
 import type { Mask } from './lib/mask';
 import type { Adjust } from './lib/render';
+import { initialOutfit, type OutfitState } from './lib/outfit';
 
 export type AiStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
 
@@ -22,8 +23,6 @@ export interface BgState {
 }
 
 export interface AppState {
-  step: number; // 0..4
-  maxStep: number;
   preset: Preset | null;
   photo: Photo | null;
   markers: Markers | null;
@@ -33,15 +32,14 @@ export interface AppState {
   framing: Framing | null;
   bg: BgState;
   adjust: Adjust;
+  outfit: OutfitState;
   ai: AiStatus;
   note: string | null;
 }
 
-export const initialAdjust: Adjust = { enabled: false, brightness: 0, contrast: 0 };
+export const initialAdjust: Adjust = { enabled: false, brightness: 0, contrast: 0, smooth: 0 };
 
 export const initialState: AppState = {
-  step: 0,
-  maxStep: 0,
   preset: null,
   photo: null,
   markers: null,
@@ -50,6 +48,7 @@ export const initialState: AppState = {
   framing: null,
   bg: { mode: 'keep', color: '#FFFFFF', softness: 3, tighten: 0, tolerance: 40 },
   adjust: initialAdjust,
+  outfit: initialOutfit,
   ai: 'idle',
   note: null,
 };

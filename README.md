@@ -34,14 +34,17 @@ manual markers if the host blocks them.
 
 ## How it works
 
-| Step | What happens | Files |
+| Screen | What happens | Files |
 |---|---|---|
-| 1 Photo type | Presets from `src/data/presets.json` (sourced, see `docs/PRESETS.md`); search, filters, custom size | `steps/PresetStep.tsx`, `lib/presets.ts` |
-| 2 Portrait | File upload / drop, live camera (`getUserMedia`), long side scaled to 1600 px for work, original kept | `steps/UploadStep.tsx` |
-| 2→3 Detection | Face Landmarker gives eyes (iris), chin, forehead, tilt; segmenter mask gives the crown (top of hair). No AI → default markers the user drags | `lib/detect.ts`, `components/MarkerEditor.tsx` |
-| 3 Size & background | `autoFrame` puts head height and eye line in the middle of the preset ranges; drag / pinch / wheel / arrow keys to nudge; background keep or replace with softness + tighten edge controls; before/after | `lib/geometry.ts`, `lib/mask.ts`, `components/Stage.tsx` |
-| 4 Adjust | Brightness / contrast, **off by default** | `steps/AdjustStep.tsx` |
-| 5 Export | True pixel size (mm × dpi / 25.4), DPI written into PNG pHYs / JPEG JFIF, JPEG quality stepped down to meet `max_file_kb`; 4×6 / A4 sheets with cut guides; pre-export checklist | `lib/render.ts`, `lib/dpi.ts`, `lib/sheet.ts`, `lib/checks.ts` |
+| Home | Hero banner, big tiles (1 inch, 2 inch, passport), quick actions, category tabs (popular, work/study, travel/visa) with preset cards | `screens/HomeScreen.tsx` |
+| All sizes | Search, filters and custom size over `src/data/presets.json` | `screens/AllSpecsScreen.tsx`, `lib/presets.ts` |
+| Photo sheet | Bottom sheet with drag handle: do/don't examples (own SVG art), compliance notice, Take photo (`getUserMedia`) / Import | `components/BottomSheet.tsx`, `components/PhotoExamples.tsx`, `components/Camera.tsx` |
+| Processing | "Printing" popup with a % counter driven by the real stages (load, face tools, detection) | `components/ProcessingDialog.tsx`, `lib/upload.ts`, `lib/detect.ts` |
+| Editor | Spec bar, photo with size rulers, drag / pinch / wheel / arrow keys to position, guides, hold "Original" to compare. Tabs: Size, Background, Retouch (brightness, contrast, light skin smoothing; **off by default**), Outfit (drawn overlays, optional). "Edit area" refines the cut-out edge | `screens/EditorScreen.tsx`, `lib/geometry.ts`, `lib/mask.ts`, `lib/render.ts`, `lib/outfit.ts` |
+| Layout | Top toggle switches to the A4 / 4×6 print sheet preview with copies and cut guides | `lib/sheet.ts` |
+| Save | True pixel size (mm × dpi / 25.4), DPI in PNG pHYs / JPEG JFIF, JPEG quality stepped down to meet `max_file_kb`; pre-export checklist | `components/ExportSheet.tsx`, `lib/dpi.ts`, `lib/checks.ts` |
+
+Retouch and outfits are labelled "Optional (not for official documents)". On presets whose authority refuses edited photos they start off, show a warning, and the checklist fails the "edits allowed" check if they are used.
 
 Compliance rules built in:
 - Presets with `digital_edits_allowed: "no"` (US, UK) start with background replacement and

@@ -1,21 +1,57 @@
-import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { t, lang as initialLang, setLang, type Lang } from './i18n';
-import { initialState, type AppState } from './state';
-import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels } from './lib/presets';
+import { initialState, type AppState, type Photo } from './state';
+import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels, type Preset } from './lib/presets';
 import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
-import Header from './components/Header';
-import PresetStep from './steps/PresetStep';
-import UploadStep from './steps/UploadStep';
-import ReviewStep from './steps/ReviewStep';
-import AdjustStep from './steps/AdjustStep';
-import ExportStep from './steps/ExportStep';
+import { preloadTools } from './lib/detect';
+import { analyse, isImageFile, loadImage, toPhoto } from './lib/upload';
+import HomeScreen, { type AllFilter } from './screens/HomeScreen';
+import AllSpecsScreen from './screens/AllSpecsScreen';
+import EditorScreen from './screens/EditorScreen';
+import BottomSheet from './components/BottomSheet';
+import PhotoExamples from './components/PhotoExamples';
+import ProcessingDialog from './components/ProcessingDialog';
+import Camera from './components/Camera';
 
 export type Patch = Partial<AppState> | ((s: AppState) => Partial<AppState>);
+
+type Screen = { name: 'home' } | { name: 'all'; filter: AllFilter; search?: boolean; custom?: boolean; from: 'home' | 'editor' } | { name: 'editor' };
+
+/** Re-frame from markers. Level the head only when edits may be allowed. */
+function refit(s: AppState): Partial<AppState> {
+  if (!s.preset || !s.photo || !s.markers) return {};
+  const px = presetPixels(s.preset);
+  if (isDoNotCrop(s.preset)) return { framing: fitWhole(s.photo.src.width, s.photo.src.height, px.w, px.h) };
+  const m = s.preset.digital_edits_allowed === 'no' ? { ...s.markers, roll: 0 } : s.markers;
+  return {
+    framing: autoFrame(m, { W: px.w, H: px.h, headPct: s.preset.head_height_pct ?? FALLBACK_HEAD_PCT, eyePct: s.preset.eye_line_from_bottom_pct }),
+  };
+}
+
+/** Switch preset: edits start off for presets whose authority refuses edited photos. */
+function applyPreset(s: AppState, p: Preset): AppState {
+  const editsOff = p.digital_edits_allowed === 'no' || isDoNotCrop(p);
+  const next: AppState = {
+    ...s,
+    preset: p,
+    bg: { ...s.bg, color: p.default_background, mode: editsOff ? 'keep' : s.bg.mode },
+    adjust: editsOff ? { ...s.adjust, enabled: false } : s.adjust,
+    outfit: editsOff ? { ...s.outfit, id: 'none' } : s.outfit,
+  };
+  return { ...next, ...refit(next) };
+}
 
 export default function App() {
   const [state, setState] = useState<AppState>(initialState);
   const [lang, setLangState] = useState<Lang>(initialLang);
+  const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const [sheet, setSheet] = useState<'none' | 'upload' | 'tips'>('none');
+  const [camera, setCamera] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
   const toggleLang = () => {
     const next: Lang = lang === 'th' ? 'en' : 'th';
     setLang(next); // swaps the live `t` binding before the re-render
@@ -23,40 +59,26 @@ export default function App() {
   };
   const set = useCallback((p: Patch) => setState((s) => ({ ...s, ...(typeof p === 'function' ? p(s) : p) })), []);
 
+  // Browser back button moves between screens.
+  const go = useCallback((s: Screen) => {
+    setScreen(s);
+    history.pushState({ screen: s }, '');
+    scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    history.replaceState({ screen: { name: 'home' } }, '');
+    const pop = (e: PopStateEvent) => setScreen((e.state?.screen as Screen) ?? { name: 'home' });
+    addEventListener('popstate', pop);
+    return () => removeEventListener('popstate', pop);
+  }, []);
+  const back = () => history.back();
+
   const { preset, photo } = state;
   const out = preset ? presetPixels(preset) : { w: 0, h: 0 };
   const doNotCrop = !!preset && isDoNotCrop(preset);
-
   const spec: Spec | null = useMemo(
-    () =>
-      preset
-        ? {
-            W: out.w,
-            H: out.h,
-            headPct: preset.head_height_pct ?? FALLBACK_HEAD_PCT,
-            eyePct: preset.eye_line_from_bottom_pct,
-          }
-        : null,
+    () => (preset ? { W: out.w, H: out.h, headPct: preset.head_height_pct ?? FALLBACK_HEAD_PCT, eyePct: preset.eye_line_from_bottom_pct } : null),
     [preset, out.w, out.h],
-  );
-
-  /** Re-frame from markers. Level the head only when edits may be allowed. */
-  const refit = useCallback(
-    (s: AppState): Partial<AppState> => {
-      if (!s.preset || !s.photo || !s.markers) return {};
-      const px = presetPixels(s.preset);
-      if (isDoNotCrop(s.preset)) return { framing: fitWhole(s.photo.src.width, s.photo.src.height, px.w, px.h) };
-      const m = s.preset.digital_edits_allowed === 'no' ? { ...s.markers, roll: 0 } : s.markers;
-      return {
-        framing: autoFrame(m, {
-          W: px.w,
-          H: px.h,
-          headPct: s.preset.head_height_pct ?? FALLBACK_HEAD_PCT,
-          eyePct: s.preset.eye_line_from_bottom_pct,
-        }),
-      };
-    },
-    [],
   );
 
   // Person cut-out for background replacement (recomputed when edge settings change).
@@ -67,62 +89,140 @@ export default function App() {
     return cutout(photo.src, a);
   }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, doNotCrop]);
 
-  const go = (step: number) => set((s) => ({ step, maxStep: Math.max(s.maxStep, step) }));
+  /** Preset picked from home or the size list. */
+  function pickPreset(p: Preset) {
+    if (screen.name === 'all' && screen.from === 'editor' && state.photo) {
+      setState((s) => applyPreset(s, p));
+      back();
+      return;
+    }
+    setState((s) => applyPreset({ ...s, photo: null, markers: null, mask: null, framing: null, note: null }, p));
+    setError(null);
+    setSheet('upload');
+    // start loading the on-device face tools while the user picks a photo
+    if (state.ai === 'idle') {
+      set({ ai: 'loading' });
+      preloadTools().then((tools) => set((s) => (s.ai === 'loading' ? { ai: tools ? 'ready' : 'unavailable' } : {})));
+    }
+  }
 
-  const canNext = [!!preset, !!photo && !!state.framing, true, true, false][state.step];
+  async function process(make: () => Promise<Photo>) {
+    setSheet('none');
+    setError(null);
+    setProgress(0.05);
+    const started = performance.now();
+    try {
+      const ph = await make();
+      const res = await analyse(ph, state.bg.tolerance, (v) => setProgress(v));
+      setProgress(1);
+      // let the counter reach 100% and keep the popup up long enough to read
+      await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
+      setState((s) => {
+        const next = { ...s, ...res } as AppState;
+        return { ...next, ...refit(next) };
+      });
+      setProgress(null);
+      go({ name: 'editor' });
+    } catch {
+      setProgress(null);
+      setError(t.errOpen);
+      setSheet('upload');
+    }
+  }
+
+  function onFile(file: File | undefined) {
+    if (!file) return;
+    if (!isImageFile(file)) {
+      setError(t.errNotImage);
+      return;
+    }
+    process(async () => {
+      const img = await loadImage(file);
+      return toPhoto(img, img.naturalWidth, img.naturalHeight, file.name);
+    });
+  }
+
+  const editorReady = screen.name === 'editor' && preset && photo && spec && state.framing;
 
   return (
-    <div className="flex min-h-dvh flex-col" data-lang={lang}>
-      <Header step={state.step} maxStep={state.maxStep} onStep={go} onToggleLang={toggleLang} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6">
-        {state.step === 0 && (
-          <PresetStep
-            selected={preset}
-            onSelect={(p) =>
-              set((s) => {
-                const editsOff = p.digital_edits_allowed === 'no' || isDoNotCrop(p);
-                const next: AppState = {
-                  ...s,
-                  preset: p,
-                  bg: { ...s.bg, color: p.default_background, mode: editsOff ? 'keep' : s.bg.mode },
-                  adjust: editsOff ? { ...s.adjust, enabled: false } : s.adjust,
-                };
-                return { ...next, ...refit(next) };
-              })
-            }
+    <div className="min-h-dvh bg-bg" data-lang={lang}>
+      {screen.name === 'home' && <HomeScreen onPick={pickPreset} onOpenAll={(filter, o) => go({ name: 'all', filter, ...o, from: 'home' })} onTips={() => setSheet('tips')} onToggleLang={toggleLang} />}
+      {screen.name === 'all' && (
+        <AllSpecsScreen key={`${screen.filter}-${screen.search}-${screen.custom}`} initialFilter={screen.filter} focusSearch={screen.search} openCustom={screen.custom} onBack={back} onPick={pickPreset} />
+      )}
+      {screen.name === 'editor' &&
+        (editorReady ? (
+          <EditorScreen
+            state={state}
+            set={set}
+            refit={refit}
+            spec={spec}
+            cut={cut}
+            onBack={back}
+            onPickPreset={(p) => setState((s) => applyPreset(s, p))}
+            onOpenAll={(custom) => go({ name: 'all', filter: 'all', custom, from: 'editor' })}
           />
-        )}
-        {state.step === 1 && preset && <UploadStep state={state} set={set} refit={refit} onDone={() => go(2)} />}
-        {state.step === 2 && preset && photo && spec && <ReviewStep state={state} set={set} refit={refit} spec={spec} cut={cut} />}
-        {state.step === 3 && preset && photo && spec && <AdjustStep state={state} set={set} spec={spec} cut={cut} />}
-        {state.step === 4 && preset && photo && spec && <ExportStep state={state} spec={spec} cut={cut} />}
-      </main>
-      <nav
-        aria-label={t.stepNavLabel}
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/95 backdrop-blur"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        ) : (
+          <HomeScreen onPick={pickPreset} onOpenAll={(filter, o) => go({ name: 'all', filter, ...o, from: 'home' })} onTips={() => setSheet('tips')} onToggleLang={toggleLang} />
+        ))}
+
+      {/* Photo examples + take / import */}
+      <BottomSheet
+        open={sheet === 'upload' || sheet === 'tips'}
+        onClose={() => setSheet('none')}
+        title={t.sheetExampleTitle}
+        footer={
+          sheet === 'upload' ? (
+            <div className="flex flex-col gap-2">
+              {error && (
+                <p className="m-0 text-center text-sm font-semibold text-accent" role="alert">
+                  {error}
+                </p>
+              )}
+              {preset && <p className="m-0 truncate text-center text-sm text-muted">{presetLabel(preset)}</p>}
+              <div className="grid grid-cols-2 gap-3">
+                <button className="min-h-13 rounded-full bg-tint text-lg font-semibold text-tint-ink hover:brightness-[0.98]" onClick={() => setCamera(true)}>
+                  {t.takePhoto}
+                </button>
+                <button className="btn-primary min-h-13 rounded-full text-lg" onClick={() => fileRef.current?.click()}>
+                  {t.importPhoto}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn-ghost min-h-12 w-full rounded-full" onClick={() => setSheet('none')}>
+              {t.close}
+            </button>
+          )
+        }
       >
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-          {state.step > 0 ? (
-            <button className="btn-ghost" onClick={() => go(state.step - 1)}>
-              ← {t.back}
-            </button>
-          ) : (
-            <span />
-          )}
-          <p className="hidden flex-1 truncate text-center text-sm text-muted sm:block">{preset ? presetLabel(preset) : t.appName}</p>
-          <span className="flex-1 sm:hidden" />
-          {state.step < 4 ? (
-            <button className="btn-primary" disabled={!canNext} onClick={() => go(state.step + 1)}>
-              {t.next} →
-            </button>
-          ) : (
-            <button className="btn-ghost" onClick={() => setState({ ...initialState, ai: state.ai })}>
-              {t.startOver}
-            </button>
-          )}
-        </div>
-      </nav>
+        <PhotoExamples warning={sheet === 'upload' && preset?.digital_edits_allowed === 'no' ? t.bgEditWarning : null} />
+      </BottomSheet>
+
+      <input
+        ref={fileRef}
+        id="photo-file"
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={t.uploadChoose}
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {camera && (
+        <Camera
+          onClose={() => setCamera(false)}
+          onCapture={(c) => {
+            setCamera(false);
+            process(async () => toPhoto(c, c.width, c.height, 'camera.jpg'));
+          }}
+          onUnavailable={() => fileRef.current?.click()}
+        />
+      )}
+      {progress != null && <ProcessingDialog target={progress} />}
     </div>
   );
 }

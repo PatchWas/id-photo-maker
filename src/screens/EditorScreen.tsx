@@ -1,0 +1,620 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { t } from '../i18n';
+import type { AppState } from '../state';
+import type { Patch } from '../App';
+import { nudge, zoom, type Spec } from '../lib/geometry';
+import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, type Preset } from '../lib/presets';
+import { newCanvas, renderPhoto } from '../lib/render';
+import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
+import { OUTFITS, outfitParts, type OutfitId } from '../lib/outfit';
+import { plainWallMask } from '../lib/upload';
+import Stage, { useStats } from '../components/Stage';
+import MarkerEditor from '../components/MarkerEditor';
+import BottomSheet from '../components/BottomSheet';
+import ExportSheet from '../components/ExportSheet';
+import Notice from '../components/Notice';
+import { Badges, OfficialLink, specLine } from '../components/PresetMeta';
+import { Icon, ShieldIcon } from '../components/Art';
+import { pxLine, sizeLine } from './HomeScreen';
+
+interface Props {
+  state: AppState;
+  set: (p: Patch) => void;
+  refit: (s: AppState) => Partial<AppState>;
+  spec: Spec;
+  cut: HTMLCanvasElement | null;
+  onBack: () => void;
+  onPickPreset: (p: Preset) => void;
+  onOpenAll: (custom: boolean) => void;
+}
+
+type Tab = 'size' | 'background' | 'retouch' | 'outfit';
+const TABS: { id: Tab; label: () => string }[] = [
+  { id: 'size', label: () => t.tabSize },
+  { id: 'background', label: () => t.tabBackground },
+  { id: 'retouch', label: () => t.tabRetouch },
+  { id: 'outfit', label: () => t.tabOutfit },
+];
+
+const SIZE_IDS = ['th-1in', 'th-1_5in', 'th-2in', 'th-2in-4x6', 'generic-35x45', 'th-1in-kmitl', 'th-visa', 'us-passport', 'schengen-visa'];
+const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+export default function EditorScreen({ state, set, refit, spec, cut, onBack, onPickPreset, onOpenAll }: Props) {
+  const p = state.preset!;
+  const photo = state.photo!;
+  const doNotCrop = isDoNotCrop(p);
+  const [view, setView] = useState<'photo' | 'layout'>('photo');
+  const [tab, setTab] = useState<Tab>('size');
+  const [area, setArea] = useState(false);
+  const [guides, setGuides] = useState(false);
+  const [original, setOriginal] = useState(false);
+  const [markersOpen, setMarkersOpen] = useState(false);
+  const [specOpen, setSpecOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [paperId, setPaperId] = useState('a4');
+  const [copies, setCopies] = useState<number | null>(null);
+  const [cutGuides, setCutGuides] = useState(true);
+  const stats = useStats(state, spec);
+  const bg = state.bg.mode === 'replace' && cut && !doNotCrop ? state.bg.color : null;
+  const paper = PAPERS.find((x) => x.id === paperId)!;
+
+  // Open the marker editor straight away when the face could not be found.
+  useEffect(() => {
+    if (state.markerSource === 'guess' && !doNotCrop) setMarkersOpen(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The finished photo at its true pixel size (only built when needed).
+  const needSingle = view === 'layout' || saveOpen;
+  const single = useMemo(() => {
+    if (!needSingle || !state.framing) return null;
+    if (doNotCrop) return photo.full;
+    const [c, ctx] = newCanvas(spec.W, spec.H);
+    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfit: state.outfit });
+    return c;
+  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit]);
+
+  // Measure the stage area so the photo and its rulers fit.
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 320, h: 360 });
+  useLayoutEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const head = p.head_height_pct ?? FALLBACK_HEAD_PCT;
+  const headOk = stats && stats.headPct >= head[0] && stats.headPct <= head[1];
+  const editsNo = p.digital_edits_allowed === 'no';
+
+  return (
+    <div className="mx-auto flex h-dvh w-full max-w-6xl flex-col bg-panel lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_minmax(0,1fr)]">
+      {/* Top bar */}
+      <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] lg:col-span-2">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <button className="inline-flex size-11 items-center justify-center rounded-full bg-bg shadow-sm" onClick={onBack} aria-label={t.back}>
+            <Icon.back />
+          </button>
+          <div className="flex rounded-full bg-black/5 p-1 dark:bg-white/10" role="radiogroup" aria-label={t.modeLabel}>
+            {(['photo', 'layout'] as const).map((v) => (
+              <button
+                key={v}
+                role="radio"
+                aria-checked={view === v}
+                disabled={v === 'layout' && doNotCrop}
+                className={`min-h-9 rounded-full px-4 text-sm transition-colors disabled:opacity-40 ${view === v ? 'bg-bg font-semibold text-brand shadow-sm' : 'text-muted'}`}
+                onClick={() => setView(v)}
+              >
+                {v === 'photo' ? t.modePhoto : t.modeLayout}
+              </button>
+            ))}
+          </div>
+          <button
+            className={`justify-self-end rounded-full px-4 py-2 text-sm font-medium shadow-sm select-none ${original ? 'bg-ink text-bg' : 'bg-bg'}`}
+            aria-pressed={original}
+            title={t.compareHint}
+            onPointerDown={() => setOriginal(true)}
+            onPointerUp={() => setOriginal(false)}
+            onPointerLeave={() => setOriginal(false)}
+            onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setOriginal(true)}
+            onKeyUp={() => setOriginal(false)}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {t.compare}
+          </button>
+        </div>
+        {/* Spec bar */}
+        <button className="flex items-center gap-2 rounded-2xl bg-tint/70 px-4 py-2.5 text-left" onClick={() => setSpecOpen(true)}>
+          <span className="flex flex-1 flex-col">
+            <span className="flex items-center gap-1.5 font-semibold text-tint-ink">
+              <ShieldIcon className="size-4 shrink-0" />
+              <span className="truncate">{t.specBar(presetLabel(p))}</span>
+            </span>
+            <span className="text-sm text-muted">
+              {sizeLine(p)} · {pxLine(p)}
+            </span>
+          </span>
+          <Icon.chevron className="size-5 shrink-0 text-muted" />
+        </button>
+        {state.note && !doNotCrop && (
+          <p className="m-0 flex items-start gap-2 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn" role="status">
+            <span className="flex-1">{state.note}</span>
+            <button className="font-semibold underline" onClick={() => set({ note: null })}>
+              {t.close}
+            </button>
+          </p>
+        )}
+      </header>
+
+      {/* Stage area */}
+      <div className="flex min-h-0 flex-1 flex-col items-center px-3 py-2">
+        <div ref={areaRef} className="flex min-h-0 w-full flex-1 items-center justify-center">
+          {view === 'photo' ? (
+            <PhotoWithRulers box={box} spec={spec} p={p}>
+              {(w) => (
+                <Stage
+                  state={state}
+                  spec={spec}
+                  cut={cut}
+                  width={w}
+                  flat
+                  guides={guides && !doNotCrop && !original}
+                  original={original}
+                  interactive={!doNotCrop}
+                  onFraming={(framing) => set({ framing })}
+                />
+              )}
+            </PhotoWithRulers>
+          ) : (
+            <SheetPreview single={single} paper={paper} p={p} copies={copies} cutGuides={cutGuides} box={box} />
+          )}
+        </div>
+        {view === 'photo' ? (
+          !doNotCrop && (
+            <div className="flex flex-col items-center gap-1 pt-2">
+              <div className="flex gap-2">
+                <Pill pressed={guides} onClick={() => setGuides(!guides)} icon={<Icon.guides />}>
+                  {t.guides}
+                </Pill>
+                <Pill pressed={area} onClick={() => setArea(!area)} icon={<Icon.hand />}>
+                  {t.tabArea}
+                </Pill>
+              </div>
+              {stats && (
+                <p className={`m-0 text-xs ${headOk ? 'text-ok' : 'text-warn'}`}>
+                  {t.headStatus(`${r1(stats.headPct)}%`, `${head[0]}–${head[1]}%${p.head_height_pct ? '' : ` ${t.appDefault}`}`)}
+                </p>
+              )}
+            </div>
+          )
+        ) : (
+          <LayoutOptions paperId={paperId} setPaperId={setPaperId} copies={copies} setCopies={setCopies} cutGuides={cutGuides} setCutGuides={setCutGuides} p={p} />
+        )}
+      </div>
+
+      {/* Bottom panel */}
+      <section className="flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_rgba(0,0,0,.06)] lg:row-start-2 lg:col-start-2 lg:m-3 lg:rounded-[28px]" aria-label={t.editorTabs}>
+        {area && !doNotCrop ? (
+          <div className="flex flex-col gap-2 px-4 pt-4">
+            <div className="flex items-center justify-between">
+              <h2 className="m-0 text-lg font-semibold">{t.tabArea}</h2>
+              <button className="btn-ghost min-h-9 rounded-full px-4" onClick={() => setArea(false)}>
+                {t.done}
+              </button>
+            </div>
+            <div className="max-h-[30dvh] overflow-y-auto lg:max-h-none">
+              <AreaPanel state={state} set={set} />
+            </div>
+          </div>
+        ) : (
+          <>
+            <div role="tablist" className="grid grid-cols-4 px-2 pt-2">
+              {TABS.map((x) => (
+                <button
+                  key={x.id}
+                  role="tab"
+                  id={`tab-${x.id}`}
+                  aria-selected={tab === x.id}
+                  aria-controls="editor-panel"
+                  className={`relative min-h-12 text-[15px] ${tab === x.id ? 'font-semibold text-ink' : 'text-muted'}`}
+                  onClick={() => setTab(x.id)}
+                >
+                  {x.label()}
+                  {tab === x.id && <span className="absolute bottom-1 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-brand" />}
+                </button>
+              ))}
+            </div>
+            <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="h-[190px] overflow-y-auto px-4 pb-2 pt-2 lg:h-auto lg:flex-1">
+              {doNotCrop && tab !== 'size' ? (
+                <Notice tone="warn">{t.doNotCrop}</Notice>
+              ) : tab === 'size' ? (
+                <SizePanel state={state} set={set} refit={refit} onPickPreset={onPickPreset} onOpenAll={onOpenAll} onMarkers={() => setMarkersOpen(true)} doNotCrop={doNotCrop} />
+              ) : tab === 'background' ? (
+                <BackgroundPanel state={state} set={set} />
+              ) : tab === 'retouch' ? (
+                <RetouchPanel state={state} set={set} editsNo={editsNo} />
+              ) : (
+                <OutfitPanel state={state} set={set} editsNo={editsNo} />
+              )}
+            </div>
+          </>
+        )}
+        <div className="px-4 pt-2" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+          <button className="btn-primary min-h-13 w-full rounded-full text-lg" onClick={() => setSaveOpen(true)}>
+            {view === 'layout' ? t.saveSheet : t.saveDigital}
+          </button>
+        </div>
+      </section>
+
+      {/* Sheets and overlays */}
+      <BottomSheet open={specOpen} onClose={() => setSpecOpen(false)} title={t.specDetails}>
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-lg font-semibold">{presetLabel(p)}</p>
+          <p className="m-0 text-sm text-muted">{specLine(p)}</p>
+          <Badges p={p} />
+          {editsNo && <Notice tone="danger">{t.bgEditWarning}</Notice>}
+          {presetNotes(p) && <p className="m-0 text-sm leading-relaxed text-muted">{presetNotes(p)}</p>}
+          {!p.verified && <p className="m-0 text-sm text-warn">{t.presetUnverified}</p>}
+          <Notice>{t.disclaimer}</Notice>
+          <OfficialLink p={p} />
+        </div>
+      </BottomSheet>
+      <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} />
+      {markersOpen && (
+        <div role="dialog" aria-modal="true" aria-label={t.markersTitle} className="fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-bg p-4">
+          <h2 className="m-0 text-xl font-semibold">{t.markersTitle}</h2>
+          <p className="m-0 text-muted">{t.markersHelp}</p>
+          <div className="mx-auto w-full max-w-xl">
+            <MarkerEditor src={photo.src} markers={state.markers!} onChange={(m) => set({ markers: m, markerSource: 'user' })} />
+          </div>
+          <button
+            className="btn-primary self-center rounded-full px-10"
+            autoFocus
+            onClick={() => {
+              set((s) => {
+                const next = { ...s, markerSource: 'user' as const };
+                return { ...next, ...refit(next) };
+              });
+              setMarkersOpen(false);
+            }}
+          >
+            {t.markersDone}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- stage helpers ---------- */
+
+function PhotoWithRulers({ box, spec, p, children }: { box: { w: number; h: number }; spec: Spec; p: Preset; children: (w: number) => ReactNode }) {
+  const ratio = spec.W / spec.H;
+  const RULER = 22;
+  const h = Math.max(120, Math.min(box.h - RULER - 4, (box.w - RULER * 2 - 8) / ratio));
+  const w = h * ratio;
+  const mm = (n: number) => +n.toFixed(1);
+  return (
+    <div className="grid" style={{ gridTemplateColumns: `${RULER}px ${w}px ${RULER}px`, gridTemplateRows: `${h}px ${RULER}px` }}>
+      <div className="relative mr-1.5 flex items-center justify-center" aria-hidden="true">
+        <span className="absolute inset-y-0 right-1 w-px bg-muted/40" />
+        <span className="absolute right-0 top-0 h-px w-2 bg-muted/40" />
+        <span className="absolute bottom-0 right-0 h-px w-2 bg-muted/40" />
+        <span className="relative whitespace-nowrap bg-panel py-1 text-[11px] text-muted [writing-mode:vertical-rl] rotate-180">
+          {mm(p.height_mm)}mm / {spec.H}px
+        </span>
+      </div>
+      <div>{children(w)}</div>
+      <span />
+      <span />
+      <div className="relative mt-1.5 flex justify-center" aria-hidden="true">
+        <span className="absolute inset-x-0 top-1 h-px bg-muted/40" />
+        <span className="absolute left-0 top-0 h-2 w-px bg-muted/40" />
+        <span className="absolute right-0 top-0 h-2 w-px bg-muted/40" />
+        <span className="relative bg-panel px-1 text-[11px] leading-none text-muted">
+          {mm(p.width_mm)}mm / {spec.W}px
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function SheetPreview({ single, paper, p, copies, cutGuides, box }: { single: HTMLCanvasElement | null; paper: (typeof PAPERS)[number]; p: Preset; copies: number | null; cutGuides: boolean; box: { w: number; h: number } }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const PREVIEW_DPI = 110;
+  const layout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, PREVIEW_DPI, copies), [paper, p, copies]);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !single) return;
+    c.width = layout.sheetW;
+    c.height = layout.sheetH;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    drawSheet(ctx, layout, single, cutGuides, PREVIEW_DPI);
+  }, [single, layout, cutGuides]);
+  const ratio = layout.sheetW / layout.sheetH;
+  const h = Math.max(100, Math.min(box.h - 8, (box.w - 8) / ratio));
+  return (
+    <canvas
+      ref={ref}
+      role="img"
+      aria-label={t.sheetAlt(layout.cells.length)}
+      className="block bg-white shadow-[0_6px_24px_rgba(0,0,0,.12)]"
+      style={{ height: h, width: h * ratio }}
+    />
+  );
+}
+
+function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void; copies: number | null; setCopies: (n: number | null) => void; cutGuides: boolean; setCutGuides: (b: boolean) => void; p: Preset }) {
+  const paper = PAPERS.find((x) => x.id === props.paperId)!;
+  const max = useMemo(() => {
+    const l = layoutSheet(paper, props.p.width_mm, props.p.height_mm, 100, null);
+    return l.cols * l.rows;
+  }, [paper, props.p]);
+  const n = props.copies ?? max;
+  const setN = (v: number) => props.setCopies(Math.max(1, Math.min(max, v)) === max ? null : Math.max(1, Math.min(max, v)));
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-2 text-sm">
+      <div className="flex rounded-full bg-black/5 p-1 dark:bg-white/10" role="radiogroup" aria-label={t.paper}>
+        {PAPERS.map((x) => (
+          <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-3 ${props.paperId === x.id ? 'bg-bg font-semibold shadow-sm' : 'text-muted'}`} onClick={() => props.setPaperId(x.id)}>
+            {x.id === 'a4' ? 'A4' : '4×6"'}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1" role="group" aria-label={t.copies}>
+        <button className="size-9 rounded-full bg-bg text-lg shadow-sm disabled:opacity-40" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
+          −
+        </button>
+        <span className="min-w-16 text-center tabular-nums" aria-live="polite">
+          {n} / {max}
+        </span>
+        <button className="size-9 rounded-full bg-bg text-lg shadow-sm disabled:opacity-40" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
+          +
+        </button>
+      </div>
+      <label className="flex min-h-9 items-center gap-2">
+        <input type="checkbox" className="size-4" checked={props.cutGuides} onChange={(e) => props.setCutGuides(e.target.checked)} />
+        {t.cutGuides}
+      </label>
+      {!max && <p className="m-0 w-full text-center text-accent">{t.sheetNoFit}</p>}
+    </div>
+  );
+}
+
+function Pill({ pressed, onClick, icon, children }: { pressed: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
+  return (
+    <button className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm shadow-sm ${pressed ? 'bg-brand text-brand-ink' : 'bg-bg'}`} aria-pressed={pressed} onClick={onClick}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+/* ---------- panels ---------- */
+
+function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNotCrop }: { state: AppState; set: (p: Patch) => void; refit: (s: AppState) => Partial<AppState>; onPickPreset: (p: Preset) => void; onOpenAll: (custom: boolean) => void; onMarkers: () => void; doNotCrop: boolean }) {
+  const cur = state.preset!;
+  const list = [cur, ...SIZE_IDS.map((id) => PRESETS.find((p) => p.id === id)).filter((p): p is Preset => !!p && p.id !== cur.id)];
+  const f = state.framing!;
+  const step = (cur.width_px || 300) / 60;
+  const deg = Math.round(((f.rot * 180) / Math.PI) * 10) / 10;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2">
+        <div className="flex shrink-0 flex-col gap-2">
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm" onClick={() => onOpenAll(true)}>
+            <Icon.custom className="size-4" /> {t.quickCustom}
+          </button>
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm" onClick={() => onOpenAll(false)}>
+            <Icon.grid className="size-4" /> {t.seeAll}
+          </button>
+        </div>
+        <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto" role="radiogroup" aria-label={t.presetsLabel}>
+          {list.map((p) => {
+            const on = p.id === cur.id;
+            return (
+              <button
+                key={p.id}
+                role="radio"
+                aria-checked={on}
+                className={`flex w-28 shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line'}`}
+                onClick={() => !on && onPickPreset(p)}
+              >
+                <span className="line-clamp-2 text-sm font-semibold leading-snug">{presetLabel(p)}</span>
+                <span className="text-xs text-muted">{pxLine(p)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {!doNotCrop && (
+        <>
+          <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t.position}>
+            <span className="text-sm font-semibold">{t.position}</span>
+            <MiniBtn label={t.zoomOut} onClick={() => set({ framing: zoom(f, 1 / 1.03) })}>−</MiniBtn>
+            <MiniBtn label={t.zoomIn} onClick={() => set({ framing: zoom(f, 1.03) })}>+</MiniBtn>
+            <MiniBtn label={t.moveUp} onClick={() => set({ framing: nudge(f, 0, -step) })}>↑</MiniBtn>
+            <MiniBtn label={t.moveDown} onClick={() => set({ framing: nudge(f, 0, step) })}>↓</MiniBtn>
+            <button className="min-h-9 rounded-full bg-panel px-3 text-sm" onClick={() => set((s) => refit(s))}>
+              {t.autoFit}
+            </button>
+            <button className="min-h-9 rounded-full bg-panel px-3 text-sm" onClick={onMarkers}>
+              {t.markersEdit}
+            </button>
+          </div>
+          <Slider id="tilt" label={t.rotate} min={-10} max={10} step={0.5} value={deg} unit="°" onChange={(v) => set({ framing: { ...f, rot: (v * Math.PI) / 180 } })} />
+          {state.preset!.digital_edits_allowed === 'no' && <p className="m-0 text-xs text-muted">{t.straightenCamera}</p>}
+          {state.markerSource === 'guess' && <p className="m-0 text-sm text-warn">{t.markersUnconfirmed(t.markersEdit)}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => void }) {
+  const p = state.preset!;
+  const bg = state.bg;
+  const setBg = (patch: Partial<AppState['bg']>) => set((s) => ({ bg: { ...s.bg, ...patch } }));
+  const swatches = [...new Set([...p.background_colors, p.default_background, ...SWATCHES].map((c) => c.toUpperCase()))];
+  const choose = (c: string) => setBg({ color: c, mode: 'replace' });
+  return (
+    <div className="flex flex-col gap-3">
+      {p.digital_edits_allowed === 'no' && <Notice tone="danger">{t.bgEditWarning}</Notice>}
+      {p.digital_edits_allowed === 'unknown' && bg.mode === 'replace' && <Notice tone="warn">{t.bgUnknownWarning}</Notice>}
+      <div className="no-scrollbar flex items-center gap-3 overflow-x-auto py-1" role="radiogroup" aria-label={t.bgColorLabel}>
+        <button
+          role="radio"
+          aria-checked={bg.mode === 'keep'}
+          className="flex shrink-0 flex-col items-center gap-1 text-xs"
+          onClick={() => setBg({ mode: 'keep' })}
+        >
+          <span className={`flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line ${bg.mode === 'keep' ? 'ring-4 ring-brand' : ''}`}>
+            <svg viewBox="0 0 24 24" className="size-5 text-muted" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M6.5 17.5l11-11" />
+            </svg>
+          </span>
+          {t.bgKeep}
+        </button>
+        {swatches.map((c) => {
+          const on = bg.mode === 'replace' && bg.color.toUpperCase() === c;
+          return (
+            <button key={c} role="radio" aria-checked={on} aria-label={c} title={c} className="flex shrink-0 flex-col items-center gap-1 text-xs text-muted" onClick={() => choose(c)}>
+              <span className={`block size-12 rounded-full border border-black/10 ${on ? 'ring-4 ring-brand' : ''}`} style={{ background: c }} />
+              <span aria-hidden="true">{c === p.default_background.toUpperCase() ? '★' : '\u00a0'}</span>
+            </button>
+          );
+        })}
+        <label className="flex shrink-0 cursor-pointer flex-col items-center gap-1 text-xs">
+          <span className="relative block size-12 overflow-hidden rounded-full border border-black/10" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+            <input id="bg-custom" type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={bg.color.length === 7 ? bg.color : '#ffffff'} onChange={(e) => choose(e.target.value.toUpperCase())} />
+          </span>
+          {t.bgCustom}
+        </label>
+      </div>
+      {bg.mode === 'replace' && <p className="m-0 text-xs text-muted">{state.mask?.method === 'edge' ? t.maskMethodEdge : t.maskMethodAi}</p>}
+    </div>
+  );
+}
+
+function AreaPanel({ state, set }: { state: AppState; set: (p: Patch) => void }) {
+  const bg = state.bg;
+  const setBg = (patch: Partial<AppState['bg']>) => set((s) => ({ bg: { ...s.bg, ...patch } }));
+  const edge = state.mask?.method === 'edge';
+  useEffect(() => {
+    if (!edge || bg.mode !== 'replace') return;
+    const id = setTimeout(() => set({ mask: plainWallMask(state.photo!.src, bg.tolerance) }), 150);
+    return () => clearTimeout(id);
+  }, [bg.tolerance]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (bg.mode !== 'replace') return <p className="m-0 text-sm text-muted">{t.areaNeedsReplace}</p>;
+  return (
+    <div className="flex flex-col gap-3 pb-1">
+      <p className="m-0 text-sm text-muted">{t.areaIntro}</p>
+      {edge && <Slider id="bg-tol" label={t.edgeTolerance} min={0} max={100} step={1} value={bg.tolerance} onChange={(v) => setBg({ tolerance: v })} help={t.edgeToleranceHelp} />}
+      <Slider id="bg-soft" label={t.edgeSoftness} min={0} max={12} step={0.5} value={bg.softness} onChange={(v) => setBg({ softness: v })} />
+      <Slider id="bg-tight" label={t.edgeTighten} min={-1} max={1} step={0.05} value={bg.tighten} onChange={(v) => setBg({ tighten: v })} />
+    </div>
+  );
+}
+
+function RetouchPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch) => void; editsNo: boolean }) {
+  const a = state.adjust;
+  const setA = (patch: Partial<AppState['adjust']>) => set((s) => ({ adjust: { ...s.adjust, ...patch } }));
+  return (
+    <div className="flex flex-col gap-3">
+      <OptionalTag />
+      {editsNo && <Notice tone="danger">{t.bgEditWarning}</Notice>}
+      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+        <span className="flex flex-col">
+          {t.adjustEnable}
+          <span className="text-xs font-normal text-muted">{t.retouchIntro}</span>
+        </span>
+        <input id="adjust-on" type="checkbox" role="switch" className="size-5" checked={a.enabled} onChange={(e) => setA({ enabled: e.target.checked })} />
+      </label>
+      <Slider id="adj-s" label={t.smoothSkin} min={0} max={100} step={5} value={a.smooth} disabled={!a.enabled} onChange={(v) => setA({ smooth: v })} />
+      <Slider id="adj-b" label={t.brightness} min={-50} max={50} step={1} value={a.brightness} disabled={!a.enabled} onChange={(v) => setA({ brightness: v })} />
+      <Slider id="adj-c" label={t.contrast} min={-50} max={50} step={1} value={a.contrast} disabled={!a.enabled} onChange={(v) => setA({ contrast: v })} />
+      <button className="btn-ghost min-h-10 rounded-full" onClick={() => setA({ enabled: false, brightness: 0, contrast: 0, smooth: 0 })}>
+        {t.reset}
+      </button>
+    </div>
+  );
+}
+
+const OUTFIT_LABEL: Record<OutfitId, () => string> = {
+  none: () => t.outfitNone,
+  suit: () => t.outfitSuit,
+  blazer: () => t.outfitBlazer,
+  shirt: () => t.outfitShirt,
+  polo: () => t.outfitPolo,
+};
+
+function OutfitPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch) => void; editsNo: boolean }) {
+  const o = state.outfit;
+  const setO = (patch: Partial<AppState['outfit']>) => set((s) => ({ outfit: { ...s.outfit, ...patch } }));
+  return (
+    <div className="flex flex-col gap-3">
+      <OptionalTag />
+      {editsNo && o.id !== 'none' && <Notice tone="danger">{t.outfitNoEdits}</Notice>}
+      <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
+        {OUTFITS.map((id) => (
+          <button key={id} role="radio" aria-checked={o.id === id} className="flex w-20 shrink-0 flex-col items-center gap-1 text-xs" onClick={() => setO({ id })}>
+            <span className={`block size-16 overflow-hidden rounded-xl bg-panel ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line'}`}>
+              <OutfitThumb id={id} />
+            </span>
+            <span className="leading-tight">{OUTFIT_LABEL[id]()}</span>
+          </button>
+        ))}
+      </div>
+      {o.id !== 'none' && (
+        <>
+          <Slider id="of-size" label={t.outfitSize} min={0.8} max={1.3} step={0.02} value={o.scale} onChange={(v) => setO({ scale: v })} />
+          <Slider id="of-dy" label={t.outfitHeight} min={-0.3} max={0.3} step={0.01} value={o.dy} onChange={(v) => setO({ dy: v })} />
+        </>
+      )}
+      <p className="m-0 text-xs text-muted">{t.outfitIntro}</p>
+    </div>
+  );
+}
+
+function OutfitThumb({ id }: { id: OutfitId }) {
+  return (
+    <svg viewBox="-1.6 -1.3 3.2 3.2" className="size-full" aria-hidden="true">
+      <rect x="-1.6" y="-1.2" width="3.2" height="3.2" fill="var(--color-panel)" />
+      <rect x="-0.2" y="-0.4" width="0.4" height="0.5" fill="#E6B795" />
+      <ellipse cx="0" cy="-0.7" rx="0.4" ry="0.5" fill="#F1C9A8" />
+      {id === 'none' ? (
+        <path d="M-1.6 2L-1.6 0.5C-1.25 0.22-0.8 0.12-0.42 0L0.42 0C0.8 0.12 1.25 0.22 1.6 0.5L1.6 2Z" fill="none" stroke="var(--color-line)" strokeWidth="0.06" strokeDasharray="0.12 0.1" />
+      ) : (
+        outfitParts(id).map((pt, i) => <path key={i} d={pt.d} fill={pt.fill} stroke={pt.stroke} strokeWidth={pt.width} />)
+      )}
+    </svg>
+  );
+}
+
+function OptionalTag() {
+  return <p className="m-0 self-start rounded-full bg-warn/12 px-3 py-1 text-xs font-semibold text-warn">{t.optionalNotOfficial}</p>;
+}
+
+function MiniBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button className="size-9 rounded-full bg-panel text-base" aria-label={label} title={label} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function Slider(props: { id: string; label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void; help?: string; disabled?: boolean; unit?: string }) {
+  return (
+    <div className="flex flex-col">
+      <label htmlFor={props.id} className={`flex justify-between text-sm font-medium ${props.disabled ? 'opacity-50' : ''}`}>
+        {props.label} <span className="font-normal tabular-nums text-muted">{props.value}{props.unit ?? ''}</span>
+      </label>
+      <input id={props.id} type="range" min={props.min} max={props.max} step={props.step} value={props.value} disabled={props.disabled} onChange={(e) => props.onChange(+e.target.value)} />
+      {props.help && <p className="m-0 text-xs text-muted">{props.help}</p>}
+    </div>
+  );
+}
