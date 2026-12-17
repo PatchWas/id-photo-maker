@@ -45,11 +45,11 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
             {t.appName}
           </h1>
           <div className="flex items-center gap-2">
-            <button className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/70 px-3 text-sm text-muted backdrop-blur hover:bg-white dark:bg-white/10" onClick={() => onOpenAll('all', { search: true })}>
+            <button className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm text-muted backdrop-blur transition-colors hover:bg-bg hover:text-ink" onClick={() => onOpenAll('all', { search: true })}>
               <Icon.search /> <span>{t.searchOpen}</span>
             </button>
             <button
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/70 px-3 text-sm font-semibold backdrop-blur hover:bg-white dark:bg-white/10"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm font-semibold text-ink backdrop-blur transition-colors hover:bg-bg"
               onClick={onToggleLang}
               aria-label={t.switchLanguageLabel}
               title={t.switchLanguageLabel}
