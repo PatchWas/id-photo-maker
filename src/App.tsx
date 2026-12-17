@@ -181,7 +181,7 @@ export default function App() {
               )}
               {preset && <p className="m-0 truncate text-center text-sm text-muted">{presetLabel(preset)}</p>}
               <div className="grid grid-cols-2 gap-3">
-                <button className="min-h-13 rounded-full bg-tint text-lg font-semibold text-tint-ink hover:brightness-[0.98]" onClick={() => setCamera(true)}>
+                <button className="min-h-13 rounded-full bg-tint text-lg font-semibold text-tint-ink hover:bg-tint-hover" onClick={() => setCamera(true)}>
                   {t.takePhoto}
                 </button>
                 <button className="btn-primary min-h-13 rounded-full text-lg" onClick={() => fileRef.current?.click()}>

@@ -94,7 +94,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
       {/* Top bar */}
       <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] wide:col-span-2 wide:flex-row wide:flex-wrap wide:items-center wide:gap-3 wide:pb-1">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 wide:order-1 wide:basis-full [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:basis-auto [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:gap-3">
-          <button className="inline-flex size-11 items-center justify-center rounded-full bg-bg shadow-sm" onClick={onBack} aria-label={t.back}>
+          <button className="inline-flex size-11 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint" onClick={onBack} aria-label={t.back}>
             <Icon.back />
           </button>
           <div className="flex rounded-full bg-black/5 p-1 dark:bg-white/10" role="radiogroup" aria-label={t.modeLabel}>
@@ -104,7 +104,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
                 role="radio"
                 aria-checked={view === v}
                 disabled={v === 'layout' && doNotCrop}
-                className={`min-h-9 rounded-full px-4 text-sm transition-colors disabled:opacity-40 ${view === v ? 'bg-bg font-semibold text-brand shadow-sm' : 'text-muted'}`}
+                className={`min-h-9 rounded-full px-4 text-sm disabled:opacity-40 ${view === v ? 'bg-bg font-semibold text-brand shadow-sm' : 'text-muted hover:bg-bg/60 hover:text-ink'}`}
                 onClick={() => setView(v)}
               >
                 {v === 'photo' ? t.modePhoto : t.modeLayout}
@@ -112,7 +112,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
             ))}
           </div>
           <button
-            className={`justify-self-end rounded-full px-4 py-2 text-sm font-medium shadow-sm select-none ${original ? 'bg-ink text-bg' : 'bg-bg'}`}
+            className={`justify-self-end rounded-full px-4 py-2 text-sm font-medium shadow-sm select-none ${original ? 'bg-ink text-bg' : 'bg-bg hover:bg-tint'}`}
             aria-pressed={original}
             title={t.compareHint}
             onPointerDown={() => setOriginal(true)}
@@ -126,7 +126,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
           </button>
         </div>
         {/* Spec bar */}
-        <button className="flex items-center gap-2 rounded-2xl bg-tint/70 px-4 py-2.5 text-left wide:order-2 wide:min-w-0 wide:flex-1" onClick={() => setSpecOpen(true)}>
+        <button className="flex items-center gap-2 rounded-2xl bg-tint/70 px-4 py-2.5 text-left hover:bg-tint wide:order-2 wide:min-w-0 wide:flex-1" onClick={() => setSpecOpen(true)}>
           <span className="flex flex-1 flex-col">
             <span className="flex items-center gap-1.5 font-semibold text-tint-ink">
               <ShieldIcon className="size-4 shrink-0" />
@@ -141,7 +141,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
         {state.note && !doNotCrop && (
           <p className="m-0 flex items-start gap-2 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn wide:order-3 wide:basis-full" role="status">
             <span className="flex-1">{state.note}</span>
-            <button className="font-semibold underline" onClick={() => set({ note: null })}>
+            <button className="rounded font-semibold underline hover:text-ink" onClick={() => set({ note: null })}>
               {t.close}
             </button>
           </p>
@@ -218,7 +218,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
                   id={`tab-${x.id}`}
                   aria-selected={tab === x.id}
                   aria-controls="editor-panel"
-                  className={`relative min-h-12 text-[15px] ${tab === x.id ? 'font-semibold text-ink' : 'text-muted'}`}
+                  className={`relative min-h-12 text-[15px] rounded-xl ${tab === x.id ? 'font-semibold text-ink' : 'text-muted hover:bg-panel hover:text-ink'}`}
                   onClick={() => setTab(x.id)}
                 >
                   {x.label()}
@@ -359,19 +359,19 @@ function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-2 text-sm">
       <div className="flex rounded-full bg-black/5 p-1 dark:bg-white/10" role="radiogroup" aria-label={t.paper}>
         {PAPERS.map((x) => (
-          <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-3 ${props.paperId === x.id ? 'bg-bg font-semibold shadow-sm' : 'text-muted'}`} onClick={() => props.setPaperId(x.id)}>
+          <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-3 ${props.paperId === x.id ? 'bg-bg font-semibold shadow-sm' : 'text-muted hover:bg-bg/60 hover:text-ink'}`} onClick={() => props.setPaperId(x.id)}>
             {x.id === 'a4' ? 'A4' : '4×6"'}
           </button>
         ))}
       </div>
       <div className="flex items-center gap-1" role="group" aria-label={t.copies}>
-        <button className="size-9 rounded-full bg-bg text-lg shadow-sm disabled:opacity-40" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
+        <button className="size-9 rounded-full bg-bg text-lg shadow-sm hover:bg-tint" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
           −
         </button>
         <span className="min-w-16 text-center tabular-nums" aria-live="polite">
           {n} / {max}
         </span>
-        <button className="size-9 rounded-full bg-bg text-lg shadow-sm disabled:opacity-40" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
+        <button className="size-9 rounded-full bg-bg text-lg shadow-sm hover:bg-tint" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
           +
         </button>
       </div>
@@ -386,7 +386,7 @@ function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void
 
 function Pill({ pressed, onClick, icon, children }: { pressed: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
   return (
-    <button className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm shadow-sm ${pressed ? 'bg-brand text-brand-ink' : 'bg-bg'}`} aria-pressed={pressed} onClick={onClick}>
+    <button className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm shadow-sm ${pressed ? 'bg-brand text-brand-ink hover:bg-brand-hover' : 'bg-bg hover:bg-tint'}`} aria-pressed={pressed} onClick={onClick}>
       {icon}
       {children}
     </button>
@@ -405,10 +405,10 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
         <div className="flex shrink-0 flex-col gap-2">
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm" onClick={() => onOpenAll(true)}>
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint" onClick={() => onOpenAll(true)}>
             <Icon.custom className="size-4" /> {t.quickCustom}
           </button>
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm" onClick={() => onOpenAll(false)}>
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint" onClick={() => onOpenAll(false)}>
             <Icon.grid className="size-4" /> {t.seeAll}
           </button>
         </div>
@@ -420,7 +420,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
                 key={p.id}
                 role="radio"
                 aria-checked={on}
-                className={`flex w-28 shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line'}`}
+                className={`flex w-28 shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
                 onClick={() => !on && onPickPreset(p)}
               >
                 <span className="line-clamp-2 text-sm font-semibold leading-snug">{presetLabel(p)}</span>
@@ -438,10 +438,10 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
             <MiniBtn label={t.zoomIn} onClick={() => set({ framing: zoom(f, 1.03) })}>+</MiniBtn>
             <MiniBtn label={t.moveUp} onClick={() => set({ framing: nudge(f, 0, -step) })}>↑</MiniBtn>
             <MiniBtn label={t.moveDown} onClick={() => set({ framing: nudge(f, 0, step) })}>↓</MiniBtn>
-            <button className="min-h-9 rounded-full bg-panel px-3 text-sm" onClick={() => set((s) => refit(s))}>
+            <button className="min-h-9 rounded-full bg-panel px-3 text-sm hover:bg-tint" onClick={() => set((s) => refit(s))}>
               {t.autoFit}
             </button>
-            <button className="min-h-9 rounded-full bg-panel px-3 text-sm" onClick={onMarkers}>
+            <button className="min-h-9 rounded-full bg-panel px-3 text-sm hover:bg-tint" onClick={onMarkers}>
               {t.markersEdit}
             </button>
           </div>
@@ -468,10 +468,10 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
         <button
           role="radio"
           aria-checked={bg.mode === 'keep'}
-          className="flex shrink-0 flex-col items-center gap-1 text-xs"
+          className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs"
           onClick={() => setBg({ mode: 'keep' })}
         >
-          <span className={`flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line ${bg.mode === 'keep' ? 'ring-4 ring-brand' : ''}`}>
+          <span className={`flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line transition-shadow duration-150 ease-in-out ${bg.mode === 'keep' ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`}>
             <svg viewBox="0 0 24 24" className="size-5 text-muted" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
               <circle cx="12" cy="12" r="8" />
               <path d="M6.5 17.5l11-11" />
@@ -482,14 +482,14 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
         {swatches.map((c) => {
           const on = bg.mode === 'replace' && bg.color.toUpperCase() === c;
           return (
-            <button key={c} role="radio" aria-checked={on} aria-label={c} title={c} className="flex shrink-0 flex-col items-center gap-1 text-xs text-muted" onClick={() => choose(c)}>
-              <span className={`block size-12 rounded-full border border-black/10 ${on ? 'ring-4 ring-brand' : ''}`} style={{ background: c }} />
+            <button key={c} role="radio" aria-checked={on} aria-label={c} title={c} className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs text-muted" onClick={() => choose(c)}>
+              <span className={`block size-12 rounded-full border border-black/10 transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
               <span aria-hidden="true">{c === p.default_background.toUpperCase() ? '★' : '\u00a0'}</span>
             </button>
           );
         })}
-        <label className="flex shrink-0 cursor-pointer flex-col items-center gap-1 text-xs">
-          <span className="relative block size-12 overflow-hidden rounded-full border border-black/10" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+        <label className="group flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-xl text-xs has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-focus">
+          <span className="relative block size-12 overflow-hidden rounded-full border border-black/10 transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
             <input id="bg-custom" type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={bg.color.length === 7 ? bg.color : '#ffffff'} onChange={(e) => choose(e.target.value.toUpperCase())} />
           </span>
           {t.bgCustom}
@@ -561,8 +561,8 @@ function OutfitPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch)
       {editsNo && o.id !== 'none' && <Notice tone="danger">{t.outfitNoEdits}</Notice>}
       <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
         {OUTFITS.map((id) => (
-          <button key={id} role="radio" aria-checked={o.id === id} className="flex w-20 shrink-0 flex-col items-center gap-1 text-xs" onClick={() => setO({ id })}>
-            <span className={`block size-16 overflow-hidden rounded-xl bg-panel ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line'}`}>
+          <button key={id} role="radio" aria-checked={o.id === id} className="group flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs" onClick={() => setO({ id })}>
+            <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
               <OutfitThumb id={id} />
             </span>
             <span className="leading-tight">{OUTFIT_LABEL[id]()}</span>
@@ -601,7 +601,7 @@ function OptionalTag() {
 
 function MiniBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button className="size-9 rounded-full bg-panel text-base" aria-label={label} title={label} onClick={onClick}>
+    <button className="size-9 rounded-full bg-panel text-base hover:bg-tint" aria-label={label} title={label} onClick={onClick}>
       {children}
     </button>
   );
