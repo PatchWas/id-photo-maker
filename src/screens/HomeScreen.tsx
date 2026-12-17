@@ -35,9 +35,10 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
   for (let i = 0; i < list.length; i += 3) groups.push(list.slice(i, i + 3));
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
+    <div className="flex min-h-dvh w-full flex-col">
       {/* Hero */}
-      <header className="hero-bg relative px-4 pt-[max(12px,env(safe-area-inset-top))] sm:rounded-b-none">
+      <header className="hero-bg relative px-4 pt-[max(12px,env(safe-area-inset-top))] wide:px-8">
+        <div className="mx-auto w-full max-w-3xl wide:max-w-7xl 2xl:max-w-[1600px]">
         <div className="relative z-10 flex items-center justify-between gap-2 py-2">
           <h1 className="m-0 flex items-center gap-2 text-lg font-bold">
             <AppMark />
@@ -58,10 +59,12 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
           </div>
         </div>
         <Hero />
+        </div>
       </header>
 
       {/* White card that overlaps the hero */}
-      <main className="relative z-10 -mt-6 flex flex-1 flex-col gap-6 rounded-t-[28px] bg-bg px-4 pb-10 pt-5">
+      <main className="relative z-10 -mt-6 mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 rounded-t-[28px] bg-bg px-4 pb-10 pt-5 wide:grid wide:max-w-7xl 2xl:max-w-[1600px] wide:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] wide:content-start wide:gap-x-10 wide:px-8 wide:pt-7">
+        <div className="flex flex-col gap-6">
         {/* Big tiles */}
         <div className="grid grid-cols-[1.45fr_1fr] gap-3">
           <button className="group relative row-span-2 flex min-h-44 items-center gap-3 overflow-hidden rounded-3xl bg-tint p-3 text-left hover:brightness-[1.03]" onClick={() => onPick(one)}>
@@ -89,6 +92,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
           <Quick icon={<Icon.plane />} label={t.quickVisa} onClick={() => onOpenAll('visa')} />
           <Quick icon={<Icon.bulb />} label={t.quickTips} onClick={onTips} />
         </nav>
+        </div>
 
         {/* Category tabs */}
         <section className="flex flex-col gap-3" aria-label={t.catLabel}>
@@ -111,9 +115,9 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
               {t.seeAll} <Icon.chevron className="size-4" />
             </button>
           </div>
-          <div role="tabpanel" className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
+          <div role="tabpanel" className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 wide:mx-0 wide:grid wide:grid-cols-2 wide:overflow-visible wide:px-0 2xl:grid-cols-3">
             {groups.map((g, i) => (
-              <ul key={i} className="m-0 flex w-[78%] max-w-sm shrink-0 snap-start list-none flex-col gap-1 rounded-3xl bg-panel p-2 sm:w-[46%]">
+              <ul key={i} className="m-0 flex w-[78%] max-w-sm shrink-0 snap-start list-none flex-col gap-1 rounded-3xl bg-panel p-2 sm:w-[46%] wide:w-auto wide:max-w-none">
                 {g.map((p) => (
                   <li key={p.id}>
                     <button className="flex w-full flex-col rounded-2xl px-3 py-2.5 text-left hover:bg-bg" onClick={() => onPick(p)}>
@@ -129,8 +133,10 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
           </div>
         </section>
 
-        <Notice>{t.disclaimer}</Notice>
-        <p className="m-0 flex items-center justify-center gap-2 text-center text-sm text-muted">
+        <div className="wide:col-span-2">
+          <Notice>{t.disclaimer}</Notice>
+        </div>
+        <p className="m-0 flex items-center justify-center gap-2 text-center text-sm text-muted wide:col-span-2">
           <Icon.lock /> {t.privacy}
         </p>
       </main>
@@ -160,7 +166,7 @@ function Hero() {
   const s = slides[i];
   return (
     <div
-      className="relative grid h-52 grid-cols-[1.1fr_1fr] items-center gap-2 pb-8 sm:h-60"
+      className="relative grid h-52 grid-cols-[1.1fr_1fr] items-center gap-2 pb-8 sm:h-60 wide:h-72 [@media(max-height:560px)]:h-52 wide:grid-cols-[1.4fr_1fr] wide:gap-10"
       aria-roledescription="carousel"
       aria-label={t.heroLabel}
       onMouseEnter={() => (paused.current = true)}
@@ -170,8 +176,8 @@ function Hero() {
     >
       <div className="flex flex-col gap-1.5" aria-live="polite">
         <span className="font-display text-sm font-semibold italic text-amber-600 dark:text-amber-300">{s.kicker}</span>
-        <p className="m-0 font-display text-[26px] font-bold leading-tight text-tint-ink sm:text-3xl">{s.title}</p>
-        <p className="m-0 border-l-2 border-tint-ink/40 pl-2 text-sm text-muted">{s.sub}</p>
+        <p className="m-0 font-display text-[26px] font-bold leading-tight text-tint-ink sm:text-3xl wide:text-5xl [@media(max-height:560px)]:text-3xl">{s.title}</p>
+        <p className="m-0 border-l-2 border-tint-ink/40 pl-2 text-sm text-muted wide:text-base">{s.sub}</p>
       </div>
       <HeroArt />
       <div className="absolute bottom-9 left-1/2 flex -translate-x-1/2 gap-1.5">
