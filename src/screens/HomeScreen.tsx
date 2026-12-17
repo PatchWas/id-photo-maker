@@ -45,11 +45,11 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
             {t.appName}
           </h1>
           <div className="flex items-center gap-2">
-            <button className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm text-muted backdrop-blur transition-colors hover:bg-bg hover:text-ink" onClick={() => onOpenAll('all', { search: true })}>
+            <button className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm text-muted backdrop-blur hover:bg-tint-hover hover:text-tint-ink" onClick={() => onOpenAll('all', { search: true })}>
               <Icon.search /> <span>{t.searchOpen}</span>
             </button>
             <button
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm font-semibold text-ink backdrop-blur transition-colors hover:bg-bg"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm font-semibold text-ink backdrop-blur hover:bg-tint-hover hover:text-tint-ink"
               onClick={onToggleLang}
               aria-label={t.switchLanguageLabel}
               title={t.switchLanguageLabel}
@@ -67,7 +67,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
         <div className="flex flex-col gap-6">
         {/* Big tiles */}
         <div className="grid grid-cols-[1.45fr_1fr] gap-3">
-          <button className="group relative row-span-2 flex min-h-44 items-center gap-3 overflow-hidden rounded-3xl bg-tint p-3 text-left hover:brightness-[1.03]" onClick={() => onPick(one)}>
+          <button className="group relative row-span-2 flex min-h-44 items-center gap-3 overflow-hidden rounded-3xl bg-tint p-3 text-left hover:bg-tint-hover" onClick={() => onPick(one)}>
             <span className="w-[46%] shrink-0 rotate-[-4deg] rounded-lg bg-white p-1 shadow-md transition-transform group-hover:rotate-0">
               <Person shirt="tee" bg="#F3F6FB" className="block aspect-[5/6] w-full rounded" />
             </span>
@@ -76,11 +76,11 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
               <span className="text-sm text-muted">{sizeLine(one)}</span>
             </span>
           </button>
-          <button className="flex min-h-20 flex-col items-center justify-center rounded-3xl bg-tint p-3 hover:brightness-[1.03]" onClick={() => onPick(two)}>
+          <button className="flex min-h-20 flex-col items-center justify-center rounded-3xl bg-tint p-3 hover:bg-tint-hover" onClick={() => onPick(two)}>
             <span className="text-xl font-bold">{t.tileInch('2')}</span>
             <span className="text-sm text-muted">{sizeLine(two)}</span>
           </button>
-          <button className="flex min-h-20 flex-col items-center justify-center rounded-3xl bg-tint p-3 hover:brightness-[1.03]" onClick={() => onOpenAll('passport')}>
+          <button className="flex min-h-20 flex-col items-center justify-center rounded-3xl bg-tint p-3 hover:bg-tint-hover" onClick={() => onOpenAll('passport')}>
             <span className="text-xl font-bold">{t.tilePassport}</span>
           </button>
         </div>
@@ -103,7 +103,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
                   key={c.id}
                   role="tab"
                   aria-selected={cat === c.id}
-                  className={`min-h-11 shrink-0 rounded-full px-3 text-[17px] transition-colors ${cat === c.id ? 'font-bold text-ink' : 'text-muted hover:text-ink'}`}
+                  className={`min-h-11 shrink-0 rounded-full px-3 text-[17px] hover:bg-panel ${cat === c.id ? 'font-bold text-ink' : 'text-muted hover:text-ink'}`}
                   onClick={() => setCat(c.id)}
                 >
                   {cat === c.id && c.id === 'popular' ? '🔥' : ''}
@@ -120,7 +120,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
               <ul key={i} className="m-0 flex w-[78%] max-w-sm shrink-0 snap-start list-none flex-col gap-1 rounded-3xl bg-panel p-2 sm:w-[46%] wide:w-auto wide:max-w-none">
                 {g.map((p) => (
                   <li key={p.id}>
-                    <button className="flex w-full flex-col rounded-2xl px-3 py-2.5 text-left hover:bg-bg" onClick={() => onPick(p)}>
+                    <button className="flex w-full flex-col rounded-2xl px-3 py-2.5 text-left hover:bg-bg active:bg-tint" onClick={() => onPick(p)}>
                       <span className="truncate text-[17px] font-semibold">{presetLabel(p)}</span>
                       <span className="text-sm text-muted">
                         {sizeLine(p)} <span className="mx-1 text-line">|</span> {pxLine(p)}
@@ -146,7 +146,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
 
 function Quick({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center text-sm hover:bg-panel" onClick={onClick}>
+    <button className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center text-sm hover:bg-panel active:bg-tint" onClick={onClick}>
       <span className="text-ink">{icon}</span>
       <span className="leading-tight">{label}</span>
     </button>
@@ -182,8 +182,8 @@ function Hero() {
       <HeroArt />
       <div className="absolute bottom-9 left-1/2 flex -translate-x-1/2 gap-1.5">
         {slides.map((_, n) => (
-          <button key={n} className="flex h-6 items-center" aria-label={t.heroDot(n + 1)} aria-current={n === i} onClick={() => setI(n)}>
-            <span className={`block h-1.5 rounded-full transition-all ${n === i ? 'w-5 bg-white' : 'w-1.5 bg-white/60'}`} />
+          <button key={n} className="group flex h-6 items-center rounded-full px-0.5" aria-label={t.heroDot(n + 1)} aria-current={n === i} onClick={() => setI(n)}>
+            <span className={`block h-1.5 rounded-full transition-all ${n === i ? 'w-5 bg-white' : 'w-1.5 bg-white/60 group-hover:bg-white/90'}`} />
           </button>
         ))}
       </div>

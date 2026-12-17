@@ -83,7 +83,7 @@ export default function BottomSheet({ open, onClose, title, hideTitle, children,
         style={{ transform: shown ? `translateY(${drag}px)` : 'translateY(100%)', transitionDuration: drag ? '0ms' : undefined }}
       >
         <div className="flex cursor-grab touch-none justify-center pb-1 pt-3 active:cursor-grabbing" {...handle}>
-          <button className="flex h-8 w-16 items-center justify-center rounded-full" onClick={onClose} aria-label={`${t.close} (${t.dragToClose})`}>
+          <button className="flex h-8 w-16 items-center justify-center rounded-full hover:bg-panel" onClick={onClose} aria-label={`${t.close} (${t.dragToClose})`}>
             <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true">
               <path d="M3 3l14 6 14-6" fill="none" stroke="var(--color-line)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
