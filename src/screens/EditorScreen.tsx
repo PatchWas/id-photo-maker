@@ -90,10 +90,10 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
   const editsNo = p.digital_edits_allowed === 'no';
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-6xl flex-col bg-panel lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_minmax(0,1fr)]">
+    <div className="flex h-dvh w-full flex-col bg-panel wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,440px)] wide:grid-rows-[auto_minmax(0,1fr)]">
       {/* Top bar */}
-      <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] lg:col-span-2">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] wide:col-span-2 wide:flex-row wide:flex-wrap wide:items-center wide:gap-3 wide:pb-1">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 wide:order-1 wide:basis-full [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:basis-auto [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:gap-3">
           <button className="inline-flex size-11 items-center justify-center rounded-full bg-bg shadow-sm" onClick={onBack} aria-label={t.back}>
             <Icon.back />
           </button>
@@ -126,7 +126,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
           </button>
         </div>
         {/* Spec bar */}
-        <button className="flex items-center gap-2 rounded-2xl bg-tint/70 px-4 py-2.5 text-left" onClick={() => setSpecOpen(true)}>
+        <button className="flex items-center gap-2 rounded-2xl bg-tint/70 px-4 py-2.5 text-left wide:order-2 wide:min-w-0 wide:flex-1" onClick={() => setSpecOpen(true)}>
           <span className="flex flex-1 flex-col">
             <span className="flex items-center gap-1.5 font-semibold text-tint-ink">
               <ShieldIcon className="size-4 shrink-0" />
@@ -139,7 +139,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
           <Icon.chevron className="size-5 shrink-0 text-muted" />
         </button>
         {state.note && !doNotCrop && (
-          <p className="m-0 flex items-start gap-2 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn" role="status">
+          <p className="m-0 flex items-start gap-2 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn wide:order-3 wide:basis-full" role="status">
             <span className="flex-1">{state.note}</span>
             <button className="font-semibold underline" onClick={() => set({ note: null })}>
               {t.close}
@@ -149,7 +149,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
       </header>
 
       {/* Stage area */}
-      <div className="flex min-h-0 flex-1 flex-col items-center px-3 py-2">
+      <div className="flex min-h-0 flex-1 flex-col items-center px-3 py-2 wide:px-6">
         <div ref={areaRef} className="flex min-h-0 w-full flex-1 items-center justify-center">
           {view === 'photo' ? (
             <PhotoWithRulers box={box} spec={spec} p={p}>
@@ -195,16 +195,16 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
       </div>
 
       {/* Bottom panel */}
-      <section className="flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_rgba(0,0,0,.06)] lg:row-start-2 lg:col-start-2 lg:m-3 lg:rounded-[28px]" aria-label={t.editorTabs}>
+      <section className="flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_rgba(0,0,0,.06)] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden wide:rounded-[28px]" aria-label={t.editorTabs}>
         {area && !doNotCrop ? (
-          <div className="flex flex-col gap-2 px-4 pt-4">
+          <div className="flex flex-col gap-2 px-4 pt-4 wide:min-h-0 wide:flex-1">
             <div className="flex items-center justify-between">
               <h2 className="m-0 text-lg font-semibold">{t.tabArea}</h2>
               <button className="btn-ghost min-h-9 rounded-full px-4" onClick={() => setArea(false)}>
                 {t.done}
               </button>
             </div>
-            <div className="max-h-[30dvh] overflow-y-auto lg:max-h-none">
+            <div className="max-h-[30dvh] overflow-y-auto wide:max-h-none wide:min-h-0 wide:flex-1">
               <AreaPanel state={state} set={set} />
             </div>
           </div>
@@ -226,7 +226,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
                 </button>
               ))}
             </div>
-            <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="h-[190px] overflow-y-auto px-4 pb-2 pt-2 lg:h-auto lg:flex-1">
+            <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1">
               {doNotCrop && tab !== 'size' ? (
                 <Notice tone="warn">{t.doNotCrop}</Notice>
               ) : tab === 'size' ? (

@@ -46,7 +46,7 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
   const customOk = cwMm >= 10 && chMm >= 10 && cwMm <= 200 && chMm <= 200 && dpiN >= 72 && dpiN <= 1200;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col wide:max-w-6xl">
       <header className="sticky top-0 z-20 flex flex-col gap-3 bg-bg/95 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur">
         <div className="flex items-center gap-2">
           <button className="inline-flex size-11 items-center justify-center rounded-full bg-panel" onClick={onBack} aria-label={t.back}>
@@ -70,10 +70,10 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
       </header>
 
       <main className="flex flex-col gap-4 px-4 pb-10">
-        <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t.presetsLabel}>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 wide:grid wide:grid-cols-2 xl:grid-cols-3" aria-label={t.presetsLabel}>
           {list.map((p) => (
             <li key={p.id}>
-              <button className="flex w-full items-center gap-3 rounded-2xl bg-panel px-4 py-3 text-left hover:brightness-[0.98]" onClick={() => onPick(p)}>
+              <button className="flex h-full w-full items-center gap-3 rounded-2xl bg-panel px-4 py-3 text-left hover:brightness-[0.98]" onClick={() => onPick(p)}>
                 <span className="flex flex-1 flex-col gap-0.5">
                   <span className="font-semibold leading-snug">{presetLabel(p)}</span>
                   <span className="text-sm text-muted">
