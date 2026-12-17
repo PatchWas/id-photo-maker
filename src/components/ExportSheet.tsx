@@ -73,6 +73,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     rotated: !doNotCrop && Math.abs(state.framing?.rot ?? 0) > 0.002,
     srcPx: { w: photo.full.width, h: photo.full.height },
     fileKb: kb,
+    quality: state.quality,
   });
 
   async function download() {

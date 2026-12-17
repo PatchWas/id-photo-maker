@@ -16,6 +16,14 @@ export default defineConfig(({ mode }) => ({
     __AI_MODE__: JSON.stringify(mode === 'artifact' ? 'cdn' : 'local'),
     __MP_CDN__: JSON.stringify(MP_CDN),
   },
+  // The detection Web Worker is built separately; in the artifact build it also loads MediaPipe from the CDN.
+  worker: {
+    format: 'es' as const,
+    rollupOptions:
+      mode === 'artifact'
+        ? { external: ['@mediapipe/tasks-vision'], output: { paths: { '@mediapipe/tasks-vision': `${MP_CDN}/vision_bundle.mjs` } } }
+        : {},
+  },
   build: {
     outDir: mode === 'artifact' ? 'dist-artifact' : 'dist',
     rollupOptions:

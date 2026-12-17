@@ -4,8 +4,15 @@ Browser-only ID photo maker: pick a preset, add a portrait, line the head up wit
 crown / eye / chin guides, optionally replace the background colour, and export a
 single photo or a 4×6 in / A4 print sheet. **No photo ever leaves the device.**
 
-Stack: React 19 + TypeScript + Vite 8 + Tailwind CSS 4. Face landmarks and person
-segmentation: MediaPipe Tasks Vision (`@mediapipe/tasks-vision` 1.2.3), on device.
+Stack: React 19 + TypeScript + Vite 8 + Tailwind CSS 4. Face landmarks, head pose, expression
+scores and person segmentation: MediaPipe Tasks Vision (`@mediapipe/tasks-vision` 1.2.3), on device,
+in a Web Worker (`src/lib/detect.worker.ts`; falls back to the main thread if a worker can't start).
+
+The app works fully with no backend. An **optional local engine** (HivisionIDPhotos, on the user's
+own computer only, off by default) can give a better cut-out: see [backend/README.md](backend/README.md).
+Planned GPU features are documented, not built, in [optional-gpu/README.md](optional-gpu/README.md);
+several of those are **non-commercial**. All outside components and their licenses:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Run
 
@@ -45,6 +52,12 @@ manual markers if the host blocks them.
 | Save | True pixel size (mm × dpi / 25.4), DPI in PNG pHYs / JPEG JFIF, JPEG quality stepped down to meet `max_file_kb`; pre-export checklist | `components/ExportSheet.tsx`, `lib/dpi.ts`, `lib/checks.ts` |
 
 Retouch and outfits are labelled "Optional (not for official documents)". On presets whose authority refuses edited photos they start off, show a warning, and the checklist fails the "edits allowed" check if they are used.
+
+Face checks (guidance only, never block export): head turned or chin up/down (from the face
+transformation matrix) and eyes closed / mouth open / not neutral (from blendshape scores) show a
+"please retake" note and appear in the pre-export checklist. Limits are tunable constants in
+`src/config/faceChecks.ts`; they are our own starting values, not official limits. Head roll is still
+levelled by rotation (and reported in the checklist); turned heads are never warped.
 
 Compliance rules built in:
 - Presets with `digital_edits_allowed: "no"` (US, UK) start with background replacement and

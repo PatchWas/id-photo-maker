@@ -1,13 +1,20 @@
 // On-device face landmarks + person segmentation with MediaPipe Tasks Vision.
-// Everything runs in the browser; the photo is never sent anywhere.
+// Everything runs in the browser; the photo is never sent anywhere. Detection results
+// are used only to guide and validate the photo: they are not stored or uploaded, and
+// there is no face recognition of any kind.
+//
+// The models run in a Web Worker (detect.worker.ts) so the UI does not freeze. If the
+// worker cannot start (old browser, strict host), they run on the main thread instead.
 //
 // Where the library and models come from:
-//   local build (Vercel/Netlify): ./mediapipe/ in the site itself (run `npm run fetch-models`)
-//   artifact build:               the jsDelivr CDN and Google's model bucket. If the host blocks
-//                                 those, detect() returns null and the app uses manual markers.
+//   local build (Vercel/Netlify/Pages): ./mediapipe/ in the site itself (`npm run fetch-models`)
+//   artifact build:                     the jsDelivr CDN and Google's model bucket. If the host blocks
+//                                       those, detect() returns null and the app uses manual markers.
 
 import type { Markers, Pt } from './geometry';
 import { crownFromMask, type Mask } from './mask';
+import { assessFace, poseFromMatrix, type FaceQuality } from './faceQuality';
+import { createTools, runTools, type RawDetection, type VisionConfig } from './vision';
 
 declare const __AI_MODE__: 'local' | 'cdn';
 declare const __MP_CDN__: string;
@@ -23,52 +30,92 @@ const SEG_MODEL =
     ? `${LOCAL}/selfie_segmenter.tflite`
     : 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 
-type Vision = typeof import('@mediapipe/tasks-vision');
-interface Tools {
-  face: import('@mediapipe/tasks-vision').FaceLandmarker;
-  seg: import('@mediapipe/tasks-vision').ImageSegmenter | null;
+/** Absolute URLs, because the worker resolves relative paths against its own script URL. */
+function config(useModule: boolean): VisionConfig {
+  const abs = (u: string) => new URL(u, document.baseURI).href;
+  return { wasmBase: abs(WASM_BASE), faceModel: abs(FACE_MODEL), segModel: abs(SEG_MODEL), useModule };
 }
 
-let toolsPromise: Promise<Tools | null> | null = null;
+interface Runner {
+  where: 'worker' | 'main';
+  run(canvas: HTMLCanvasElement): Promise<RawDetection>;
+}
+
+let runnerPromise: Promise<Runner | null> | null = null;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
 
-async function create(): Promise<Tools | null> {
-  try {
-    const vision: Vision = await import('@mediapipe/tasks-vision');
-    const fileset = await vision.FilesetResolver.forVisionTasks(WASM_BASE);
-    const make = (delegate: 'GPU' | 'CPU') =>
-      vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: FACE_MODEL, delegate },
-        runningMode: 'IMAGE',
-        numFaces: 3,
+async function workerRunner(): Promise<Runner> {
+  const worker = new Worker(new URL('./detect.worker.ts', import.meta.url), { type: 'module' });
+  const pending = new Map<number, { ok: (r: RawDetection) => void; fail: (e: Error) => void }>();
+  let next = 1;
+  await new Promise<void>((resolve, reject) => {
+    worker.onerror = (e) => reject(new Error(e.message || 'worker error'));
+    worker.onmessage = (e) => {
+      if (e.data?.type === 'ready') (e.data.ok ? resolve() : reject(new Error(e.data.error)));
+    };
+    worker.postMessage({ type: 'init', cfg: config(true) });
+  }).catch((e) => {
+    worker.terminate();
+    throw e;
+  });
+  worker.onerror = null;
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m?.type !== 'result') return;
+    const p = pending.get(m.id);
+    pending.delete(m.id);
+    if (!p) return;
+    if (m.error) p.fail(new Error(m.error));
+    else p.ok(m.raw as RawDetection);
+  };
+  return {
+    where: 'worker',
+    async run(canvas) {
+      const image = await createImageBitmap(canvas);
+      const id = next++;
+      return new Promise<RawDetection>((ok, fail) => {
+        pending.set(id, { ok, fail });
+        worker.postMessage({ type: 'detect', id, image }, [image]);
       });
-    const face = await make('GPU').catch(() => make('CPU'));
-    const seg = await vision.ImageSegmenter.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: SEG_MODEL, delegate: 'CPU' },
-      runningMode: 'IMAGE',
-      outputConfidenceMasks: true,
-      outputCategoryMask: false,
-    }).catch(() => null);
-    return { face, seg };
+    },
+  };
+}
+
+async function mainRunner(): Promise<Runner> {
+  const tools = await createTools(config(false));
+  return { where: 'main', run: async (canvas) => runTools(tools, canvas) };
+}
+
+async function create(): Promise<Runner | null> {
+  if (typeof Worker !== 'undefined' && typeof createImageBitmap === 'function') {
+    try {
+      return await withTimeout(workerRunner(), 30000);
+    } catch (e) {
+      console.warn('Face tools could not start in a Web Worker, using the main thread:', e);
+    }
+  }
+  try {
+    return await withTimeout(mainRunner(), 30000);
   } catch (e) {
     console.warn('On-device face tools unavailable:', e);
     return null;
   }
 }
 
-/** Start loading early (e.g. when the user reaches the upload step). */
-export function preloadTools(): Promise<Tools | null> {
-  toolsPromise ??= withTimeout(create(), 30000).catch(() => null);
-  return toolsPromise;
+/** Start loading early (e.g. when the user reaches the upload step). Resolves to null if the models cannot load. */
+export function preloadTools(): Promise<Runner | null> {
+  runnerPromise ??= create();
+  return runnerPromise;
 }
 
 export interface Detection {
   markers: Markers | null;
   faces: number;
   mask: Mask | null;
+  quality: FaceQuality | null;
 }
 
 // Face mesh indices
@@ -83,37 +130,22 @@ const FOREHEAD = 10,
 
 /** Returns null when the tools could not load at all. */
 export async function detect(canvas: HTMLCanvasElement): Promise<Detection | null> {
-  const tools = await preloadTools();
-  if (!tools) return null;
+  const runner = await preloadTools();
+  if (!runner) return null;
   const W = canvas.width,
     H = canvas.height;
 
-  let mask: Mask | null = null;
-  if (tools.seg) {
-    try {
-      const res = tools.seg.segment(canvas);
-      const mm = res.confidenceMasks?.[0];
-      if (mm) {
-        const data = new Float32Array(mm.getAsFloat32Array());
-        mask = { w: mm.width, h: mm.height, data, method: 'ai' };
-        res.close();
-      }
-    } catch (e) {
-      console.warn('Segmentation failed', e);
-    }
+  let raw: RawDetection;
+  try {
+    raw = await runner.run(canvas);
+  } catch (e) {
+    console.warn('Detection failed', e);
+    return null;
   }
+  let mask: Mask | null = raw.mask ? { ...raw.mask, method: 'ai' } : null;
+  if (!raw.face) return { markers: null, faces: 0, mask: orient(mask, null), quality: null };
 
-  const res = tools.face.detect(canvas);
-  const faces = res.faceLandmarks ?? [];
-  if (!faces.length) return { markers: null, faces: 0, mask: orient(mask, null) };
-
-  // largest face
-  const size = (f: { x: number; y: number }[]) => {
-    const xs = f.map((p) => p.x),
-      ys = f.map((p) => p.y);
-    return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
-  };
-  const lm = faces.reduce((a, b) => (size(b) > size(a) ? b : a));
+  const lm = raw.face.landmarks;
   const P = (i: number): Pt => ({ x: lm[i].x * W, y: lm[i].y * H });
 
   const er = lm.length > IRIS_L ? P(IRIS_R) : P(EYE_R_OUT);
@@ -135,7 +167,9 @@ export async function detect(canvas: HTMLCanvasElement): Promise<Detection | nul
     if (y !== null && y < forehead.y && y > forehead.y - faceLen) crownY = y;
   }
   const crown = { x: forehead.x + (crownY - forehead.y) * Math.tan(-roll), y: crownY };
-  return { markers: { crown, eyes, chin, roll }, faces: faces.length, mask };
+  const pose = raw.face.matrix ? poseFromMatrix(raw.face.matrix) : null;
+  const quality = assessFace(pose, raw.face.blend);
+  return { markers: { crown, eyes, chin, roll }, faces: raw.faceCount, mask, quality };
 }
 
 /** Make sure 1 = person: if the face centre reads as background, flip the mask. */

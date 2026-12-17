@@ -2,3 +2,9 @@ node_modules
 dist
 dist-artifact
 public/mediapipe
+
+# model weights (never commit)
+*.onnx
+*.pth
+*.safetensors
+*.ckpt

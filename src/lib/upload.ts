@@ -57,6 +57,8 @@ export async function analyse(photo: Photo, tolerance: number, progress: (p: num
   if (!det) note = t.aiUnavailable;
   else if (!det.markers) note = t.noFace;
   else if (det.faces > 1) note = t.multipleFaces;
+  else if (det.quality?.issues.some((i) => i === 'turned' || i === 'tilted')) note = t.faceCameraRetake;
+  else if (det.quality?.issues.length) note = t.expressionRetake;
   const markers = det?.markers ?? guessMarkers(photo.src.width, photo.src.height);
   const mask = det?.mask ?? plainWallMask(photo.src, tolerance);
   return {
@@ -66,5 +68,6 @@ export async function analyse(photo: Photo, tolerance: number, progress: (p: num
     mask,
     note,
     ai: det ? 'ready' : 'unavailable',
+    quality: det?.quality ?? null,
   };
 }
