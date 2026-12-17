@@ -18,7 +18,7 @@ const MODELS = {
 };
 
 await mkdir(wasmOut, { recursive: true });
-for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) {
+for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'vision_wasm_module_internal.js', 'vision_wasm_module_internal.wasm']) {
   await copyFile(join(wasmSrc, f), join(wasmOut, f));
   console.log('copied', f);
 }

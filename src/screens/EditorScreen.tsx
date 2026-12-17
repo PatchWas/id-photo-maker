@@ -8,6 +8,7 @@ import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { OUTFITS, outfitParts, type OutfitId } from '../lib/outfit';
 import { plainWallMask } from '../lib/upload';
+import LocalEnginePanel from '../components/LocalEnginePanel';
 import Stage, { useStats } from '../components/Stage';
 import MarkerEditor from '../components/MarkerEditor';
 import BottomSheet from '../components/BottomSheet';
@@ -495,7 +496,12 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
           {t.bgCustom}
         </label>
       </div>
-      {bg.mode === 'replace' && <p className="m-0 text-xs text-muted">{state.mask?.method === 'edge' ? t.maskMethodEdge : t.maskMethodAi}</p>}
+      {bg.mode === 'replace' && (
+        <p className="m-0 text-xs text-muted">
+          {state.mask?.method === 'edge' ? t.maskMethodEdge : state.mask?.method === 'local' ? t.maskMethodLocal : t.maskMethodAi}
+        </p>
+      )}
+      {bg.mode === 'replace' && <LocalEnginePanel state={state} set={set} />}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { Preset } from './lib/presets';
 import type { Framing, Markers } from './lib/geometry';
 import type { Mask } from './lib/mask';
 import type { Adjust } from './lib/render';
+import type { FaceQuality } from './lib/faceQuality';
 import { initialOutfit, type OutfitState } from './lib/outfit';
 
 export type AiStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
@@ -35,6 +36,8 @@ export interface AppState {
   outfit: OutfitState;
   ai: AiStatus;
   note: string | null;
+  /** Head pose and expression from on-device detection. Guidance only; never stored or sent. */
+  quality: FaceQuality | null;
 }
 
 export const initialAdjust: Adjust = { enabled: false, brightness: 0, contrast: 0, smooth: 0 };
@@ -51,4 +54,5 @@ export const initialState: AppState = {
   outfit: initialOutfit,
   ai: 'idle',
   note: null,
+  quality: null,
 };

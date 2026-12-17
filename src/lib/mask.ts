@@ -6,7 +6,8 @@ export interface Mask {
   h: number;
   /** 1 = person, 0 = background */
   data: Float32Array;
-  method: 'ai' | 'edge';
+  /** 'ai' = on-device model, 'edge' = plain-wall flood fill, 'local' = local engine on this computer */
+  method: 'ai' | 'edge' | 'local';
 }
 
 /**

@@ -2,6 +2,8 @@ import type { Preset } from './presets';
 import { FALLBACK_HEAD_PCT, isDoNotCrop } from './presets';
 import type { FrameStats } from './geometry';
 import { t } from '../i18n';
+import type { FaceQuality } from './faceQuality';
+import { FACE_CHECKS } from '../config/faceChecks';
 
 export type Status = 'pass' | 'warn' | 'fail' | 'manual';
 export interface Check {
@@ -24,6 +26,8 @@ export interface CheckInput {
   outfitOn?: boolean;
   srcPx?: { w: number; h: number }; // for do-not-crop exports
   fileKb: number | null;
+  /** On-device pose and expression result; null when detection did not run. */
+  quality?: FaceQuality | null;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -93,6 +97,8 @@ export function runChecks(i: CheckInput): Check[] {
     });
   }
 
+  out.push(...faceChecks(i.quality ?? null));
+
   if (i.bg) {
     const ok = p.background_colors.some((c) => c.toLowerCase() === i.bg!.toLowerCase());
     out.push({
@@ -131,4 +137,31 @@ export function runChecks(i: CheckInput): Check[] {
     });
   }
   return out;
+}
+
+/** Pose and expression rows. Guidance only (warn, never fail): the limits are our own tunable values, not official ones. */
+export function faceChecks(q: FaceQuality | null): Check[] {
+  if (!q) {
+    return [
+      { id: 'pose', label: t.checkPose, status: 'manual', detail: t.manualCheck },
+      { id: 'expression', label: t.checkExpression, status: 'manual', detail: t.manualCheck },
+    ];
+  }
+  const poseBad = q.issues.includes('turned') || q.issues.includes('tilted');
+  const exprIssues = q.issues.filter((x) => x === 'eyesClosed' || x === 'mouthOpen' || x === 'notNeutral');
+  const deg = (n: number) => `${Math.round(Math.abs(n))}°`;
+  return [
+    {
+      id: 'pose',
+      label: t.checkPose,
+      status: q.pose ? (poseBad ? 'warn' : 'pass') : 'manual',
+      detail: q.pose ? `${t.poseTurn} ${deg(q.pose.yaw)} · ${t.poseChin} ${deg(q.pose.pitch - FACE_CHECKS.pitchOffsetDeg)}${poseBad ? ` · ${t.faceCameraRetake}` : ''}` : t.manualCheck,
+    },
+    {
+      id: 'expression',
+      label: t.checkExpression,
+      status: q.scores ? (exprIssues.length ? 'warn' : 'pass') : 'manual',
+      detail: q.scores ? exprIssues.map((x) => t.faceIssue[x]).join(', ') : t.manualCheck,
+    },
+  ];
 }
