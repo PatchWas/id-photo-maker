@@ -49,3 +49,18 @@ describe('transforms', () => {
     expect(frameStats(f, m, 600, 600, 1000, 1400).covers).toBe(false);
   });
 });
+
+describe('Thai 1-inch default (300x384 px guide)', () => {
+  it('is 300x384 px and frames the head near the top with shoulders showing', async () => {
+    const { PRESETS, presetPixels } = await import('../src/lib/presets');
+    const p = PRESETS.find((x) => x.id === 'th-1in')!;
+    expect(presetPixels(p)).toEqual({ w: 300, h: 384 });
+    const spec = { W: 300, H: 384, headPct: p.head_height_pct as [number, number], eyePct: p.eye_line_from_bottom_pct as [number, number] };
+    // Proportions of a real face (eyes ~54% of the way from crown to chin), as in the guide.
+    const face: Markers = { crown: { x: 500, y: 300 }, eyes: { x: 500, y: 435 }, chin: { x: 500, y: 550 }, roll: 0 };
+    const s = frameStats(autoFrame(face, spec), face, 300, 384, 1000, 1400);
+    expect(s.crownY / 384).toBeGreaterThan(0.03); // a little space above the hair
+    expect(s.crownY / 384).toBeLessThan(0.09);
+    expect(s.chinY / 384).toBeLessThan(0.66); // lower third shows neck and shoulders
+  });
+});
