@@ -95,11 +95,21 @@ export default function App() {
 
   // Person cut-out for background replacement (recomputed when edge settings change).
   const bgSettings = useDeferredValue(state.bg);
+  // Top of the head (from the head markers), rounded so dragging a marker a little doesn't
+  // redo the cut-out. The hair-strand cleanup leaves this area alone (partings, dense hair).
+  const headKey = (() => {
+    const m = state.markers;
+    if (!photo || !m) return '';
+    const q = Math.max(photo.src.width, photo.src.height) / 40;
+    const r = (v: number) => Math.round(v / q) * q;
+    return [r(m.crown.x), r(m.crown.y), r(m.eyes.y), r(Math.hypot(m.chin.x - m.crown.x, m.chin.y - m.crown.y))].join(',');
+  })();
   const cut = useMemo(() => {
     if (!photo || !state.mask || bgSettings.mode !== 'replace' || doNotCrop) return null;
     const a = refineMask(state.mask, photo.src.width, photo.src.height, bgSettings.softness, bgSettings.tighten);
-    return cutout(photo.src, a, bgSettings.hair / 100);
-  }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop]);
+    const [cx, top, eyesY, u] = headKey ? headKey.split(',').map(Number) : [];
+    return cutout(photo.src, a, bgSettings.hair / 100, headKey ? { cx, top, eyesY, u } : null);
+  }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
 
   /** Preset picked from home or the size list. */
   function pickPreset(p: Preset) {
