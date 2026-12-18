@@ -113,3 +113,50 @@ describe('edgeMask on harder photos', () => {
     expect(m.data[(H - 1) * W + 45]).toBe(1);
   });
 });
+
+describe('cleanEdges: thin strands inside a blurry mask', () => {
+  // Like the MediaPipe selfie mask: the whole hair outline is solid "person" up to x=300, but
+  // the hair from x=270 to 300 is thin strands with the light wall showing between them.
+  const W = 600, H = 60;
+  const hair = [57, 40, 28], wall = [172, 173, 168], skin = [222, 182, 160];
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      let c = x < 300 ? hair : wall;
+      if (x >= 270 && x < 300 && y % 4 < 2) c = wall.map((v, k) => Math.round(0.7 * v + 0.3 * hair[k])); // see-through
+      if (x < 120) c = skin; // a face further in
+      if (x >= 276 && x < 282 && y >= 40) c = skin; // an ear near the outline
+      if (x >= 255 && x < 258 && y >= 20 && y < 23) c = wall; // a wall-coloured spot inside solid hair
+      if (x >= 282 && x < 300 && y >= 54) c = [235, 235, 235]; // a white shirt by the hair
+      if (x >= 282 && x < 300 && y >= 52 && y < 54) c = wall.map((v) => v + 4); // its shaded top edge
+      px.set([...c, 255], i * 4);
+      mask[i] = Math.min(1, Math.max(0, (316 - x) / 16));
+    }
+  const out = cleanEdges(px, W, H, mask, 1);
+  const at = (x: number, y: number) => (y * W + x) * 4;
+
+  it('takes the wall colour out of thin strands near the outline', () => {
+    const i = at(285, 0);
+    expect(px[i]).toBeGreaterThan(130);
+    expect(out[i]).toBeLessThan(100); // hair coloured now
+    expect(out[i + 3]).toBeLessThan(200); // and partly see-through
+    expect(out[i + 3]).toBeGreaterThan(80); // but not a hole
+  });
+
+  it('leaves skin near the outline alone', () => {
+    const i = at(279, 50);
+    expect(out[i + 3]).toBe(255);
+    expect([...out.slice(i, i + 3)]).toEqual(skin);
+  });
+
+  it('never punches a hole for a wall-coloured spot surrounded by hair', () => {
+    const i = at(256, 21);
+    expect(out[i + 3]).toBe(255);
+  });
+
+  it('keeps the shaded top edge of a white shirt that is almost the wall colour', () => {
+    for (const x of [284, 290, 296]) expect(out[at(x, 52) + 3]).toBeGreaterThan(200);
+  });
+});
