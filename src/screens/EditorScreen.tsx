@@ -37,7 +37,7 @@ const TABS: { id: Tab; label: () => string }[] = [
   { id: 'outfit', label: () => t.tabOutfit },
 ];
 
-const SIZE_IDS = ['th-1in', 'th-1_5in', 'th-2in', 'th-2in-4x6', 'generic-35x45', 'th-1in-kmitl', 'th-visa', 'us-passport', 'schengen-visa'];
+const SIZE_IDS = ['th-1in', 'th-1_5in', 'th-2in', 'th-2in-4x6', 'generic-35x45', 'th-1in-kmitl', 'th-1in-25x30', 'th-visa', 'us-passport', 'schengen-visa'];
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 

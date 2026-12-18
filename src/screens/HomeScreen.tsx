@@ -18,7 +18,7 @@ const pick = (ids: string[]) => ids.map(byId).filter((p): p is Preset => !!p);
 
 const CATS: { id: string; label: () => string; list: () => Preset[] }[] = [
   { id: 'popular', label: () => t.catPopular, list: () => pick(['th-1in', 'th-2in', 'th-1_5in', 'generic-35x45', 'th-visa', 'us-passport', 'schengen-visa', 'th-2in-4x6', 'jp-visa']) },
-  { id: 'work', label: () => t.catWorkStudy, list: () => pick(['th-1in', 'th-1in-kmitl', 'th-1_5in', 'th-2in', 'th-2in-4x6', 'generic-35x45']) },
+  { id: 'work', label: () => t.catWorkStudy, list: () => pick(['th-1in', 'th-1in-kmitl', 'th-1in-25x30', 'th-1_5in', 'th-2in', 'th-2in-4x6', 'generic-35x45']) },
   { id: 'travel', label: () => t.catTravel, list: () => PRESETS.filter((p) => p.document === 'passport' || p.document === 'visa') },
 ];
 
