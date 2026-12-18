@@ -10,7 +10,7 @@ export interface MattingConfig {
 interface Manifest {
   [variant: string]: { dir: string; parts: string[]; bytes: number };
 }
-type In = { type: 'init'; cfg: MattingConfig } | { type: 'run'; id: number; image: ImageBitmap };
+type In = { type: 'fetch'; cfg: MattingConfig } | { type: 'init'; cfg: MattingConfig } | { type: 'run'; id: number; image: ImageBitmap };
 
 const N = 1024; // the model's fixed input size
 const MEAN = [0.485, 0.456, 0.406],
@@ -40,7 +40,10 @@ async function download(base: string, parts: string[], bytes: number): Promise<U
 /** Set when the GPU reports an error (e.g. a limit the device can't meet): the result can't be trusted. */
 let gpuError: string | null = null;
 
-async function init(cfg: MattingConfig) {
+/** The model file, downloaded ahead of time (when the site opens) and kept until the GPU is set up. */
+let model: Promise<Uint8Array> | null = null;
+
+async function fetchModel(cfg: MattingConfig): Promise<Uint8Array> {
   const adapter = 'gpu' in navigator ? await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }) : null;
   if (!adapter) throw new Error('no-webgpu');
   // Half precision is half the download, where the GPU supports it.
@@ -48,12 +51,23 @@ async function init(cfg: MattingConfig) {
   const variant = f16 ? 'fp16' : 'fp32';
   const manifest: Manifest = await (await fetch(cfg.modelBase + 'manifest.json', { cache: 'no-cache' })).json();
   const m = manifest[variant];
-  const model = await download(cfg.modelBase + m.dir + '/', m.parts, m.bytes);
+  return download(cfg.modelBase + m.dir + '/', m.parts, m.bytes);
+}
+
+/**
+ * Set up the model on the GPU. This is done only when a photo needs it, not when the
+ * site opens: a session made early and left idle (next to MediaPipe starting up) could
+ * hang on its first run on some GPUs.
+ */
+async function init(cfg: MattingConfig) {
+  model ??= fetchModel(cfg);
+  const bytes = await model;
+  model = null; // ONNX Runtime keeps its own copy
   ort.env.wasm.numThreads = 1;
   ort.env.logLevel = 'error';
   ort.env.webgpu.powerPreference = 'high-performance';
   // ONNX Runtime makes its own GPU device (with the adapter's real limits); listen to it for errors.
-  session = await ort.InferenceSession.create(model, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
+  session = await ort.InferenceSession.create(bytes, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
   const device = await ort.env.webgpu.device;
   device?.addEventListener('uncapturederror', (e) => (gpuError ??= (e as GPUUncapturedErrorEvent).error.message));
   if (gpuError) throw new Error('gpu: ' + gpuError);
@@ -88,7 +102,16 @@ async function run(image: ImageBitmap): Promise<Float32Array> {
 
 self.onmessage = async (e: MessageEvent<In>) => {
   const msg = e.data;
-  if (msg.type === 'init') {
+  if (msg.type === 'fetch') {
+    model ??= fetchModel(msg.cfg);
+    model.then(
+      () => post({ type: 'fetched', ok: true }),
+      (err) => {
+        model = null;
+        post({ type: 'fetched', ok: false, error: String(err) });
+      },
+    );
+  } else if (msg.type === 'init') {
     try {
       await init(msg.cfg);
       post({ type: 'ready', ok: true });
