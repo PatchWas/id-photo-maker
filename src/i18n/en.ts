@@ -37,6 +37,7 @@ export const en = {
   eyes: 'Eyes',
   fromBottom: 'from bottom',
   maxSize: 'Max file',
+  fileRange: 'File',
 
   // Step 2
   uploadTitle: 'Add a portrait',

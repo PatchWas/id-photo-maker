@@ -37,6 +37,7 @@ export const th: Strings = {
   eyes: 'ตา',
   fromBottom: 'จากขอบล่าง',
   maxSize: 'ไฟล์ไม่เกิน',
+  fileRange: 'ขนาดไฟล์',
 
   uploadTitle: 'เพิ่มรูปถ่าย',
   uploadDrop: 'ลากรูปมาวางที่นี่ หรือ',
@@ -132,7 +133,7 @@ export const th: Strings = {
   checkFill: 'รูปเต็มกรอบ',
   checkBg: 'สีพื้นหลังตรงกับที่กำหนด',
   checkEdits: 'การแต่งรูปได้รับอนุญาตสำหรับการใช้งานนี้',
-  checkFileSize: 'ขนาดไฟล์ไม่เกินกำหนด',
+  checkFileSize: 'ขนาดไฟล์อยู่ในเกณฑ์',
   checkPixels: 'จำนวนพิกเซลอยู่ในช่วงที่กำหนด',
   confirmManual: 'ตรวจแล้ว',
   manualCheck: 'ตรวจด้วยตาเอง',
