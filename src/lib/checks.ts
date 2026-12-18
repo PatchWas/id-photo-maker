@@ -4,6 +4,7 @@ import type { FrameStats } from './geometry';
 import { t } from '../i18n';
 import type { FaceQuality } from './faceQuality';
 import { FACE_CHECKS } from '../config/faceChecks';
+import { BLUR } from './enhance';
 
 export type Status = 'pass' | 'warn' | 'fail' | 'manual';
 export interface Check {
@@ -24,6 +25,9 @@ export interface CheckInput {
   rotated: boolean;
   retouchOn?: boolean;
   outfitOn?: boolean;
+  sharpenOn?: boolean;
+  /** Face blur score (0 sharp .. 1 very soft), null when not measured. */
+  blur?: number | null;
   srcPx?: { w: number; h: number }; // for do-not-crop exports
   fileKb: number | null;
   /** On-device pose and expression result; null when detection did not run. */
@@ -116,13 +120,23 @@ export function runChecks(i: CheckInput): Check[] {
     });
   }
 
-  const edits = !!i.bg || i.adjustOn || i.rotated || !!i.retouchOn || !!i.outfitOn;
+  if (i.blur != null && !doNotCrop) {
+    const b = i.blur;
+    out.push({
+      id: 'sharpness',
+      label: t.checkSharp,
+      status: b >= BLUR.retake ? 'warn' : b >= BLUR.soft && !i.sharpenOn ? 'warn' : 'pass',
+      detail: b >= BLUR.retake ? t.sharpVery : b >= BLUR.soft ? (i.sharpenOn ? t.sharpFixed : t.sharpSoft) : t.sharpOk,
+    });
+  }
+
+  const edits = !!i.bg || i.adjustOn || i.rotated || !!i.retouchOn || !!i.outfitOn || !!i.sharpenOn;
   out.push({
     id: 'edits',
     label: t.checkEdits,
     status: !edits ? 'pass' : p.digital_edits_allowed === 'no' ? 'fail' : p.digital_edits_allowed === 'unknown' ? 'warn' : 'pass',
     detail: edits
-      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt, i.retouchOn && t.editRetouch, i.outfitOn && t.editOutfit].filter(Boolean).join(', ')}`
+      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt, i.sharpenOn && t.editSharpen, i.retouchOn && t.editRetouch, i.outfitOn && t.editOutfit].filter(Boolean).join(', ')}`
       : t.noEdits,
   });
 

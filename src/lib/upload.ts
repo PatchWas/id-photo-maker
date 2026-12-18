@@ -6,6 +6,7 @@ import { edgeMask } from './mask';
 import { guessMarkers } from './geometry';
 import { newCanvas } from './render';
 import { t } from '../i18n';
+import { measureFace, suggestAmount } from './enhance';
 
 const MAX_SIDE = 1600;
 
@@ -61,6 +62,8 @@ export async function analyse(photo: Photo, tolerance: number, progress: (p: num
   else if (det.quality?.issues.length) note = t.expressionRetake;
   const markers = det?.markers ?? guessMarkers(photo.src.width, photo.src.height);
   const mask = det?.mask ?? plainWallMask(photo.src, tolerance);
+  // How soft the face looks at the size it will be printed. Only measured on a detected face.
+  const score = det?.markers ? measureFace(photo.src, det.markers) : null;
   return {
     photo,
     markers,
@@ -69,5 +72,7 @@ export async function analyse(photo: Photo, tolerance: number, progress: (p: num
     note,
     ai: det ? 'ready' : 'unavailable',
     quality: det?.quality ?? null,
+    // on/off is decided by the caller, which knows whether the preset allows edits
+    enhance: { on: false, amount: suggestAmount(score) || 50, score },
   };
 }

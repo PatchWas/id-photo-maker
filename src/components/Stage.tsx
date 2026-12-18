@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { t } from '../i18n';
-import type { AppState } from '../state';
+import { sharpenAmount, type AppState } from '../state';
 import { autoFrame, frameStats, nudge, toOutput, zoom, type Framing, type Spec } from '../lib/geometry';
 import { renderPhoto } from '../lib/render';
 
@@ -31,10 +31,10 @@ export default function Stage({ state, spec, cut, guides, original, interactive,
     const c = canvas.current;
     if (!c || !photo || !framing) return;
     const id = requestAnimationFrame(() => {
-      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust, markers, outfit: state.outfit }, original);
+      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust, markers, outfit: state.outfit, sharpen: sharpenAmount(state) }, original);
     });
     return () => cancelAnimationFrame(id);
-  }, [photo, framing, cut, bg, state.adjust, state.outfit, markers, original, W, H]);
+  }, [photo, framing, cut, bg, state.adjust, state.outfit, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Interaction: drag to move, wheel / pinch to zoom, arrow keys to nudge.
   const pointers = useRef(new Map<number, { x: number; y: number }>());

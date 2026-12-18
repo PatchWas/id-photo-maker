@@ -24,6 +24,14 @@ export interface BgState {
   tolerance: number; // 0..100, plain-wall method only
 }
 
+export interface EnhanceState {
+  /** Sharpening for soft or blurry uploads. Switched on by itself when the photo looks blurry and the preset allows edits. */
+  on: boolean;
+  amount: number; // 0..100
+  /** Blur score of the face (0 sharp .. 1 very soft); null when not measured. */
+  score: number | null;
+}
+
 export interface AppState {
   preset: Preset | null;
   photo: Photo | null;
@@ -34,6 +42,7 @@ export interface AppState {
   framing: Framing | null;
   bg: BgState;
   adjust: Adjust;
+  enhance: EnhanceState;
   outfit: OutfitState;
   ai: AiStatus;
   note: string | null;
@@ -52,8 +61,12 @@ export const initialState: AppState = {
   framing: null,
   bg: { mode: 'keep', color: '#FFFFFF', softness: 3, tighten: 0, hair: 100, tolerance: 40 },
   adjust: initialAdjust,
+  enhance: { on: false, amount: 0, score: null },
   outfit: initialOutfit,
   ai: 'idle',
   note: null,
   quality: null,
 };
+
+/** Sharpening strength to render with (0 = off). */
+export const sharpenAmount = (s: Pick<AppState, 'enhance'>) => (s.enhance.on ? s.enhance.amount : 0);
