@@ -193,7 +193,7 @@ export default function App() {
             cut={cut}
             onBack={back}
             onPickPreset={(p) => setState((s) => applyPreset(s, p))}
-            onOpenAll={(custom) => go({ name: 'all', filter: 'all', custom, from: 'editor' })}
+            onOpenAll={(custom) => go({ name: 'all', filter: custom ? 'sizes' : 'popular', custom, from: 'editor' })}
           />
         ) : (
           <HomeScreen onPick={pickPreset} onOpenAll={(filter, o) => go({ name: 'all', filter, ...o, from: 'home' })} onTips={() => setSheet('tips')} onToggleLang={toggleLang} />

@@ -200,6 +200,7 @@ export const th: Strings = {
   catPopular: 'นิยมใช้',
   catWorkStudy: 'ทำงาน/นักเรียน',
   catTravel: 'ท่องเที่ยว/วีซ่า',
+  catSizes: 'หลายขนาด',
   catLabel: 'หมวดขนาดรูป',
   seeAll: 'ทั้งหมด',
   footerNote: 'ทำรูปติดบัตรได้เร็ว และเป็นส่วนตัว',

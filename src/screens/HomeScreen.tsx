@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { PRESETS, presetLabel, type Preset } from '../lib/presets';
+import { CATEGORIES, type AllFilter } from '../lib/categories';
 import { AppMark, HeroArt, Icon, Person } from '../components/Art';
 import Notice from '../components/Notice';
 import ThemeToggle from '../components/ThemeToggle';
 
-export type AllFilter = 'all' | 'passport' | 'visa' | 'generic';
+export type { AllFilter };
 
 interface Props {
   onPick: (p: Preset) => void;
@@ -15,13 +16,7 @@ interface Props {
 }
 
 const byId = (id: string) => PRESETS.find((p) => p.id === id);
-const pick = (ids: string[]) => ids.map(byId).filter((p): p is Preset => !!p);
-
-const CATS: { id: string; label: () => string; list: () => Preset[] }[] = [
-  { id: 'popular', label: () => t.catPopular, list: () => pick(['th-1in', 'th-1in-25x35', 'th-passport-size', 'th-student-card', 'th-a-level', 'th-exam-application', 'th-civil-service-digital', 'th-civil-service-paper', 'th-2in-4x6', 'th-resume', 'th-2in', 'th-1_5in']) },
-  { id: 'work', label: () => t.catWorkStudy, list: () => pick(['th-student-card', 'th-a-level', 'th-exam-application', 'th-civil-service-digital', 'th-civil-service-paper', 'th-resume', 'th-1in', 'th-1in-25x35', 'th-1in-kmitl', 'th-1in-25x30', 'th-1_5in', 'th-2in', 'th-2in-4x6', 'generic-35x45']) },
-  { id: 'travel', label: () => t.catTravel, list: () => PRESETS.filter((p) => p.document === 'passport' || p.document === 'visa') },
-];
+const CATS = CATEGORIES.filter((c) => c.id !== 'all' && c.id !== 'sizes');
 
 const r = (n: number) => +n.toFixed(1);
 export const sizeLine = (p: Preset) => `${r(p.width_mm)}×${r(p.height_mm)}mm`;
@@ -82,7 +77,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
             <span className="text-xl font-bold">{t.tileInch('2')}</span>
             <span className="text-sm text-muted">{sizeLine(two)}</span>
           </button>
-          <button className="flex min-h-20 flex-col items-center justify-center rounded-3xl bg-tint p-3 hover:bg-tint-hover" onClick={() => onOpenAll('passport')}>
+          <button className="flex min-h-20 flex-col items-center justify-center rounded-3xl bg-tint p-3 hover:bg-tint-hover" onClick={() => onOpenAll('travel')}>
             <span className="text-xl font-bold">{t.tilePassport}</span>
           </button>
         </div>
@@ -90,8 +85,8 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
         {/* Quick actions */}
         <nav className="grid grid-cols-4 gap-1" aria-label={t.allSpecs}>
           <Quick icon={<Icon.custom />} label={t.quickCustom} onClick={() => onOpenAll('all', { custom: true })} />
-          <Quick icon={<Icon.grid />} label={t.quickAll} onClick={() => onOpenAll('all')} />
-          <Quick icon={<Icon.plane />} label={t.quickVisa} onClick={() => onOpenAll('visa')} />
+          <Quick icon={<Icon.grid />} label={t.quickAll} onClick={() => onOpenAll('popular')} />
+          <Quick icon={<Icon.plane />} label={t.quickVisa} onClick={() => onOpenAll('travel')} />
           <Quick icon={<Icon.bulb />} label={t.quickTips} onClick={onTips} />
         </nav>
         </div>
@@ -113,7 +108,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
                 </button>
               ))}
             </div>
-            <button className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted hover:text-ink" onClick={() => onOpenAll('all')}>
+            <button className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted hover:text-ink" onClick={() => onOpenAll(cat as AllFilter)}>
               {t.seeAll} <Icon.chevron className="size-4" />
             </button>
           </div>
