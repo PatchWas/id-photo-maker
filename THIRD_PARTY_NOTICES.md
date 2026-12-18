@@ -16,20 +16,6 @@ own script or from the URL its project publishes.
 
 Build-only tools (not shipped as code): Vite (MIT), Tailwind CSS (MIT), TypeScript (Apache-2.0), Vitest (MIT).
 
-## Optional local engine (`backend/`, runs on the user's own computer, off by default)
-
-| Component | Used for | License (code) | License (model/weights) | Source |
-|---|---|---|---|---|
-| HivisionIDPhotos | Person cut-out API | Apache-2.0 | `hivision_modnet.onnx`: released with the repo, no separate license stated (repo is Apache-2.0) | https://github.com/Zeyi-Lin/HivisionIDPhotos |
-| MODNet | Matting model (`modnet_photographic_portrait_matting.onnx`) | Apache-2.0 | Apache-2.0 ("code, models, and demos") | https://github.com/ZHKKKe/MODNet |
-| mtcnn-runtime | Face detection inside Hivision (MTCNN) | Apache-2.0 | ships with the package | https://github.com/SAKURA-CAT/mtcnn-runtime |
-| BiRefNet (lite, `birefnet-v1-lite`) | Optional "high quality hair edges" | MIT | MIT | https://github.com/ZhengPeng7/BiRefNet |
-| FastAPI / Starlette / Uvicorn | API server (Hivision dependencies) | MIT / BSD-3-Clause / BSD-3-Clause | n/a | https://github.com/fastapi/fastapi |
-| Gradio | Imported by Hivision; analytics turned off | Apache-2.0 | n/a | https://github.com/gradio-app/gradio |
-| ONNX Runtime, OpenCV, NumPy | Inference and image handling (Hivision dependencies) | MIT / Apache-2.0 / BSD-3-Clause | n/a | https://github.com/microsoft/onnxruntime |
-
-Refused in the engine: BRIA RMBG-1.4 (non-commercial), RetinaFace weights from Hivision's release (source and license not stated), Face++ (online API, would send photos to another company).
-
 ## Optional GPU services (`optional-gpu/`, documented only, not built, off by default)
 
 See [optional-gpu/README.md](optional-gpu/README.md). **Non-commercial or restricted** items are marked.

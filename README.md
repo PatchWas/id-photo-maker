@@ -8,8 +8,8 @@ Stack: React 19 + TypeScript + Vite 8 + Tailwind CSS 4. Face landmarks, head pos
 scores and person segmentation: MediaPipe Tasks Vision (`@mediapipe/tasks-vision` 1.2.3), on device,
 in a Web Worker (`src/lib/detect.worker.ts`; falls back to the main thread if a worker can't start).
 
-The app works fully with no backend. An **optional local engine** (HivisionIDPhotos, on the user's
-own computer only, off by default) can give a better cut-out: see [backend/README.md](backend/README.md).
+The app works fully with no backend: background removal uses only the in-browser MediaPipe person
+model (with a plain-wall method as a fallback if the model can't load).
 Planned GPU features are documented, not built, in [optional-gpu/README.md](optional-gpu/README.md);
 several of those are **non-commercial**. All outside components and their licenses:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
