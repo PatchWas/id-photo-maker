@@ -323,13 +323,13 @@
       "width_mm": 25.4,
       "height_mm": 32.5,
       "head_height_pct": [
-        52,
-        60
+        58,
+        66
       ],
       "head_height_mm": null,
       "eye_line_from_bottom_pct": [
-        62,
-        66
+        60,
+        64
       ],
       "eye_line_from_bottom_mm": null,
       "background_colors": [
@@ -362,13 +362,13 @@
       "width_mm": 25,
       "height_mm": 32.5,
       "head_height_pct": [
-        52,
-        60
+        58,
+        66
       ],
       "head_height_mm": null,
       "eye_line_from_bottom_pct": [
-        62,
-        66
+        60,
+        64
       ],
       "eye_line_from_bottom_mm": null,
       "background_colors": [
@@ -400,13 +400,13 @@
       "width_mm": 25,
       "height_mm": 30,
       "head_height_pct": [
-        52,
-        60
+        58,
+        66
       ],
       "head_height_mm": null,
       "eye_line_from_bottom_pct": [
-        62,
-        66
+        60,
+        64
       ],
       "eye_line_from_bottom_mm": null,
       "background_colors": [
@@ -438,13 +438,13 @@
       "width_mm": 30,
       "height_mm": 40,
       "head_height_pct": [
-        52,
-        60
+        58,
+        66
       ],
       "head_height_mm": null,
       "eye_line_from_bottom_pct": [
-        62,
-        66
+        60,
+        64
       ],
       "eye_line_from_bottom_mm": null,
       "background_colors": [
@@ -476,13 +476,13 @@
       "width_mm": 40,
       "height_mm": 52.3,
       "head_height_pct": [
-        52,
-        60
+        58,
+        66
       ],
       "head_height_mm": null,
       "eye_line_from_bottom_pct": [
-        62,
-        66
+        60,
+        64
       ],
       "eye_line_from_bottom_mm": null,
       "background_colors": [
@@ -514,13 +514,13 @@
       "width_mm": 40,
       "height_mm": 60,
       "head_height_pct": [
-        52,
-        60
+        58,
+        66
       ],
       "head_height_mm": null,
       "eye_line_from_bottom_pct": [
-        62,
-        66
+        60,
+        64
       ],
       "eye_line_from_bottom_mm": null,
       "background_colors": [
