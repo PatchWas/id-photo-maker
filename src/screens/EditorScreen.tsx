@@ -98,7 +98,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
           <button className="inline-flex size-11 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint" onClick={onBack} aria-label={t.back}>
             <Icon.back />
           </button>
-          <div className="flex rounded-full bg-black/5 p-1 dark:bg-white/10" role="radiogroup" aria-label={t.modeLabel}>
+          <div className="flex rounded-full bg-track p-1" role="radiogroup" aria-label={t.modeLabel}>
             {(['photo', 'layout'] as const).map((v) => (
               <button
                 key={v}
@@ -196,7 +196,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
       </div>
 
       {/* Bottom panel */}
-      <section className="flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_rgba(0,0,0,.06)] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden wide:rounded-[28px]" aria-label={t.editorTabs}>
+      <section className="flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_var(--color-shadow)] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden wide:rounded-[28px]" aria-label={t.editorTabs}>
         {area && !doNotCrop ? (
           <div className="flex flex-col gap-2 px-4 pt-4 wide:min-h-0 wide:flex-1">
             <div className="flex items-center justify-between">
@@ -342,7 +342,7 @@ function SheetPreview({ single, paper, p, copies, cutGuides, box }: { single: HT
       ref={ref}
       role="img"
       aria-label={t.sheetAlt(layout.cells.length)}
-      className="block bg-white shadow-[0_6px_24px_rgba(0,0,0,.12)]"
+      className="block bg-white shadow-[0_6px_24px_var(--color-shadow-strong)]"
       style={{ height: h, width: h * ratio }}
     />
   );
@@ -358,7 +358,7 @@ function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void
   const setN = (v: number) => props.setCopies(Math.max(1, Math.min(max, v)) === max ? null : Math.max(1, Math.min(max, v)));
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-2 text-sm">
-      <div className="flex rounded-full bg-black/5 p-1 dark:bg-white/10" role="radiogroup" aria-label={t.paper}>
+      <div className="flex rounded-full bg-track p-1" role="radiogroup" aria-label={t.paper}>
         {PAPERS.map((x) => (
           <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-3 ${props.paperId === x.id ? 'bg-bg font-semibold shadow-sm' : 'text-muted hover:bg-bg/60 hover:text-ink'}`} onClick={() => props.setPaperId(x.id)}>
             {x.id === 'a4' ? 'A4' : '4×6"'}
@@ -484,13 +484,13 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
           const on = bg.mode === 'replace' && bg.color.toUpperCase() === c;
           return (
             <button key={c} role="radio" aria-checked={on} aria-label={c} title={c} className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs text-muted" onClick={() => choose(c)}>
-              <span className={`block size-12 rounded-full border border-black/10 transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
+              <span className={`block size-12 rounded-full border border-line transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
               <span aria-hidden="true">{c === p.default_background.toUpperCase() ? '★' : '\u00a0'}</span>
             </button>
           );
         })}
         <label className="group flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-xl text-xs has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-focus">
-          <span className="relative block size-12 overflow-hidden rounded-full border border-black/10 transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+          <span className="relative block size-12 overflow-hidden rounded-full border border-line transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
             <input id="bg-custom" type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={bg.color.length === 7 ? bg.color : '#ffffff'} onChange={(e) => choose(e.target.value.toUpperCase())} />
           </span>
           {t.bgCustom}

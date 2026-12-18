@@ -54,7 +54,7 @@ export function Person({ variant = 'good', bg = '#E8EEF7', shirt = 'suit', class
 /** Green tick or red cross badge for the photo examples. */
 export function Verdict({ ok }: { ok: boolean }) {
   return (
-    <span className={`absolute -bottom-1.5 -right-1.5 inline-flex size-7 items-center justify-center rounded-full text-white shadow ring-2 ring-white ${ok ? 'bg-ok' : 'bg-accent'}`} aria-hidden="true">
+    <span className={`absolute -bottom-1.5 -right-1.5 inline-flex size-7 items-center justify-center rounded-full text-on-fill shadow ring-2 ring-bg ${ok ? 'bg-ok' : 'bg-accent'}`} aria-hidden="true">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
         {ok ? <path d="M3 7.5l2.6 2.6L11 4.5" /> : <path d="M4 4l6 6M10 4l-6 6" />}
       </svg>
@@ -88,13 +88,13 @@ export function Printer() {
 export function HeroArt() {
   return (
     <div className="relative h-full w-full" aria-hidden="true">
-      <div className="absolute right-[30%] top-[6%] w-[46%] rotate-[-5deg] rounded-md bg-white p-1.5 pb-4 shadow-xl">
+      <div className="absolute right-[30%] top-[6%] w-[46%] rotate-[-5deg] rounded-md bg-paper p-1.5 pb-4 shadow-xl">
         <Person bg="#BFD6F6" className="block aspect-[5/6] w-full rounded-sm" />
-        <span className="absolute -left-2 -top-3 rotate-[-8deg] rounded bg-amber-200 px-1.5 text-[10px] font-semibold text-amber-900">After</span>
+        <span className="absolute -left-2 -top-3 rotate-[-8deg] rounded bg-amber-200 px-1.5 text-[10px] font-semibold text-amber-950">After</span>
       </div>
-      <div className="absolute bottom-[4%] right-[4%] w-[34%] rotate-[6deg] rounded-md bg-white p-1 pb-3 shadow-lg">
+      <div className="absolute bottom-[4%] right-[4%] w-[34%] rotate-[6deg] rounded-md bg-paper p-1 pb-3 shadow-lg">
         <Person bg="#D9CBB8" shirt="tee" className="block aspect-[5/6] w-full rounded-sm" />
-        <span className="absolute -right-1 -top-3 rotate-[6deg] rounded bg-white/90 px-1.5 text-[10px] font-semibold text-slate-700 shadow">Before</span>
+        <span className="absolute -right-1 -top-3 rotate-[6deg] rounded bg-paper px-1.5 text-[10px] font-semibold text-slate-800 shadow">Before</span>
       </div>
     </div>
   );

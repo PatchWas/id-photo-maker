@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
+import ThemeToggle from '../components/ThemeToggle';
 import { DEFAULT_DPI, PRESETS, makeCustomPreset, presetLabel, searchPresets, type Preset } from '../lib/presets';
 import { Badges } from '../components/PresetMeta';
 import { Icon } from '../components/Art';
@@ -53,7 +54,7 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
             <Icon.back />
           </button>
           <h1 className="m-0 flex-1 text-center text-lg font-semibold">{t.allSpecsTitle}</h1>
-          <span className="size-11" />
+          <ThemeToggle className="size-11 bg-panel hover:bg-tint" />
         </div>
         <label className="flex min-h-11 items-center gap-2 rounded-full bg-panel px-4">
           <Icon.search />

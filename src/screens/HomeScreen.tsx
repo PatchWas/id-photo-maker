@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { PRESETS, presetLabel, type Preset } from '../lib/presets';
 import { AppMark, HeroArt, Icon, Person } from '../components/Art';
 import Notice from '../components/Notice';
+import ThemeToggle from '../components/ThemeToggle';
 
 export type AllFilter = 'all' | 'passport' | 'visa' | 'generic';
 
@@ -40,13 +41,13 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
       <header className="hero-bg relative px-4 pt-[max(12px,env(safe-area-inset-top))] wide:px-8">
         <div className="mx-auto w-full max-w-3xl wide:max-w-7xl 2xl:max-w-[1600px]">
         <div className="relative z-10 flex items-center justify-between gap-2 py-2">
-          <h1 className="m-0 flex items-center gap-2 text-lg font-bold">
+          <h1 className="m-0 flex items-center gap-2 whitespace-nowrap text-lg font-bold">
             <AppMark />
             {t.appName}
           </h1>
           <div className="flex items-center gap-2">
-            <button className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm text-muted backdrop-blur hover:bg-tint-hover hover:text-tint-ink" onClick={() => onOpenAll('all', { search: true })}>
-              <Icon.search /> <span>{t.searchOpen}</span>
+            <button className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm text-muted backdrop-blur hover:bg-tint-hover hover:text-tint-ink" onClick={() => onOpenAll('all', { search: true })}>
+              <Icon.search /> <span className="sr-only whitespace-nowrap min-[440px]:not-sr-only">{t.searchOpen}</span>
             </button>
             <button
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-bg/70 px-3 text-sm font-semibold text-ink backdrop-blur hover:bg-tint-hover hover:text-tint-ink"
@@ -56,6 +57,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
             >
               <Icon.globe /> <span className="hidden min-[400px]:inline">{t.switchLanguage}</span>
             </button>
+            <ThemeToggle className="size-10 bg-bg/70 backdrop-blur hover:bg-tint-hover hover:text-tint-ink" />
           </div>
         </div>
         <Hero />
@@ -68,7 +70,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
         {/* Big tiles */}
         <div className="grid grid-cols-[1.45fr_1fr] gap-3">
           <button className="group relative row-span-2 flex min-h-44 items-center gap-3 overflow-hidden rounded-3xl bg-tint p-3 text-left hover:bg-tint-hover" onClick={() => onPick(one)}>
-            <span className="w-[46%] shrink-0 rotate-[-4deg] rounded-lg bg-white p-1 shadow-md transition-transform group-hover:rotate-0">
+            <span className="w-[46%] shrink-0 rotate-[-4deg] rounded-lg bg-paper p-1 shadow-md transition-transform group-hover:rotate-0">
               <Person shirt="tee" bg="#F3F6FB" className="block aspect-[5/6] w-full rounded" />
             </span>
             <span className="flex flex-1 flex-col items-center">
@@ -175,7 +177,7 @@ function Hero() {
       onBlur={() => (paused.current = false)}
     >
       <div className="flex flex-col gap-1.5" aria-live="polite">
-        <span className="font-display text-sm font-semibold italic text-amber-600 dark:text-amber-300">{s.kicker}</span>
+        <span className="font-display text-sm font-semibold italic text-warn">{s.kicker}</span>
         <p className="m-0 font-display text-[26px] font-bold leading-tight text-tint-ink sm:text-3xl wide:text-5xl [@media(max-height:560px)]:text-3xl">{s.title}</p>
         <p className="m-0 border-l-2 border-tint-ink/40 pl-2 text-sm text-muted wide:text-base">{s.sub}</p>
       </div>
@@ -183,7 +185,7 @@ function Hero() {
       <div className="absolute bottom-9 left-1/2 flex -translate-x-1/2 gap-1.5">
         {slides.map((_, n) => (
           <button key={n} className="group flex h-6 items-center rounded-full px-0.5" aria-label={t.heroDot(n + 1)} aria-current={n === i} onClick={() => setI(n)}>
-            <span className={`block h-1.5 rounded-full transition-all ${n === i ? 'w-5 bg-white' : 'w-1.5 bg-white/60 group-hover:bg-white/90'}`} />
+            <span className={`block h-1.5 rounded-full transition-all ${n === i ? 'w-5 bg-tint-ink' : 'w-1.5 bg-tint-ink/35 group-hover:bg-tint-ink/70'}`} />
           </button>
         ))}
       </div>
