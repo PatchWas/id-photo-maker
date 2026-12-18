@@ -61,6 +61,8 @@ export default function App() {
   const [sheet, setSheet] = useState<'none' | 'upload' | 'tips'>('none');
   const [camera, setCamera] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
+  // Download of the background model (first time only), shown in the progress popup.
+  const [download, setDownload] = useState<{ loaded: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -108,7 +110,9 @@ export default function App() {
     if (!photo || !state.mask || bgSettings.mode !== 'replace' || doNotCrop) return null;
     const a = refineMask(state.mask, photo.src.width, photo.src.height, bgSettings.softness, bgSettings.tighten);
     const [cx, top, eyesY, u] = headKey ? headKey.split(',').map(Number) : [];
-    return cutout(photo.src, a, bgSettings.hair / 100, headKey ? { cx, top, eyesY, u } : null);
+    // BiRefNet's matte is clean already: the colour-based hair cleanup is only for the other methods.
+    const hair = state.mask.method === 'birefnet' ? 0 : bgSettings.hair / 100;
+    return cutout(photo.src, a, hair, headKey ? { cx, top, eyesY, u } : null);
   }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
 
   /** Preset picked from home or the size list. */
@@ -135,7 +139,10 @@ export default function App() {
     const started = performance.now();
     try {
       const ph = await make();
-      const res = await analyse(ph, state.bg.tolerance, (v) => setProgress(v));
+      const res = await analyse(ph, state.bg.tolerance, (v, dl) => {
+        setProgress(v);
+        setDownload(dl ?? null);
+      });
       setProgress(1);
       // let the counter reach 100% and keep the popup up long enough to read
       await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
@@ -144,9 +151,11 @@ export default function App() {
         return { ...next, ...autoSharpen(next), ...refit(next) };
       });
       setProgress(null);
+      setDownload(null);
       go({ name: 'editor' });
     } catch {
       setProgress(null);
+      setDownload(null);
       setError(t.errOpen);
       setSheet('upload');
     }
@@ -244,7 +253,7 @@ export default function App() {
           onUnavailable={() => fileRef.current?.click()}
         />
       )}
-      {progress != null && <ProcessingDialog target={progress} />}
+      {progress != null && <ProcessingDialog target={progress} download={download} />}
     </div>
   );
 }

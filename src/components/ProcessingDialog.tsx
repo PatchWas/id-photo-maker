@@ -6,7 +6,7 @@ import { Printer } from './Art';
  * "Printing" popup with a % counter. `target` (0..1) is the real stage reached;
  * the counter eases towards it and creeps slowly while a stage is running.
  */
-export default function ProcessingDialog({ target }: { target: number }) {
+export default function ProcessingDialog({ target, download = null }: { target: number; download?: { loaded: number; total: number } | null }) {
   const [pct, setPct] = useState(0);
   const tRef = useRef(target);
   tRef.current = target;
@@ -33,7 +33,7 @@ export default function ProcessingDialog({ target }: { target: number }) {
           {t.processing(pct)}
         </p>
         <p id="proc-hint" className="m-0 text-sm text-muted">
-          {t.processingHint}
+          {download ? t.modelDownload(Math.round(download.loaded / 1e6), Math.round(download.total / 1e6)) : t.processingHint}
         </p>
         <progress className="sr-only" max={100} value={pct} />
       </div>

@@ -2,6 +2,7 @@ node_modules
 dist
 dist-artifact
 public/mediapipe
+public/birefnet
 
 # model weights (never commit)
 *.onnx

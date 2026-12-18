@@ -8,8 +8,13 @@ Stack: React 19 + TypeScript + Vite 8 + Tailwind CSS 4. Face landmarks, head pos
 scores and person segmentation: MediaPipe Tasks Vision (`@mediapipe/tasks-vision` 1.2.3), on device,
 in a Web Worker (`src/lib/detect.worker.ts`; falls back to the main thread if a worker can't start).
 
-The app works fully with no backend: background removal uses only the in-browser MediaPipe person
-model (with a plain-wall method as a fallback if the model can't load).
+The app works fully with no backend. Background removal runs in the browser:
+1. **BiRefNet-lite** (MIT) by default, on the GPU through WebGPU with ONNX Runtime Web, in a Web Worker
+   (`src/lib/birefnet.worker.ts`). The model downloads once on first use (115 MB where the GPU supports
+   half precision, else 224 MB) and the browser caches it.
+2. Without WebGPU, or if that model can't load, the **MediaPipe** person model plus the colour-based
+   hair edge cleanup.
+3. Without either, a plain-wall method.
 Planned GPU features are documented, not built, in [optional-gpu/README.md](optional-gpu/README.md);
 several of those are **non-commercial**. All outside components and their licenses:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -18,7 +23,8 @@ several of those are **non-commercial**. All outside components and their licens
 
 ```bash
 npm install
-npm run fetch-models   # copies the MediaPipe WASM + downloads 2 models into public/mediapipe/ (~18 MB)
+pip install -r scripts/requirements.txt   # onnx, used once by fetch-models to adapt BiRefNet for WebGPU
+npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~340 MB, in 40 MB parts)
 npm run dev            # http://localhost:5173
 npm test               # unit tests: framing math, DPI writer, sheet layout, plain-wall mask
 npm run build          # type-check + production build into dist/
@@ -26,6 +32,7 @@ npm run build          # type-check + production build into dist/
 
 Without `fetch-models` the app still works: it asks the user to drag the head
 markers into place and removes the background with the plain-wall method.
+The editor's background panel says which method ran.
 
 ## Deploy (static hosting)
 

@@ -7,6 +7,7 @@ import { guessMarkers } from './geometry';
 import { newCanvas } from './render';
 import { t } from '../i18n';
 import { measureFace, suggestAmount } from './enhance';
+import { matte } from './birefnet';
 
 const MAX_SIDE = 1600;
 
@@ -46,7 +47,11 @@ export function plainWallMask(src: HTMLCanvasElement, tolerance: number) {
 }
 
 /** Find the face and the background. `progress` gets stage targets between 0 and 1. */
-export async function analyse(photo: Photo, tolerance: number, progress: (p: number) => void): Promise<Partial<AppState>> {
+export async function analyse(
+  photo: Photo,
+  tolerance: number,
+  progress: (p: number, download?: { loaded: number; total: number }) => void,
+): Promise<Partial<AppState>> {
   progress(0.2);
   const tools = await preloadTools();
   progress(0.75);
@@ -61,7 +66,10 @@ export async function analyse(photo: Photo, tolerance: number, progress: (p: num
   else if (det.quality?.issues.some((i) => i === 'turned' || i === 'tilted')) note = t.faceCameraRetake;
   else if (det.quality?.issues.length) note = t.expressionRetake;
   const markers = det?.markers ?? guessMarkers(photo.src.width, photo.src.height);
-  const mask = det?.mask ?? plainWallMask(photo.src, tolerance);
+  // Background: BiRefNet where the device can run it (the model downloads once, the first
+  // time), else the MediaPipe person mask, else the plain wall.
+  const hq = await matte(photo.src, (loaded, total) => progress(0.95, { loaded, total }));
+  const mask = hq ?? det?.mask ?? plainWallMask(photo.src, tolerance);
   // How soft the face looks at the size it will be printed. Only measured on a detected face.
   const score = det?.markers ? measureFace(photo.src, det.markers) : null;
   return {

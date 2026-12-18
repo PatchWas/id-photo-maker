@@ -1,3 +1,3 @@
 [build]
-  command = "npm run fetch-models && npm run build"
+  command = "python3 -m pip install -r scripts/requirements.txt && npm run fetch-models && npm run build"
   publish = "dist"

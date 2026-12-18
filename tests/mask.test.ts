@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeMask } from '../src/lib/mask';
+import { edgeMask, refineMask } from '../src/lib/mask';
 
 describe('edgeMask', () => {
   it('separates a dark subject from a plain light wall', () => {
@@ -263,5 +263,23 @@ describe('cleanEdges: white frame along the photo edge', () => {
     expect(a(97)).toBeGreaterThan(240);
     expect(a(103)).toBeLessThan(20);
     expect(a(124)).toBe(0);
+  });
+});
+
+describe('refineMask: BiRefNet matte', () => {
+  // A soft 0..1 ramp from the model (like hair) must keep its in-between values: no hard threshold.
+  const w = 100, h = 4;
+  const data = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[y * w + x] = x / (w - 1);
+  it('keeps soft edges as they are at the default settings', () => {
+    const a = refineMask({ w, h, data, method: 'birefnet' }, w, h, 0, 0);
+    expect(a[2 * w + 25]).toBeCloseTo(25 / 99, 1);
+    expect(a[2 * w + 75]).toBeCloseTo(75 / 99, 1);
+  });
+  it('tighten shrinks the matte, negative tighten grows it', () => {
+    const tight = refineMask({ w, h, data, method: 'birefnet' }, w, h, 0, 1);
+    const loose = refineMask({ w, h, data, method: 'birefnet' }, w, h, 0, -1);
+    expect(tight[2 * w + 50]).toBeLessThan(0.3);
+    expect(loose[2 * w + 50]).toBeGreaterThan(0.7);
   });
 });
