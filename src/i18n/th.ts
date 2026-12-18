@@ -5,10 +5,8 @@ export const th: Strings = {
   langName: 'ภาษาไทย',
   switchLanguage: 'English',
   switchLanguageLabel: 'Switch to English (เปลี่ยนเป็นภาษาอังกฤษ)',
-  themeSystem: 'ตามระบบ',
-  themeLight: 'สว่าง',
-  themeDark: 'มืด',
-  themeToggleLabel: (now: string, next: string) => `ธีม: ${now} · เปลี่ยนเป็น${next}`,
+  themeToDark: 'เปลี่ยนเป็นโหมดมืด',
+  themeToLight: 'เปลี่ยนเป็นโหมดสว่าง',
   appName: 'ทำรูปติดบัตร',
   privacy: 'รูปของคุณไม่ถูกส่งออกจากอุปกรณ์นี้ ทุกขั้นตอนประมวลผลในเบราว์เซอร์ของคุณ',
   disclaimer:

@@ -8,7 +8,6 @@ export type ThemePref = 'system' | 'light' | 'dark';
 export type Theme = 'light' | 'dark';
 
 export const STORAGE_KEY = 'idp.theme';
-const ORDER: ThemePref[] = ['system', 'light', 'dark'];
 
 const media = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null);
 
@@ -48,8 +47,6 @@ export function savePref(pref: ThemePref) {
     /* not saved; still applied for this visit */
   }
 }
-
-export const nextPref = (pref: ThemePref): ThemePref => ORDER[(ORDER.indexOf(pref) + 1) % ORDER.length];
 
 /** Call `onChange` when the OS switches light/dark. Returns an unsubscribe function. */
 export function watchSystem(onChange: () => void): () => void {

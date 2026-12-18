@@ -4,10 +4,8 @@ export const en = {
   langName: 'English',
   switchLanguage: 'ภาษาไทย',
   switchLanguageLabel: 'เปลี่ยนเป็นภาษาไทย (Switch to Thai)',
-  themeSystem: 'System',
-  themeLight: 'Light',
-  themeDark: 'Dark',
-  themeToggleLabel: (now: string, next: string) => `Theme: ${now}. Switch to ${next}`,
+  themeToDark: 'Switch to dark mode',
+  themeToLight: 'Switch to light mode',
   appName: 'ID photo maker',
   privacy: 'Your photo never leaves this device. All processing happens in your browser.',
   disclaimer:
