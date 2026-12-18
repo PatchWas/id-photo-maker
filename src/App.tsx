@@ -6,6 +6,7 @@ import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
 import { touchedCutout } from './lib/touchup';
 import { preloadTools } from './lib/detect';
+import { preloadMatting } from './lib/birefnet';
 import { BLUR } from './lib/enhance';
 import { analyse, isImageFile, loadImage, toPhoto } from './lib/upload';
 import HomeScreen, { type AllFilter } from './screens/HomeScreen';
@@ -76,6 +77,35 @@ export default function App() {
   };
   const set = useCallback((p: Patch) => setState((s) => ({ ...s, ...(typeof p === 'function' ? p(s) : p) })), []);
 
+  // Start loading the on-device models (face tools + background cut-out) as soon as the site
+  // opens, so they are ready by the time a photo is picked. Waits for the page to finish
+  // loading and go idle so the first screen stays fast. Skipped when the browser asks to
+  // save data: then they load when a size is picked / a photo is uploaded, as before.
+  const toolsStarted = useRef(false);
+  const startTools = useCallback(() => {
+    if (toolsStarted.current) return;
+    toolsStarted.current = true;
+    set((s) => (s.ai === 'idle' ? { ai: 'loading' } : {}));
+    preloadTools().then((tools) => set((s) => (s.ai === 'loading' ? { ai: tools ? 'ready' : 'unavailable' } : {})));
+  }, [set]);
+  useEffect(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    let cancelled = false;
+    const go = () => {
+      if (cancelled) return;
+      startTools();
+      void preloadMatting();
+    };
+    const idle = () => ('requestIdleCallback' in window ? window.requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 500));
+    if (document.readyState === 'complete') idle();
+    else window.addEventListener('load', idle, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('load', idle);
+    };
+  }, [startTools]);
+
   // Browser back button moves between screens.
   const go = useCallback((s: Screen) => {
     setScreen(s);
@@ -131,10 +161,8 @@ export default function App() {
     setError(null);
     setSheet('upload');
     // start loading the on-device face tools while the user picks a photo
-    if (state.ai === 'idle') {
-      set({ ai: 'loading' });
-      preloadTools().then((tools) => set((s) => (s.ai === 'loading' ? { ai: tools ? 'ready' : 'unavailable' } : {})));
-    }
+    startTools();
+    void preloadMatting();
   }
 
   async function process(make: () => Promise<Photo>) {
