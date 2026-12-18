@@ -22,7 +22,9 @@ export function specLine(p: Preset): string {
   if (isDoNotCrop(p) && p.digital?.min_px) return `${t.minPx} ${p.digital.min_px[0]} × ${p.digital.min_px[1]} px · ${t.uncropped}`;
   const parts = [`${r(p.width_mm)} × ${r(p.height_mm)} ${t.mm}`, `${p.width_px} × ${p.height_px} px`];
   if (p.head_height_pct) parts.push(`${t.head} ${r(p.head_height_pct[0])}–${r(p.head_height_pct[1])}%`);
-  if (p.max_file_kb) parts.push(`${t.maxSize} ${p.max_file_kb >= 1024 ? `${p.max_file_kb / 1024} MB` : `${p.max_file_kb} KB`}`);
+  const kb = (n: number) => (n >= 1024 ? `${n / 1024} MB` : `${n} KB`);
+  if (p.max_file_kb && p.min_file_kb) parts.push(`${t.fileRange} ${p.min_file_kb}–${kb(p.max_file_kb)}`);
+  else if (p.max_file_kb) parts.push(`${t.maxSize} ${kb(p.max_file_kb)}`);
   return parts.join(' · ');
 }
 

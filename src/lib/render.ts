@@ -1,6 +1,6 @@
 import { toOutput, type Framing, type Markers } from './geometry';
 import { drawOutfit, type OutfitState } from './outfit';
-import { setJpegDpi, setPngDpi } from './dpi';
+import { padJpeg, setJpegDpi, setPngDpi } from './dpi';
 import { MEASURE_HEAD_PX, sharpen } from './enhance';
 
 export interface Adjust {
@@ -133,7 +133,7 @@ const toBlob = (c: HTMLCanvasElement, type: string, q?: number) =>
  * Encode with DPI metadata. For JPEG with a size limit, lower the quality
  * step by step until the file fits (or quality hits 0.5).
  */
-export async function encode(c: HTMLCanvasElement, fmt: Format, dpi: number, maxKb: number | null): Promise<{ bytes: Uint8Array; quality?: number }> {
+export async function encode(c: HTMLCanvasElement, fmt: Format, dpi: number, maxKb: number | null, minKb?: number | null): Promise<{ bytes: Uint8Array; quality?: number }> {
   if (fmt === 'png') {
     const raw = new Uint8Array(await (await toBlob(c, 'image/png')).arrayBuffer());
     return { bytes: setPngDpi(raw, dpi) };
@@ -142,7 +142,10 @@ export async function encode(c: HTMLCanvasElement, fmt: Format, dpi: number, max
   for (;;) {
     const raw = new Uint8Array(await (await toBlob(c, 'image/jpeg', q)).arrayBuffer());
     const bytes = setJpegDpi(raw, dpi);
-    if (!maxKb || bytes.length <= maxKb * 1024 || q <= 0.5) return { bytes, quality: q };
+    if (!maxKb || bytes.length <= maxKb * 1024 || q <= 0.5) {
+      // Some upload forms also want a minimum size: pad with a JPEG comment (the picture is unchanged).
+      return { bytes: minKb ? padJpeg(bytes, minKb * 1024) : bytes, quality: q };
+    }
     q = Math.round((q - 0.05) * 100) / 100;
   }
 }

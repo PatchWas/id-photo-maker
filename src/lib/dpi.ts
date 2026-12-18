@@ -94,3 +94,37 @@ export function readDpi(bytes: Uint8Array): number | null {
   }
   return null;
 }
+
+/**
+ * Grow a JPEG to at least `minBytes` by adding comment (COM) segments after the header.
+ * Image data is untouched; this only helps upload forms that reject files below a minimum size.
+ */
+export function padJpeg(jpg: Uint8Array, minBytes: number): Uint8Array {
+  if (jpg[0] !== 0xff || jpg[1] !== 0xd8) throw new Error('Not a JPEG');
+  let need = minBytes - jpg.length;
+  if (need <= 0) return jpg;
+  // Insert after SOI and an APP0 (JFIF) segment if there is one, so JFIF stays first.
+  let at = 2;
+  if (jpg[2] === 0xff && jpg[3] === 0xe0) at = 4 + ((jpg[4] << 8) | jpg[5]);
+  const segs: Uint8Array[] = [];
+  while (need > 0) {
+    const body = Math.min(65533, Math.max(1, need - 4)); // segment = FF FE + 2 length bytes + body
+    const seg = new Uint8Array(4 + body).fill(0x20); // spaces
+    seg[0] = 0xff;
+    seg[1] = 0xfe;
+    seg[2] = (body + 2) >> 8;
+    seg[3] = (body + 2) & 0xff;
+    segs.push(seg);
+    need -= seg.length;
+  }
+  const total = jpg.length + segs.reduce((n, s) => n + s.length, 0);
+  const out = new Uint8Array(total);
+  out.set(jpg.subarray(0, at), 0);
+  let o = at;
+  for (const s of segs) {
+    out.set(s, o);
+    o += s.length;
+  }
+  out.set(jpg.subarray(at), o);
+  return out;
+}

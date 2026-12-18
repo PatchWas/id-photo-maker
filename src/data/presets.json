@@ -575,6 +575,324 @@
       "dpi": 300,
       "width_px": 413,
       "height_px": 531
+    },
+    {
+      "id": "th-1in-25x35",
+      "label": "1-inch photo (2.5×3.5 cm)",
+      "label_th": "รูป 1 นิ้ว (2.5×3.5 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 25,
+      "height_mm": 35,
+      "head_height_pct": [
+        58,
+        66
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": [
+        60,
+        64
+      ],
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 200,
+      "min_file_kb": 100,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "Taller 1-inch variant used by many Thai apps and shops. Head position follows the same Thai university guide as the 1-inch photo. Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "รูป 1 นิ้วแบบสูงที่แอปและร้านถ่ายรูปในไทยหลายแห่งใช้ ตำแหน่งศีรษะอิงคู่มือมหาวิทยาลัยเดียวกับรูป 1 นิ้ว ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 295,
+      "height_px": 413
+    },
+    {
+      "id": "th-passport-size",
+      "label": "Passport-size photo (3.5×4.5 cm)",
+      "label_th": "รูปขนาดพาสปอร์ต (3.5×4.5 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        70,
+        80
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": null,
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#EBEBEB",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 490,
+      "min_file_kb": 100,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "General passport-size photo. Not for a Thai passport: that photo is taken at the passport office. Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "รูปขนาดพาสปอร์ตทั่วไป ใช้ทำหนังสือเดินทางไทยไม่ได้ เพราะสำนักงานหนังสือเดินทางถ่ายรูปให้ที่จุดบริการ ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    },
+    {
+      "id": "th-student-card",
+      "label": "Student ID card (3.5×4.5 cm)",
+      "label_th": "บัตรนักเรียน (3.5×4.5 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        58,
+        66
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": [
+        60,
+        64
+      ],
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 1000,
+      "min_file_kb": 100,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "Schools set their own rules. Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "แต่ละโรงเรียนกำหนดเองได้ ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    },
+    {
+      "id": "th-a-level",
+      "label": "A-Level exam (3.5×4.5 cm)",
+      "label_th": "A-Level (3.5×4.5 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        58,
+        66
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": [
+        60,
+        64
+      ],
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 100,
+      "min_file_kb": 50,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "For exam sign-up uploads. Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "สำหรับอัปโหลดตอนสมัครสอบ ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
+    },
+    {
+      "id": "th-exam-application",
+      "label": "Exam application photo (2.5×3 cm)",
+      "label_th": "รูปสมัครสอบ (2.5×3 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 25,
+      "height_mm": 30,
+      "head_height_pct": [
+        58,
+        66
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": [
+        60,
+        64
+      ],
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 200,
+      "min_file_kb": 40,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 295,
+      "height_px": 354
+    },
+    {
+      "id": "th-civil-service-digital",
+      "label": "Civil service exam, digital (2.5×3.8 cm)",
+      "label_th": "รูปสมัครสอบราชการ (แบบดิจิทัล) (2.5×3.8 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 25,
+      "height_mm": 38,
+      "head_height_pct": [
+        58,
+        66
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": [
+        60,
+        64
+      ],
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 100,
+      "min_file_kb": 40,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "For online civil service exam applications. Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "สำหรับสมัครสอบราชการทางออนไลน์ ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 295,
+      "height_px": 449
+    },
+    {
+      "id": "th-civil-service-paper",
+      "label": "Civil service exam, paper (2.5×3.8 cm)",
+      "label_th": "รูปสมัครสอบราชการ (แบบกระดาษ) (2.5×3.8 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 25,
+      "height_mm": 38,
+      "head_height_pct": [
+        58,
+        66
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": [
+        60,
+        64
+      ],
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 100,
+      "min_file_kb": 40,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "For printed civil service exam forms. Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "สำหรับใบสมัครสอบราชการแบบกระดาษ ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 295,
+      "height_px": 449
+    },
+    {
+      "id": "th-resume",
+      "label": "Resume photo (3.5×4.5 cm)",
+      "label_th": "เรซูเม่ (3.5×4.5 ซม.)",
+      "country": "TH",
+      "document": "generic",
+      "width_mm": 35,
+      "height_mm": 45,
+      "head_height_pct": [
+        58,
+        66
+      ],
+      "head_height_mm": null,
+      "eye_line_from_bottom_pct": [
+        60,
+        64
+      ],
+      "eye_line_from_bottom_mm": null,
+      "background_colors": [
+        "#FFFFFF",
+        "#3B7DD8"
+      ],
+      "default_background": "#FFFFFF",
+      "digital_edits_allowed": "unknown",
+      "glasses_allowed": true,
+      "max_file_kb": 1000,
+      "min_file_kb": 100,
+      "digital": {
+        "format": "jpeg",
+        "min_px": null,
+        "max_px": null
+      },
+      "verified": false,
+      "source_url": null,
+      "notes": "Size and file-size range follow the sizes listed in popular ID-photo apps in Thailand; not checked against the organization's own announcement. Check the current form before you submit.",
+      "notes_th": "ขนาดและช่วงขนาดไฟล์อิงตามรายการขนาดยอดนิยมในแอปทำรูปติดบัตรในไทย ยังไม่ได้ตรวจกับประกาศของหน่วยงานโดยตรง โปรดตรวจสอบแบบฟอร์มล่าสุดก่อนส่ง",
+      "dpi": 300,
+      "width_px": 413,
+      "height_px": 531
     }
   ]
 }

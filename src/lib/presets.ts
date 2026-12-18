@@ -13,6 +13,8 @@ export const FALLBACK_HEAD_PCT: [number, number] = [65, 75];
 
 /** Preset name and notes in the current UI language (Thai falls back to English). */
 export const presetLabel = (p: Preset) => (lang === 'th' && p.label_th) || p.label;
+/** Label without its trailing size in brackets, for small tiles that show the size on their own line. */
+export const presetShortLabel = (p: Preset) => presetLabel(p).replace(/\s*\([^()]*\d[^()]*(?:cm|mm|in|ซม\.|มม\.|นิ้ว)\)$/, '') || presetLabel(p);
 export const presetNotes = (p: Preset) => (lang === 'th' && p.notes_th) || p.notes || '';
 
 export const mmToPx = (mm: number, dpi: number) => Math.round((mm * dpi) / 25.4);

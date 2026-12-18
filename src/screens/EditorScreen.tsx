@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { sharpenAmount, type AppState } from '../state';
 import type { Patch } from '../App';
 import { nudge, zoom, type Spec } from '../lib/geometry';
-import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, type Preset } from '../lib/presets';
+import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, presetShortLabel, type Preset } from '../lib/presets';
 import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { OUTFITS, outfitParts, type OutfitId } from '../lib/outfit';
@@ -37,7 +37,12 @@ const TABS: { id: Tab; label: () => string }[] = [
   { id: 'outfit', label: () => t.tabOutfit },
 ];
 
-const SIZE_IDS = ['th-1in', 'th-1_5in', 'th-2in', 'th-2in-4x6', 'generic-35x45', 'th-1in-kmitl', 'th-1in-25x30', 'th-visa', 'us-passport', 'schengen-visa'];
+// Quick picks under the photo: the common Thai sizes first (same set as the home screen's popular list), then the rest.
+const SIZE_IDS = [
+  'th-1in', 'th-1in-25x35', 'th-passport-size', 'th-student-card', 'th-a-level', 'th-exam-application',
+  'th-civil-service-digital', 'th-civil-service-paper', 'th-2in-4x6', 'th-resume',
+  'th-1_5in', 'th-2in', 'generic-35x45', 'th-1in-kmitl', 'th-1in-25x30', 'th-visa', 'us-passport', 'schengen-visa',
+];
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -398,7 +403,17 @@ function Pill({ pressed, onClick, icon, children }: { pressed: boolean; onClick:
 
 function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNotCrop }: { state: AppState; set: (p: Patch) => void; refit: (s: AppState) => Partial<AppState>; onPickPreset: (p: Preset) => void; onOpenAll: (custom: boolean) => void; onMarkers: () => void; doNotCrop: boolean }) {
   const cur = state.preset!;
-  const list = [cur, ...SIZE_IDS.map((id) => PRESETS.find((p) => p.id === id)).filter((p): p is Preset => !!p && p.id !== cur.id)];
+  // Fixed order, so the tiles don't jump around when one is picked; a size from the full list goes first.
+  const quick = SIZE_IDS.map((id) => PRESETS.find((p) => p.id === id)).filter((p): p is Preset => !!p);
+  const list = quick.some((p) => p.id === cur.id) ? quick : [cur, ...quick];
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    row.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [cur.id]);
+  // Short names on the tiles, but keep the size in the name when two tiles would read the same (e.g. two 1-inch sizes).
+  const shortCount = new Map<string, number>();
+  for (const p of list) shortCount.set(presetShortLabel(p), (shortCount.get(presetShortLabel(p)) ?? 0) + 1);
+  const tileLabel = (p: Preset) => (shortCount.get(presetShortLabel(p))! > 1 ? presetLabel(p) : presetShortLabel(p));
   const f = state.framing!;
   const step = (cur.width_px || 300) / 60;
   const deg = Math.round(((f.rot * 180) / Math.PI) * 10) / 10;
@@ -413,7 +428,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
             <Icon.grid className="size-4" /> {t.seeAll}
           </button>
         </div>
-        <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto" role="radiogroup" aria-label={t.presetsLabel}>
+        <div ref={row} className="no-scrollbar flex flex-1 gap-2 overflow-x-auto" role="radiogroup" aria-label={t.presetsLabel}>
           {list.map((p) => {
             const on = p.id === cur.id;
             return (
@@ -421,10 +436,10 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
                 key={p.id}
                 role="radio"
                 aria-checked={on}
-                className={`flex w-28 shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
+                className={`flex w-32 shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
                 onClick={() => !on && onPickPreset(p)}
               >
-                <span className="line-clamp-2 text-sm font-semibold leading-snug">{presetLabel(p)}</span>
+                <span className="line-clamp-3 text-sm font-semibold leading-snug" title={presetLabel(p)}>{tileLabel(p)}</span>
                 <span className="text-xs text-muted">{pxLine(p)}</span>
               </button>
             );

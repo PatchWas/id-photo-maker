@@ -55,13 +55,13 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     let live = true;
     setKb(null);
     const id = setTimeout(() => {
-      encode(single, fmt === 'png' ? 'png' : 'jpeg', p.dpi, p.max_file_kb).then((r) => live && setKb(r.bytes.length / 1024));
+      encode(single, fmt === 'png' ? 'png' : 'jpeg', p.dpi, p.max_file_kb, p.min_file_kb).then((r) => live && setKb(r.bytes.length / 1024));
     }, 200);
     return () => {
       live = false;
       clearTimeout(id);
     };
-  }, [open, single, fmt, p.dpi, p.max_file_kb]);
+  }, [open, single, fmt, p.dpi, p.max_file_kb, p.min_file_kb]);
 
   if (!single) return null;
 
@@ -102,7 +102,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
         const [pw, ph] = layout.landscape ? [paper.h_mm, paper.w_mm] : [paper.w_mm, paper.h_mm];
         bytes = jpegToPdf({ jpeg, pxW: canvas.width, pxH: canvas.height, pageWmm: pw, pageHmm: ph, title: `${p.label} – ${paper.label}` });
       } else {
-        bytes = (await encode(canvas, fmt, p.dpi, mode === 'single' ? p.max_file_kb : null)).bytes;
+        bytes = (await encode(canvas, fmt, p.dpi, mode === 'single' ? p.max_file_kb : null, mode === 'single' ? p.min_file_kb : null)).bytes;
       }
       const ext = fmt === 'png' ? 'png' : fmt === 'pdf' ? 'pdf' : 'jpg';
       const mime = fmt === 'png' ? 'image/png' : fmt === 'pdf' ? 'application/pdf' : 'image/jpeg';
