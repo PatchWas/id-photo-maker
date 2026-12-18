@@ -39,6 +39,13 @@ markers into place and removes the background with the plain-wall method.
 it loads MediaPipe from jsDelivr and the models from Google's bucket, and falls back to
 manual markers if the host blocks them.
 
+## Light and dark theme
+
+- The round sun/moon button in the home and size-list headers switches theme (moon in light mode, sun in dark mode). Until it is tapped the app follows the OS setting, live; a tap saves the choice in `localStorage` (`idp.theme`).
+- A small blocking script in `index.html` sets `<html data-theme>` before first paint, so there is no white flash. `src/lib/theme.ts` keeps it in sync after that; keep the two in step.
+- **Palette:** every UI colour is a semantic token in the `@theme` block of `src/index.css`, written as `light-dark(<light>, <dark>)` (`bg`, `panel`, `track`, `line`, `ink`, `muted`, `brand`, `brand-hover`, `brand-press`, `brand-ink`, `on-fill`, `tint`, `accent`, `ok`, `warn`, `paper`, `shadow`, ...). Change a value there and every `bg-*`, `text-*`, `border-*` utility follows. If you change `bg` or `ink`, also update the two pre-paint colours in `index.html`. Keep body text at 4.5:1 or more against its surface (WCAG AA).
+- Colours that stay fixed on purpose: the illustrations' skin, hair and wall colours, the crown/eye/chin guide lines drawn over the photo, the background swatches, and the white print-sheet preview (it shows the real paper).
+
 ## How it works
 
 | Screen | What happens | Files |

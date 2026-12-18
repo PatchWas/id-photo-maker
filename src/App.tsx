@@ -14,6 +14,7 @@ import BottomSheet from './components/BottomSheet';
 import PhotoExamples from './components/PhotoExamples';
 import ProcessingDialog from './components/ProcessingDialog';
 import Camera from './components/Camera';
+import { useThemeSync } from './components/ThemeToggle';
 
 export type Patch = Partial<AppState> | ((s: AppState) => Partial<AppState>);
 
@@ -63,6 +64,7 @@ export default function App() {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  useThemeSync();
 
   const toggleLang = () => {
     const next: Lang = lang === 'th' ? 'en' : 'th';

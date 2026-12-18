@@ -183,9 +183,9 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
 const FMT_LABEL = { jpeg: 'JPG', png: 'PNG', pdf: 'PDF' } as const;
 
 const ICON: Record<Status, { ch: string; cls: string; sr: () => string }> = {
-  pass: { ch: '✓', cls: 'bg-ok text-white', sr: () => t.pass },
-  warn: { ch: '!', cls: 'bg-warn text-white', sr: () => t.warn },
-  fail: { ch: '✕', cls: 'bg-accent text-white', sr: () => t.fail },
+  pass: { ch: '✓', cls: 'bg-ok text-on-fill', sr: () => t.pass },
+  warn: { ch: '!', cls: 'bg-warn text-on-fill', sr: () => t.warn },
+  fail: { ch: '✕', cls: 'bg-accent text-on-fill', sr: () => t.fail },
   manual: { ch: '?', cls: 'bg-bg text-ink ring-1 ring-line', sr: () => t.manualCheck },
 };
 

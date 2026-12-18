@@ -107,7 +107,7 @@ export default function Stage({ state, spec, cut, guides, original, interactive,
     <div className={width ? 'flex' : 'flex w-full flex-col items-center gap-2'}>
       <div
         ref={box}
-        className={`relative w-full overflow-hidden ${flat ? 'ring-1 ring-black/10' : 'rounded-lg shadow-[0_8px_30px_rgba(0,0,0,.18)] ring-1 ring-line'} ${interactive ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
+        className={`relative w-full overflow-hidden ${flat ? 'ring-1 ring-line' : 'rounded-lg shadow-[0_8px_30px_var(--color-shadow-strong)] ring-1 ring-line'} ${interactive ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
         style={width ? { aspectRatio: `${W} / ${H}`, width } : { aspectRatio: `${W} / ${H}`, maxWidth: `min(100%, calc(62dvh * ${W / H}))` }}
         tabIndex={interactive ? 0 : undefined}
         role={interactive ? 'application' : 'img'}

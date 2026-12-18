@@ -3,6 +3,9 @@
 /* Screens at least as wide as they are tall (desktop, tablet or phone in landscape) */
 @custom-variant wide (@media (min-width: 640px) and (min-aspect-ratio: 1/1));
 
+/* `dark:` follows the theme on <html> (set before first paint by index.html), not only the OS setting */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /* Hover styles only on devices that hover, and never on disabled controls */
 @custom-variant hover {
   @media (hover: hover) {
@@ -12,36 +15,54 @@
   }
 }
 
-:root {
-  color-scheme: light dark;
-}
+/*
+ * Theme
+ * Every colour below is a semantic token: light-dark(<light value>, <dark value>).
+ * light-dark() picks a side from `color-scheme`, which follows <html data-theme>.
+ * Tailwind turns each --color-* into utilities: bg-panel, text-muted, border-line, and so on.
+ * To change the palette, edit the values here (and the two page colours in index.html).
+ * Checked for WCAG AA: ink/muted text >= 6:1 on bg, panel and tint; text on brand/ok/warn/accent fills >= 4.5:1.
+ */
+:root { color-scheme: light dark; }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
 @theme {
   --font-sans: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Outfit', 'Noto Sans Thai', 'Inter', system-ui, sans-serif;
+  /* surfaces: page < panel < track, each a step lighter in dark mode (no pure black) */
   --color-bg: light-dark(#ffffff, #0d1524);
   --color-panel: light-dark(#f2f5fa, #16213a);
+  --color-track: light-dark(#edf0f5, #1f2c49);
   --color-line: light-dark(#d5dce8, #2a3858);
+  /* printed-photo paper in illustrations: dimmed in dark mode so it doesn't glare */
+  --color-paper: light-dark(#ffffff, #e4e9f1);
+  /* text (no pure white in dark mode) */
   --color-ink: light-dark(#14213d, #eef2f9);
   --color-muted: light-dark(#4d5b75, #a9b5cc);
+  /* interactive accent */
   --color-brand: light-dark(#2563c9, #5b93f0);
-  --color-brand-ink: #ffffff;
+  --color-brand-hover: light-dark(#1d54ae, #78a7f3);
+  --color-brand-press: light-dark(#18478f, #8fb6f5);
+  /* text and icons on a solid brand/ok/warn/accent fill: dark text on the lighter dark-mode fills */
+  --color-brand-ink: light-dark(#ffffff, #0b1220);
+  --color-on-fill: light-dark(#ffffff, #0b1220);
   --color-tint: light-dark(#e9f0ff, #1a2b4f);
   --color-tint-ink: light-dark(#1d4fa3, #b9d0ff);
   --color-tint-hover: light-dark(#d9e5ff, #233a69);
-  --color-brand-hover: light-dark(#1d54ae, #4a82df);
-  --color-brand-press: light-dark(#18478f, #3c72cc);
   --color-focus: light-dark(#0b3a8c, #a8c8ff);
   --color-band: light-dark(#2563c9, #12244a);
   --color-accent: light-dark(#d9362b, #ff7a6e);
   --color-ok: light-dark(#127a45, #4cc98a);
   --color-warn: light-dark(#9a5b00, #f0b34a);
+  /* drop shadows: stronger in dark mode, where a faint shadow disappears */
+  --color-shadow: light-dark(rgb(15 23 42 / 0.08), rgb(0 0 0 / 0.45));
+  --color-shadow-strong: light-dark(rgb(15 23 42 / 0.16), rgb(0 0 0 / 0.6));
 }
 
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; }
+html { background: var(--color-bg); }
 body {
   background: var(--color-bg);
   color: var(--color-ink);
