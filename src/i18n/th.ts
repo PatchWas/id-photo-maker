@@ -117,6 +117,8 @@ export const th: Strings = {
   format: 'ชนิดไฟล์',
   sheetSize: 'ขนาดกระดาษ',
   copies: 'จำนวนรูป',
+  copiesInput: (max: number) => `จำนวนรูปบนกระดาษ 1 ถึง ${max} รูป`,
+  copiesRange: (max: number) => `ใส่ตัวเลข 1 ถึง ${max}`,
   maxFit: 'สูงสุด',
   cutGuides: 'เส้นตัด',
   download: 'ดาวน์โหลด',
