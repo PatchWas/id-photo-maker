@@ -46,22 +46,25 @@ const BIREFNET = {
   fp32: `https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/${BIREFNET_REV}/onnx/model.onnx`,
 };
 const PART = 40 * 1024 * 1024;
+// Bump when prepare_birefnet.py changes: the parts go to a new folder, so browsers never mix
+// cached parts of an older build with a new manifest, and an old local build is redone.
+const PREP = 2;
 const bOut = join(root, 'public', 'birefnet');
 const manifestPath = join(bOut, 'manifest.json');
-let haveManifest = true;
+let haveManifest = false;
 try {
-  await access(manifestPath);
-} catch {
-  haveManifest = false;
-}
+  haveManifest = JSON.parse(await readFile(manifestPath, 'utf8')).prep === PREP;
+} catch {}
 if (haveManifest) console.log('exists  birefnet');
 else {
-  const manifest = {};
+  await rm(bOut, { recursive: true, force: true });
+  const manifest = { prep: PREP };
   for (const [variant, url] of Object.entries(BIREFNET)) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
-    // Rewrite the few very wide Concat/Split nodes so the model fits WebGPU's default limit of
-    // 8 storage buffers per shader (needs Python 3 with `pip install onnx`; same output).
+    // Rewrite the deformable convs (too much memory for a laptop GPU) and the very wide Concat/Split
+    // nodes (WebGPU's default limit is 8 storage buffers per shader). Needs Python 3 with
+    // `pip install onnx`; the output is the same.
     const raw = join(tmpdir(), `birefnet-${variant}.onnx`);
     const fixed = join(tmpdir(), `birefnet-${variant}-wg.onnx`);
     await writeFile(raw, Buffer.from(await res.arrayBuffer()));
@@ -69,14 +72,15 @@ else {
     const buf = await readFile(fixed);
     await rm(raw);
     await rm(fixed);
-    await mkdir(join(bOut, variant), { recursive: true });
+    const dir = `${variant}-p${PREP}`;
+    await mkdir(join(bOut, dir), { recursive: true });
     const parts = [];
     for (let i = 0; i * PART < buf.length; i++) {
       const name = `part-${String(i).padStart(3, '0')}.bin`;
-      await writeFile(join(bOut, variant, name), buf.subarray(i * PART, (i + 1) * PART));
+      await writeFile(join(bOut, dir, name), buf.subarray(i * PART, (i + 1) * PART));
       parts.push(name);
     }
-    manifest[variant] = { parts, bytes: buf.length };
+    manifest[variant] = { dir, parts, bytes: buf.length };
     console.log('fetched', `birefnet ${variant}`, `${(buf.length / 1e6).toFixed(1)} MB in ${parts.length} parts`);
   }
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2));

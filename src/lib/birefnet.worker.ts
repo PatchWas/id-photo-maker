@@ -8,7 +8,7 @@ export interface MattingConfig {
   modelBase: string;
 }
 interface Manifest {
-  [variant: string]: { parts: string[]; bytes: number };
+  [variant: string]: { dir: string; parts: string[]; bytes: number };
 }
 type In = { type: 'init'; cfg: MattingConfig } | { type: 'run'; id: number; image: ImageBitmap };
 
@@ -65,9 +65,9 @@ async function init(cfg: MattingConfig) {
   device.addEventListener('uncapturederror', (e) => (gpuError ??= e.error.message));
   ort.env.webgpu.device = device;
   gpuDevice = device;
-  const manifest: Manifest = await (await fetch(cfg.modelBase + 'manifest.json')).json();
+  const manifest: Manifest = await (await fetch(cfg.modelBase + 'manifest.json', { cache: 'no-cache' })).json();
   const m = manifest[variant];
-  const model = await download(cfg.modelBase + variant + '/', m.parts, m.bytes);
+  const model = await download(cfg.modelBase + m.dir + '/', m.parts, m.bytes);
   ort.env.wasm.numThreads = 1;
   ort.env.logLevel = 'error';
   // Keep the result on the GPU and read it back ourselves (see readBack).
