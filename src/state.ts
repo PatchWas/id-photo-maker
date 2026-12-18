@@ -20,6 +20,7 @@ export interface BgState {
   color: string;
   softness: number; // px
   tighten: number; // -1..1
+  hair: number; // 0..100 hair-edge cleanup (removes old background colour from hair edges)
   tolerance: number; // 0..100, plain-wall method only
 }
 
@@ -49,7 +50,7 @@ export const initialState: AppState = {
   markerSource: 'guess',
   mask: null,
   framing: null,
-  bg: { mode: 'keep', color: '#FFFFFF', softness: 3, tighten: 0, tolerance: 40 },
+  bg: { mode: 'keep', color: '#FFFFFF', softness: 3, tighten: 0, hair: 100, tolerance: 40 },
   adjust: initialAdjust,
   outfit: initialOutfit,
   ai: 'idle',

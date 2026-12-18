@@ -522,6 +522,7 @@ function AreaPanel({ state, set }: { state: AppState; set: (p: Patch) => void })
       {edge && <Slider id="bg-tol" label={t.edgeTolerance} min={0} max={100} step={1} value={bg.tolerance} onChange={(v) => setBg({ tolerance: v })} help={t.edgeToleranceHelp} />}
       <Slider id="bg-soft" label={t.edgeSoftness} min={0} max={12} step={0.5} value={bg.softness} onChange={(v) => setBg({ softness: v })} />
       <Slider id="bg-tight" label={t.edgeTighten} min={-1} max={1} step={0.05} value={bg.tighten} onChange={(v) => setBg({ tighten: v })} />
+      <Slider id="bg-hair" label={t.edgeHair} min={0} max={100} step={5} value={bg.hair} onChange={(v) => setBg({ hair: v })} help={t.edgeHairHelp} />
     </div>
   );
 }
