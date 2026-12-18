@@ -7,7 +7,7 @@ export interface Mask {
   /** 1 = person, 0 = background */
   data: Float32Array;
   /** 'ai' = on-device model, 'edge' = plain-wall flood fill */
-  method: 'ai' | 'edge';
+  method: "ai" | "edge";
 }
 
 /**
@@ -72,7 +72,13 @@ export function edgeMask(img: ImageData, tolerance = 40): Mask {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       let m = 0;
-      if (x < w - 1) m = Math.max(m, Math.sqrt(dist2(i, data[i * 4 + 4], data[i * 4 + 5], data[i * 4 + 6])));
+      if (x < w - 1)
+        m = Math.max(
+          m,
+          Math.sqrt(
+            dist2(i, data[i * 4 + 4], data[i * 4 + 5], data[i * 4 + 6]),
+          ),
+        );
       if (y < h - 1) {
         const j = (i + w) * 4;
         m = Math.max(m, Math.sqrt(dist2(i, data[j], data[j + 1], data[j + 2])));
@@ -105,7 +111,7 @@ export function edgeMask(img: ImageData, tolerance = 40): Mask {
   dropIslands(bg, w, h);
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) out[i] = bg[i] ? 0 : 1;
-  return { w, h, data: out, method: 'edge' };
+  return { w, h, data: out, method: "edge" };
 }
 
 /**
@@ -166,7 +172,8 @@ function boxBlur(a: Float32Array, w: number, h: number, r: number) {
     for (let l = 0; l < lines; l++) {
       const base = l * lineStep;
       let acc = 0;
-      for (let i = -r; i <= r; i++) acc += src[base + Math.min(len - 1, Math.max(0, i)) * step];
+      for (let i = -r; i <= r; i++)
+        acc += src[base + Math.min(len - 1, Math.max(0, i)) * step];
       for (let i = 0; i < len; i++) {
         dst[base + i * step] = acc * norm;
         const add = Math.min(len - 1, i + r + 1),
@@ -186,7 +193,13 @@ function boxBlur(a: Float32Array, w: number, h: number, r: number) {
  * tighten: -1..1 moves the edge inward (positive) or outward.
  * softness: feather radius in output pixels.
  */
-export function refineMask(m: Mask, W: number, H: number, softness: number, tighten: number): Float32Array {
+export function refineMask(
+  m: Mask,
+  W: number,
+  H: number,
+  softness: number,
+  tighten: number,
+): Float32Array {
   const out = new Float32Array(W * H);
   // bilinear resample
   for (let y = 0; y < H; y++) {
@@ -206,7 +219,10 @@ export function refineMask(m: Mask, W: number, H: number, softness: number, tigh
   }
   // Harden around a threshold, then feather. Edge masks are binary, so blur them a little first
   // so the threshold has a gradient to move along.
-  const pre = Math.max(1, Math.round((Math.max(W, H) / Math.max(m.w, m.h)) * 0.75));
+  const pre = Math.max(
+    1,
+    Math.round((Math.max(W, H) / Math.max(m.w, m.h)) * 0.75),
+  );
   boxBlur(out, W, H, pre);
   const t = 0.5 + tighten * 0.35;
   for (let i = 0; i < out.length; i++) {
@@ -223,7 +239,13 @@ const smooth = (e0: number, e1: number, x: number) => {
 };
 
 /** Weighted local average of `vals` (weights `w`), blurred with radius r. Falls back to `fallback` where no weight reaches. */
-function localMean(vals: Float32Array[], w: Float32Array, W: number, H: number, r: number): Float32Array[] {
+function localMean(
+  vals: Float32Array[],
+  w: Float32Array,
+  W: number,
+  H: number,
+  r: number,
+): Float32Array[] {
   const n = W * H;
   const ws = Float32Array.from(w);
   boxBlur(ws, W, H, r);
@@ -267,7 +289,14 @@ export interface HeadTop {
   u: number;
 }
 
-export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: Float32Array, strength = 1, head: HeadTop | null = null): Uint8ClampedArray {
+export function cleanEdges(
+  px: Uint8ClampedArray,
+  W: number,
+  H: number,
+  alpha: Float32Array,
+  strength = 1,
+  head: HeadTop | null = null,
+): Uint8ClampedArray {
   const n = W * H;
   const out = new Uint8ClampedArray(px);
   if (strength <= 0) {
@@ -282,13 +311,46 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
   // Only here may alpha change. Inside the person (alpha ≈ 1) nothing is ever made transparent,
   // so light hair, highlights and white clothes can't be cut away.
   const soft = new Float32Array(n);
-  for (let i = 0; i < n; i++) soft[i] = alpha[i] > 0.02 && alpha[i] < 0.98 ? 1 : 0;
+  for (let i = 0; i < n; i++)
+    soft[i] = alpha[i] > 0.02 && alpha[i] < 0.98 ? 1 : 0;
   boxBlur(soft, W, H, rEdge);
+  // A flat white or black frame along the photo's edge (from a screenshot or a crop) is not the
+  // wall: leave it out of the wall colour, or the wall would look white beside the frame.
+  const frame = new Uint8Array(n);
+  {
+    const flat = (i: number) => {
+      const r = px[i * 4],
+        g = px[i * 4 + 1],
+        b = px[i * 4 + 2];
+      return (
+        alpha[i] < 0.5 && (Math.min(r, g, b) >= 248 || Math.max(r, g, b) <= 8)
+      );
+    };
+    const q: number[] = [];
+    for (let x = 0; x < W; x++)
+      for (const i of [x, (H - 1) * W + x])
+        if (!frame[i] && flat(i)) ((frame[i] = 1), q.push(i));
+    for (let y = 0; y < H; y++)
+      for (const i of [y * W, y * W + W - 1])
+        if (!frame[i] && flat(i)) ((frame[i] = 1), q.push(i));
+    while (q.length) {
+      const i = q.pop()!;
+      const x = i % W;
+      for (const j of [
+        x > 0 ? i - 1 : -1,
+        x < W - 1 ? i + 1 : -1,
+        i - W,
+        i + W,
+      ])
+        if (j >= 0 && j < n && !frame[j] && flat(j))
+          ((frame[j] = 1), q.push(j));
+    }
+  }
   const wF = new Float32Array(n),
     wB = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     wF[i] = soft[i] < 0.01 && alpha[i] >= 0.98 ? 1 : 0;
-    wB[i] = soft[i] < 0.01 && alpha[i] <= 0.02 ? 1 : 0;
+    wB[i] = soft[i] < 0.01 && alpha[i] <= 0.02 && !frame[i] ? 1 : 0;
   }
   const I = [0, 1, 2].map((k) => {
     const c = new Float32Array(n);
@@ -368,7 +430,8 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
         const d0 = I[0][i] - hr,
           d1 = I[1][i] - hg,
           d2 = I[2][i] - hb;
-        hairNear[i] = alpha[i] > 0.5 && d0 * d0 + d1 * d1 + d2 * d2 < tol ? 1 : 0;
+        hairNear[i] =
+          alpha[i] > 0.5 && d0 * d0 + d1 * d1 + d2 * d2 < tol ? 1 : 0;
       }
       boxBlur(hairNear, W, H, Math.max(1, Math.round(S * 0.02)));
       hairKnown = true;
@@ -385,9 +448,15 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
       h2 = Fh[2][i] - Bw[2][i];
     const L2 = h0 * h0 + h1 * h1 + h2 * h2;
     if (L2 < 1) continue;
-    const p = ((I[0][i] - Bw[0][i]) * h0 + (I[1][i] - Bw[1][i]) * h1 + (I[2][i] - Bw[2][i]) * h2) / L2;
+    const p =
+      ((I[0][i] - Bw[0][i]) * h0 +
+        (I[1][i] - Bw[1][i]) * h1 +
+        (I[2][i] - Bw[2][i]) * h2) /
+      L2;
     lighter[i] = p < -0.12 ? 1 : 0;
   }
+  // Colour of those lighter things (the shirt) nearby, for a sharp shirt outline next to hair.
+  const FL = localMean(I, lighter, W, H, Math.max(2, Math.round(S * 0.03)));
   boxBlur(lighter, W, H, Math.max(1, Math.round(S * 0.025)));
   const gapW = new Float32Array(n),
     gapEst = new Float32Array(n);
@@ -408,8 +477,14 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
         y = (i / W) | 0;
       const dx = Math.abs(x - head.cx) / (head.u * 0.5);
       const chinY = head.top + head.u;
-      const topOfHead = Math.max(smooth(0.8, 1, dx), smooth(head.eyesY - head.u * 0.05, head.eyesY + head.u * 0.05, y));
-      const faceAndEars = Math.max(smooth(1.2, 1.4, dx), smooth(chinY - head.u * 0.05, chinY + head.u * 0.05, y));
+      const topOfHead = Math.max(
+        smooth(0.8, 1, dx),
+        smooth(head.eyesY - head.u * 0.05, head.eyesY + head.u * 0.05, y),
+      );
+      const faceAndEars = Math.max(
+        smooth(1.2, 1.4, dx),
+        smooth(chinY - head.u * 0.05, chinY + head.u * 0.05, y),
+      );
       gz *= Math.min(topOfHead, faceAndEars);
     }
     if (gz > 0) {
@@ -429,12 +504,22 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
         // don't), and between the two colours, not beyond the wall.
         const fit = smooth(20 * 20, 10 * 10, off2) * smooth(-0.12, -0.02, p);
         const sd = Math.sqrt(Math.max(0, lum2[i] - lum[i] * lum[i]));
-        gap = gz * c * fit * smooth(0.75, 0.35, p) * smooth(4, 10, sd) * smooth(0.12, 0.02, lighter[i]) * smooth(0.02, 0.12, hairNear[i]) * drop;
+        gap =
+          gz *
+          c *
+          fit *
+          smooth(0.75, 0.35, p) *
+          smooth(4, 10, sd) *
+          smooth(0.12, 0.02, lighter[i]) *
+          smooth(0.02, 0.12, hairNear[i]) *
+          drop;
         if (gap > 0) {
           // Thin strands over the wall: partly see-through. A pixel that is almost exactly the
           // wall colour is a real gap and may go fully transparent; anything else keeps at least
           // 40% of its alpha, so a light highlight can only fade a little, never become a hole.
-          const strict = smooth(gapTol * gapTol, gapTol * gapTol * 0.16, dB2) * smooth(0.003, 0.04, outsideNear[i]);
+          const strict =
+            smooth(gapTol * gapTol, gapTol * gapTol * 0.16, dB2) *
+            smooth(0.003, 0.04, outsideNear[i]);
           const floor = a0 * 0.4 * (1 - strict);
           gapA = Math.max(floor, Math.min(a0, Math.max(0, (p - 0.04) / 0.9)));
         }
@@ -473,7 +558,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
   for (let i = 0; i < n; i++) {
     const a0 = alpha[i];
     const o = i * 4;
-    if (a0 <= 0) {
+    if (a0 <= 0 || frame[i]) {
       out[o + 3] = 0;
       continue;
     }
@@ -491,6 +576,8 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
     // Only trust the colour model where the person and the wall differ clearly.
     const contrast = smooth(30 * 30, 80 * 80, L2);
     let a = a0;
+    let pF = 0,
+      fitF = 0;
     if (contrast > 0) {
       const e0 = I[0][i] - B[0][i],
         e1 = I[1][i] - B[1][i],
@@ -502,29 +589,80 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
       // A pixel beyond the wall colour (away from the person colour, e.g. a light scalp parting
       // against a mid-grey wall) can't be a mix of the two either.
       const fit = smooth(0.25 * L2, 0.08 * L2, off2) * smooth(-0.15, -0.05, p);
+      pF = p;
+      fitF = fit;
       const ac = Math.min(1, Math.max(0, (p - 0.04) / 0.9));
-      const keep = 1 - smooth(0.02, 0.12, hairNear[i]) * smooth(0.02, 0.12, lighter[i]);
+      const keep =
+        1 - smooth(0.02, 0.12, hairNear[i]) * smooth(0.02, 0.12, lighter[i]);
       // Only ever lower alpha, and only for pixels that look mostly like the wall.
       // Only next to hair: along a shirt, shoulder or face the mask is trusted as it is (a white
       // shirt against a white door is the same colour, so colour can't tell them apart).
-      if (ac < a0) a = a0 + (ac - a0) * zone * contrast * fit * smooth(0.6, 0.3, p) * keep * drop;
-      // Shirt, shoulders and other clean outlines away from the hair: follow the photo's own edge
-      // (where the person and wall colours differ clearly) instead of the model's blurry one, in
-      // both directions, so the outline is as sharp as in the photo.
-      // Only where the model already says "mostly person" may alpha go up, so wall-coloured
-      // things next to the outline (a door, a photo border) are never pulled in.
-      const snap = hairKnown ? (1 - smooth(0.02, 0.12, hairNear[i])) * drop : 0;
-      if (snap > 0) {
-        const sharp = smooth(0.3, 0.7, p);
-        const k = zone * contrast * fit * snap * (sharp > a ? smooth(0.35, 0.6, a0) : 1);
-        a += (sharp - a) * k;
-      }
+      if (ac < a0)
+        a =
+          a0 +
+          (ac - a0) * zone * contrast * fit * smooth(0.6, 0.3, p) * keep * drop;
       for (let c = 0; c < 3; c++) {
         const f = F[c][i],
           b = B[c][i];
         const fixed = f + a * (I[c][i] - a * f - (1 - a) * b);
-        out[o + c] = Math.round(I[c][i] + (fixed - I[c][i]) * strength * contrast * zone * keep);
+        out[o + c] = Math.round(
+          I[c][i] + (fixed - I[c][i]) * strength * contrast * zone * keep,
+        );
       }
+    }
+    // Clean outlines (shirt, shoulders) follow the photo's own edge instead of the model's
+    // blurry one, in both directions. Two colour models, the stronger one wins:
+    //  - wall → nearby person colour, away from the hair;
+    //  - wall → nearby lighter-than-wall colour (a shirt), also next to the hair; pixels darker
+    //    than the wall (hair) never fit it, so the hair is left alone.
+    // Alpha only goes up where the model already says "mostly person", so wall-coloured things
+    // next to the outline (a door, a photo border) are never pulled in.
+    if (hairKnown) {
+      // And it only goes down where the model is unsure (a0 < 0.75): a shaded shirt edge that is
+      // exactly the wall colour, but solid in the mask, stays.
+      const up = smooth(0.35, 0.6, a0),
+        down = smooth(0.75, 0.5, a0);
+      let best = 0,
+        target = a;
+      const sF = smooth(0.3, 0.7, pF);
+      const kF =
+        zone *
+        contrast *
+        fitF *
+        (1 - smooth(0.02, 0.12, hairNear[i])) *
+        (sF > a ? up : down);
+      if (kF > best) {
+        best = kF;
+        target = sF;
+      }
+      const lightGate = smooth(0.05, 0.2, lighter[i]);
+      if (lightGate > 0) {
+        const l0 = FL[0][i] - Bw[0][i],
+          l1 = FL[1][i] - Bw[1][i],
+          l2 = FL[2][i] - Bw[2][i];
+        const LL = l0 * l0 + l1 * l1 + l2 * l2;
+        if (LL > 25 * 25) {
+          const e0 = I[0][i] - Bw[0][i],
+            e1 = I[1][i] - Bw[1][i],
+            e2 = I[2][i] - Bw[2][i];
+          const pl = (e0 * l0 + e1 * l1 + e2 * l2) / LL;
+          const offL = Math.max(0, e0 * e0 + e1 * e1 + e2 * e2 - pl * pl * LL);
+          const fitL =
+            smooth(0.25 * LL, 0.08 * LL, offL) * smooth(-0.08, -0.02, pl);
+          const sL = smooth(0.3, 0.7, pl);
+          const kL =
+            zone *
+            smooth(25 * 25, 60 * 60, LL) *
+            fitL *
+            lightGate *
+            (sL > a ? up : down);
+          if (kL > best) {
+            best = kL;
+            target = sL;
+          }
+        }
+      }
+      a += (target - a) * best * drop;
     }
     if (gap > 0) {
       const ag = a0 + (gapA - a0) * gap;
@@ -545,11 +683,16 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
 }
 
 /** Person cut out of `src` as a canvas with transparent background. `hair` 0..1 = hair-edge cleanup strength. */
-export function cutout(src: HTMLCanvasElement, alpha: Float32Array, hair = 1, head: HeadTop | null = null): HTMLCanvasElement {
-  const c = document.createElement('canvas');
+export function cutout(
+  src: HTMLCanvasElement,
+  alpha: Float32Array,
+  hair = 1,
+  head: HeadTop | null = null,
+): HTMLCanvasElement {
+  const c = document.createElement("canvas");
   c.width = src.width;
   c.height = src.height;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext("2d")!;
   ctx.drawImage(src, 0, 0);
   const id = ctx.getImageData(0, 0, c.width, c.height);
   id.data.set(cleanEdges(id.data, c.width, c.height, alpha, hair, head));
@@ -558,7 +701,14 @@ export function cutout(src: HTMLCanvasElement, alpha: Float32Array, hair = 1, he
 }
 
 /** Topmost row (in mask coordinates scaled to `srcH`) where the person starts, scanning a band around x. */
-export function crownFromMask(m: Mask, srcW: number, srcH: number, x: number, halfWidth: number, belowY: number): number | null {
+export function crownFromMask(
+  m: Mask,
+  srcW: number,
+  srcH: number,
+  x: number,
+  halfWidth: number,
+  belowY: number,
+): number | null {
   const mx0 = Math.max(0, Math.floor(((x - halfWidth) / srcW) * m.w));
   const mx1 = Math.min(m.w - 1, Math.ceil(((x + halfWidth) / srcW) * m.w));
   const maxRow = Math.min(m.h - 1, Math.floor((belowY / srcH) * m.h));

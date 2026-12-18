@@ -242,3 +242,26 @@ describe('cleanEdges: clean outlines away from the hair', () => {
     expect(a(104)).toBeLessThan(20); // wall: gone
   });
 });
+
+describe('cleanEdges: white frame along the photo edge', () => {
+  // Shirt (x < 100) on a grey wall, then a flat white frame (x >= 122) from a screenshot crop.
+  const W = 140, H = 120;
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const hairHere = y < 20 && x < 40;
+      const c = hairHere ? [40, 35, 30] : x < 100 ? [200, 200, 205] : x < 122 ? [125, 125, 122] : [255, 255, 255];
+      px.set([...c, 255], i * 4);
+      mask[i] = hairHere ? 1 : Math.min(1, Math.max(0, (110 - x) / 20));
+    }
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 20, top: 0, eyesY: -1000, u: 100 });
+  const a = (x: number) => out[(80 * W + x) * 4 + 3];
+
+  it('still finds the sharp shirt edge and drops the frame', () => {
+    expect(a(97)).toBeGreaterThan(240);
+    expect(a(103)).toBeLessThan(20);
+    expect(a(124)).toBe(0);
+  });
+});
