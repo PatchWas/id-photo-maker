@@ -143,9 +143,10 @@ export default function App() {
     if (!photo || !state.mask || bgSettings.mode !== 'replace' || doNotCrop) return null;
     const a = refineMask(state.mask, photo.src.width, photo.src.height, bgSettings.softness, bgSettings.tighten);
     const [cx, top, eyesY, u] = headKey ? headKey.split(',').map(Number) : [];
-    // BiRefNet's matte is clean already: the colour-based hair cleanup is only for the other methods.
-    const hair = state.mask.method === 'birefnet' ? 0 : bgSettings.hair / 100;
-    return cutout(photo.src, a, hair, headKey ? { cx, top, eyesY, u } : null);
+    // BiRefNet's matte is detailed already: it only needs the wall colour taken out of its
+    // see-through hair. The colour-based hair cleanup is for the other methods.
+    const hq = state.mask.method === 'birefnet';
+    return cutout(photo.src, a, hq ? 0 : bgSettings.hair / 100, headKey ? { cx, top, eyesY, u } : null, hq);
   }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
   // The user's brush edits ("Edit area") go on top of the model's cut-out.
   const cut = useMemo(() => (baseCut && photo && state.touch ? touchedCutout(baseCut, photo.src, state.touch) : baseCut), [baseCut, photo, state.touch]);
