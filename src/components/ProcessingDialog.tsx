@@ -33,7 +33,7 @@ export default function ProcessingDialog({ target, download = null }: { target: 
           {t.processing(pct)}
         </p>
         <p id="proc-hint" className="m-0 text-sm text-muted">
-          {download ? t.modelDownload(Math.round(download.loaded / 1e6), Math.round(download.total / 1e6)) : t.processingHint}
+          {download && download.loaded < download.total ? t.modelDownload(Math.round(download.loaded / 1e6), Math.round(download.total / 1e6)) : t.processingHint}
         </p>
         <progress className="sr-only" max={100} value={pct} />
       </div>

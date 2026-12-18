@@ -18,12 +18,42 @@ const MEAN = [0.485, 0.456, 0.406],
 let session: ort.InferenceSession | null = null;
 const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 
-async function download(base: string, parts: string[], bytes: number): Promise<Uint8Array> {
+/**
+ * The model parts are kept in the browser's Cache Storage, under a name tied to the model
+ * version (its folder). The normal HTTP cache is dropped every time the site is updated,
+ * which would mean downloading ~93 MB again; this copy stays until the model changes.
+ */
+async function openStore(dir: string): Promise<Cache | null> {
+  try {
+    if (typeof caches === 'undefined') return null;
+    const name = 'idp-birefnet-' + dir;
+    for (const k of await caches.keys()) if (k.startsWith('idp-birefnet-') && k !== name) await caches.delete(k);
+    return await caches.open(name);
+  } catch {
+    return null; // e.g. private window or storage blocked: just download
+  }
+}
+
+async function download(base: string, dir: string, parts: string[], bytes: number): Promise<Uint8Array> {
   const out = new Uint8Array(bytes);
+  const store = await openStore(dir);
   let at = 0;
   for (const p of parts) {
-    const res = await fetch(base + p);
+    const url = base + p;
+    const hit = await store?.match(url).catch(() => undefined);
+    if (hit) {
+      const buf = new Uint8Array(await hit.arrayBuffer());
+      if (at + buf.length > bytes) {
+        await caches.delete('idp-birefnet-' + dir);
+        throw new Error('stored model is damaged');
+      }
+      out.set(buf, at);
+      at += buf.length;
+      continue; // no progress message: nothing is downloaded
+    }
+    const res = await fetch(url);
     if (!res.ok || !res.body) throw new Error(`model download failed (${res.status})`);
+    const saved = store?.put(url, res.clone()).catch(() => {});
     const reader = res.body.getReader();
     for (;;) {
       const { done, value } = await reader.read();
@@ -32,8 +62,12 @@ async function download(base: string, parts: string[], bytes: number): Promise<U
       at += value.length;
       post({ type: 'progress', loaded: at, total: bytes });
     }
+    await saved;
   }
-  if (at !== bytes) throw new Error('model download incomplete');
+  if (at !== bytes) {
+    await store?.keys().then((ks) => Promise.all(ks.map((k) => store.delete(k)))).catch(() => {});
+    throw new Error('model download incomplete');
+  }
   return out;
 }
 
@@ -51,7 +85,7 @@ async function fetchModel(cfg: MattingConfig): Promise<Uint8Array> {
   const variant = f16 ? 'fp16' : 'fp32';
   const manifest: Manifest = await (await fetch(cfg.modelBase + 'manifest.json', { cache: 'no-cache' })).json();
   const m = manifest[variant];
-  return download(cfg.modelBase + m.dir + '/', m.parts, m.bytes);
+  return download(cfg.modelBase + m.dir + '/', m.dir, m.parts, m.bytes);
 }
 
 /**
