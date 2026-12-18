@@ -92,7 +92,6 @@ export const en = {
   bgCustom: 'Custom color',
   bgEditWarning:
     'This preset’s authority does not accept digitally changed photos. Take the photo against the right background instead of replacing it.',
-  bgUnknownWarning: 'We could not confirm whether digital background changes are accepted for this document. Check before you use it.',
   edgeSoftness: 'Edge softness',
   edgeTighten: 'Edge tighten',
   edgeHair: 'Hair edge cleanup',
