@@ -5,6 +5,7 @@ import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels, type Preset 
 import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
 import { preloadTools } from './lib/detect';
+import { BLUR } from './lib/enhance';
 import { analyse, isImageFile, loadImage, toPhoto } from './lib/upload';
 import HomeScreen, { type AllFilter } from './screens/HomeScreen';
 import AllSpecsScreen from './screens/AllSpecsScreen';
@@ -38,8 +39,19 @@ function applyPreset(s: AppState, p: Preset): AppState {
     bg: { ...s.bg, color: p.default_background, mode: editsOff ? 'keep' : s.bg.mode },
     adjust: editsOff ? { ...s.adjust, enabled: false } : s.adjust,
     outfit: editsOff ? { ...s.outfit, id: 'none' } : s.outfit,
+    enhance: editsOff ? { ...s.enhance, on: false } : s.enhance,
   };
   return { ...next, ...refit(next) };
+}
+
+/** After an upload: sharpen a blurry photo by itself, unless the preset's authority refuses edited photos. */
+function autoSharpen(s: AppState): Partial<AppState> {
+  const score = s.enhance.score;
+  if (score == null || score < BLUR.soft || !s.preset) return { enhance: { ...s.enhance, on: false } };
+  const editsOff = s.preset.digital_edits_allowed === 'no' || isDoNotCrop(s.preset);
+  const veryBlurry = score >= BLUR.retake;
+  const note = s.note ?? (editsOff ? t.blurRetakeNoEdits : veryBlurry ? t.blurVery : t.blurSharpened);
+  return { enhance: { ...s.enhance, on: !editsOff }, note };
 }
 
 export default function App() {
@@ -119,7 +131,7 @@ export default function App() {
       await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
       setState((s) => {
         const next = { ...s, ...res } as AppState;
-        return { ...next, ...refit(next) };
+        return { ...next, ...autoSharpen(next), ...refit(next) };
       });
       setProgress(null);
       go({ name: 'editor' });

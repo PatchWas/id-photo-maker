@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
-import type { AppState } from '../state';
+import { sharpenAmount, type AppState } from '../state';
 import type { Patch } from '../App';
 import { nudge, zoom, type Spec } from '../lib/geometry';
 import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, type Preset } from '../lib/presets';
@@ -8,6 +8,7 @@ import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { OUTFITS, outfitParts, type OutfitId } from '../lib/outfit';
 import { plainWallMask } from '../lib/upload';
+import { BLUR } from '../lib/enhance';
 import Stage, { useStats } from '../components/Stage';
 import MarkerEditor from '../components/MarkerEditor';
 import BottomSheet from '../components/BottomSheet';
@@ -70,9 +71,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
     if (!needSingle || !state.framing) return null;
     if (doNotCrop) return photo.full;
     const [c, ctx] = newCanvas(spec.W, spec.H);
-    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfit: state.outfit });
+    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfit: state.outfit, sharpen: sharpenAmount(state) });
     return c;
-  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit]);
+  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, state.enhance]);
 
   // Measure the stage area so the photo and its rulers fit.
   const areaRef = useRef<HTMLDivElement>(null);
@@ -530,6 +531,8 @@ function RetouchPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch
   const setA = (patch: Partial<AppState['adjust']>) => set((s) => ({ adjust: { ...s.adjust, ...patch } }));
   return (
     <div className="flex flex-col gap-3">
+      <SharpenBlock state={state} set={set} editsNo={editsNo} />
+      <hr className="m-0 border-line" />
       <OptionalTag />
       {editsNo && <Notice tone="danger">{t.bgEditWarning}</Notice>}
       <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
@@ -545,6 +548,30 @@ function RetouchPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch
       <button className="btn-ghost min-h-10 rounded-full" onClick={() => setA({ enabled: false, brightness: 0, contrast: 0, smooth: 0 })}>
         {t.reset}
       </button>
+    </div>
+  );
+}
+
+/** Sharpening for blurry uploads: on by itself when the photo looks soft and the preset allows edits. */
+function SharpenBlock({ state, set, editsNo }: { state: AppState; set: (p: Patch) => void; editsNo: boolean }) {
+  const e = state.enhance;
+  const setE = (patch: Partial<AppState['enhance']>) => set((s) => ({ enhance: { ...s.enhance, ...patch } }));
+  const b = e.score;
+  const status = b == null ? t.sharpUnknown : b >= BLUR.retake ? t.sharpVery : b >= BLUR.soft ? (e.on ? t.sharpFixed : t.sharpSoft) : t.sharpOk;
+  return (
+    <div className="flex flex-col gap-3">
+      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+        <span className="flex flex-col">
+          {t.sharpenEnable}
+          <span className="text-xs font-normal text-muted">{t.sharpenIntro}</span>
+        </span>
+        <input id="sharpen-on" type="checkbox" role="switch" className="size-5" checked={e.on} onChange={(ev) => setE({ on: ev.target.checked })} />
+      </label>
+      <p className={`m-0 text-sm ${b != null && b >= BLUR.soft ? 'text-warn' : 'text-muted'}`} role="status">
+        {status}
+      </p>
+      {editsNo && e.on && <Notice tone="danger">{t.bgEditWarning}</Notice>}
+      <Slider id="sharpen-amt" label={t.sharpenAmount} min={0} max={100} step={5} value={e.amount} disabled={!e.on} onChange={(v) => setE({ amount: v })} />
     </div>
   );
 }

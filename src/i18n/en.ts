@@ -281,6 +281,21 @@ export const en = {
   },
   done: 'Done',
   tileInch: (n: string) => `${n} inch`,
+
+  // Sharpening for blurry uploads
+  sharpenEnable: 'Sharpen blurry photo',
+  sharpenIntro: 'Turns on by itself when your photo looks blurry. It makes edges crisper but cannot add detail that the camera missed.',
+  sharpenAmount: 'Strength',
+  sharpOk: 'Your photo looks sharp. No sharpening needed.',
+  sharpSoft: 'Your photo looks a little blurry.',
+  sharpFixed: 'Your photo looked a little blurry, so it was sharpened.',
+  sharpVery: 'Your photo is very blurry. Sharpening helps a little, but a new photo in good light will look much better.',
+  sharpUnknown: 'Blur could not be checked because no face was found.',
+  blurSharpened: 'Your photo looked a little blurry, so we sharpened it. You can change this in the Retouch tab.',
+  blurVery: 'Your photo is very blurry. We sharpened it, but please retake it in good light, holding the camera steady.',
+  blurRetakeNoEdits: 'Your photo looks blurry. This document may not accept edited photos, so please retake it in good light, holding the camera steady.',
+  checkSharp: 'Photo is sharp',
+  editSharpen: 'sharpening',
 };
 
 export type Strings = typeof en;

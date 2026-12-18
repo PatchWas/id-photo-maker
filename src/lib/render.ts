@@ -1,6 +1,7 @@
 import { toOutput, type Framing, type Markers } from './geometry';
 import { drawOutfit, type OutfitState } from './outfit';
 import { setJpegDpi, setPngDpi } from './dpi';
+import { MEASURE_HEAD_PX, sharpen } from './enhance';
 
 export interface Adjust {
   enabled: boolean;
@@ -18,6 +19,8 @@ export interface RenderInput {
   /** Head markers in source pixels: needed for skin smoothing and outfits. */
   markers?: Markers | null;
   outfit?: OutfitState;
+  /** Sharpening strength 0..100 (0 = off). */
+  sharpen?: number;
 }
 
 /** Draw the ID photo at W×H output pixels. */
@@ -38,6 +41,13 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   ctx.restore();
   if (original) return;
   const head = r.markers ? { crown: toOutput(f, W, H, r.markers.crown), chin: toOutput(f, W, H, r.markers.chin) } : null;
+  if (r.sharpen && r.sharpen > 0) {
+    // radius follows the face size in this render, so the preview matches the export
+    const u = head ? Math.hypot(head.chin.x - head.crown.x, head.chin.y - head.crown.y) : H * 0.68;
+    const img = ctx.getImageData(0, 0, W, H);
+    sharpen(img, r.sharpen, u / MEASURE_HEAD_PX);
+    ctx.putImageData(img, 0, 0);
+  }
   if (head && r.adjust.enabled && r.adjust.smooth > 0) smoothSkin(ctx, W, H, head, r.adjust.smooth);
   if (head && r.outfit && r.outfit.id !== 'none') drawOutfit(ctx, head, r.outfit);
   if (r.adjust.enabled && (r.adjust.brightness || r.adjust.contrast)) applyAdjust(ctx, W, H, r.adjust);
