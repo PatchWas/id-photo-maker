@@ -376,9 +376,7 @@ function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void
         <button className="size-9 rounded-full bg-bg text-lg shadow-sm hover:bg-tint" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
           −
         </button>
-        <span className="min-w-16 text-center tabular-nums" aria-live="polite">
-          {n} / {max}
-        </span>
+        <CopiesInput n={n} max={max} onCommit={setN} />
         <button className="size-9 rounded-full bg-bg text-lg shadow-sm hover:bg-tint" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
           +
         </button>
@@ -389,6 +387,60 @@ function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void
       </label>
       {!max && <p className="m-0 w-full text-center text-accent">{t.sheetNoFit}</p>}
     </div>
+  );
+}
+
+/** Typed copy count: free typing while focused, clamped to 1..max on Enter or blur. */
+function CopiesInput({ n, max, onCommit }: { n: number; max: number; onCommit: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(null), 2500);
+    return () => clearTimeout(id);
+  }, [note]);
+  const commit = () => {
+    if (draft === null) return;
+    const v = parseInt(draft, 10);
+    setDraft(null);
+    if (!Number.isFinite(v)) return; // empty or junk: keep the old count
+    const c = Math.max(1, Math.min(max, v));
+    if (c !== v) setNote(t.copiesRange(max));
+    onCommit(c);
+  };
+  const disabled = max < 1;
+  return (
+    <span className="relative inline-flex items-center gap-1 tabular-nums">
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={max}
+        step={1}
+        disabled={disabled}
+        value={draft ?? String(n)}
+        aria-label={t.copiesInput(max)}
+        title={t.copiesRange(max)}
+        className="h-9 w-14 rounded-lg border border-line bg-bg text-center text-base [appearance:textfield] focus-visible:outline-2 focus-visible:outline-brand focus:border-brand [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          else if (e.key === 'Escape') {
+            setDraft(null);
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      <span className="text-muted">/ {max}</span>
+      <span className="sr-only" aria-live="polite">{note ?? ''}</span>
+      {note && (
+        <span className="absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-bg shadow" aria-hidden>
+          {note}
+        </span>
+      )}
+    </span>
   );
 }
 

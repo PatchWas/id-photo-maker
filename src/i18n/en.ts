@@ -125,6 +125,8 @@ export const en = {
   format: 'Format',
   sheetSize: 'Sheet size',
   copies: 'Copies',
+  copiesInput: (max: number) => `Number of photos on the sheet, 1 to ${max}`,
+  copiesRange: (max: number) => `Enter a number from 1 to ${max}`,
   maxFit: 'max',
   cutGuides: 'Cut guides',
   download: 'Download',
