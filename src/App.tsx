@@ -86,8 +86,8 @@ export default function App() {
   const cut = useMemo(() => {
     if (!photo || !state.mask || bgSettings.mode !== 'replace' || doNotCrop) return null;
     const a = refineMask(state.mask, photo.src.width, photo.src.height, bgSettings.softness, bgSettings.tighten);
-    return cutout(photo.src, a);
-  }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, doNotCrop]);
+    return cutout(photo.src, a, bgSettings.hair / 100);
+  }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop]);
 
   /** Preset picked from home or the size list. */
   function pickPreset(p: Preset) {

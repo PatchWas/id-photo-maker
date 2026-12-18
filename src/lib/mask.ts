@@ -155,15 +155,118 @@ export function refineMask(m: Mask, W: number, H: number, softness: number, tigh
   return out;
 }
 
-/** Person cut out of `src` as a canvas with transparent background. */
-export function cutout(src: HTMLCanvasElement, alpha: Float32Array): HTMLCanvasElement {
+const smooth = (e0: number, e1: number, x: number) => {
+  const v = (x - e0) / (e1 - e0);
+  return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+};
+
+/** Weighted local average of `vals` (weights `w`), blurred with radius r. Falls back to `fallback` where no weight reaches. */
+function localMean(vals: Float32Array[], w: Float32Array, W: number, H: number, r: number): Float32Array[] {
+  const n = W * H;
+  const ws = Float32Array.from(w);
+  boxBlur(ws, W, H, r);
+  let tw = 0;
+  for (let i = 0; i < n; i++) tw += w[i];
+  return vals.map((v) => {
+    let tv = 0;
+    const s = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      s[i] = v[i] * w[i];
+      tv += s[i];
+    }
+    const fallback = tw > 0 ? tv / tw : 0;
+    boxBlur(s, W, H, r);
+    for (let i = 0; i < n; i++) s[i] = ws[i] > 1e-4 ? s[i] / ws[i] : fallback;
+    return s;
+  });
+}
+
+/**
+ * Hair-edge cleanup. Masks from segmentation models are blurry around hair, so pixels at the
+ * edge (and the gaps between strands) still carry the old wall colour. Cutting them out as-is
+ * leaves a halo of the old background behind the hair once a new colour is put behind it.
+ *
+ * In a band around the mask edge this:
+ * 1. estimates the local hair/skin colour F and the local wall colour B from confident pixels nearby,
+ * 2. re-estimates alpha by projecting each pixel onto the line from B to F (I = αF + (1-α)B),
+ *    which mostly lowers alpha where the pixel actually looks like wall (gaps between strands),
+ * 3. removes the old wall colour from what's left ("colour decontamination"):
+ *    F̂ = F + α·(I − αF − (1−α)B), so a half-transparent hair pixel keeps hair colour, not wall colour.
+ *
+ * `px` is RGBA (as from getImageData); `alpha` is 0..1 per pixel; `strength` 0..1 (0 = off).
+ * Returns new RGBA pixels with the cleaned colours and alpha.
+ */
+export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: Float32Array, strength = 1): Uint8ClampedArray {
+  const n = W * H;
+  const out = new Uint8ClampedArray(px);
+  if (strength <= 0) {
+    for (let i = 0; i < n; i++) out[i * 4 + 3] = Math.round(alpha[i] * 255);
+    return out;
+  }
+  const S = Math.max(W, H);
+  const rBand = Math.max(2, Math.round(S * 0.025));
+  const rCol = Math.max(3, Math.round(S * 0.03));
+
+  // Band around the edge: where a blurred copy of the mask is neither fully in nor fully out.
+  const near = Float32Array.from(alpha);
+  boxBlur(near, W, H, rBand);
+  const wF = new Float32Array(n),
+    wB = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    wF[i] = near[i] > 0.995 && alpha[i] > 0.98 ? 1 : 0;
+    wB[i] = near[i] < 0.005 && alpha[i] < 0.02 ? 1 : 0;
+  }
+  const I = [0, 1, 2].map((k) => {
+    const c = new Float32Array(n);
+    for (let i = 0; i < n; i++) c[i] = px[i * 4 + k];
+    return c;
+  });
+  const F = localMean(I, wF, W, H, rCol);
+  const B = localMean(I, wB, W, H, rCol);
+
+  for (let i = 0; i < n; i++) {
+    const a0 = alpha[i];
+    const band = smooth(0, 0.03, near[i]) * smooth(1, 0.97, near[i]);
+    let a = a0;
+    if (band > 0 && a0 > 0) {
+      const d0 = F[0][i] - B[0][i],
+        d1 = F[1][i] - B[1][i],
+        d2 = F[2][i] - B[2][i];
+      const L2 = d0 * d0 + d1 * d1 + d2 * d2;
+      // Only trust the colour model where hair and wall differ clearly.
+      const contrast = smooth(25 * 25, 70 * 70, L2);
+      if (contrast > 0) {
+        const p = ((I[0][i] - B[0][i]) * d0 + (I[1][i] - B[1][i]) * d1 + (I[2][i] - B[2][i]) * d2) / L2;
+        const ac = Math.min(1, Math.max(0, (p - 0.04) / 0.9));
+        const k = band * contrast * Math.min(1, strength * 1.5);
+        // Lowering alpha (wall showing through) is trusted fully; raising it only where the mask
+        // already says "mostly person", so wall shadows don't turn into ghost hair.
+        a = ac < a0 ? a0 + (ac - a0) * k : a0 + (ac - a0) * k * smooth(0.3, 0.7, a0);
+      }
+    }
+    const o = i * 4;
+    if (a < 1) {
+      for (let c = 0; c < 3; c++) {
+        const f = F[c][i],
+          b = B[c][i];
+        const fixed = f + a * (I[c][i] - a * f - (1 - a) * b);
+        out[o + c] = Math.round(I[c][i] + (fixed - I[c][i]) * strength);
+      }
+    }
+    out[o + 3] = Math.round(a * 255);
+  }
+  return out;
+}
+
+/** Person cut out of `src` as a canvas with transparent background. `hair` 0..1 = hair-edge cleanup strength. */
+export function cutout(src: HTMLCanvasElement, alpha: Float32Array, hair = 1): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = src.width;
   c.height = src.height;
   const ctx = c.getContext('2d')!;
   ctx.drawImage(src, 0, 0);
   const id = ctx.getImageData(0, 0, c.width, c.height);
-  for (let i = 0; i < alpha.length; i++) id.data[i * 4 + 3] = Math.round(alpha[i] * 255);
+  id.data.set(cleanEdges(id.data, c.width, c.height, alpha, hair));
   ctx.putImageData(id, 0, 0);
   return c;
 }

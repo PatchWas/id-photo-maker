@@ -92,6 +92,8 @@ export const en = {
   bgUnknownWarning: 'We could not confirm whether digital background changes are accepted for this document. Check before you use it.',
   edgeSoftness: 'Edge softness',
   edgeTighten: 'Edge tighten',
+  edgeHair: 'Hair edge cleanup',
+  edgeHairHelp: 'Removes the old background colour from around your hair. Raise it if the old colour still shows; lower it if fine hair looks too thin.',
   edgeTolerance: 'Wall match',
   edgeToleranceHelp: 'Raise this if bits of the wall remain; lower it if parts of you disappear.',
   maskMethodAi: 'Background found with the on-device person model.',
