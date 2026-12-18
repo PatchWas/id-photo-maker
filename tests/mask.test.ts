@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeMask } from '../src/lib/mask';
+import { edgeMask, refineMask } from '../src/lib/mask';
 
 describe('edgeMask', () => {
   it('separates a dark subject from a plain light wall', () => {
@@ -25,6 +25,8 @@ describe('cleanEdges (hair edge cleanup)', () => {
   // Dark hair on a light wall, hair edge at x=300 with a soft 20 px blend (true alpha), and a
   // soft model mask (8 px ramp) that sits a little outside the real edge, like a real segmenter.
   const W = 600, H = 60;
+  // Where the head is (its top gives the hair colour); eye line far above, so no top-of-head rule here.
+  const head = { cx: 150, top: 0, eyesY: -1000, u: 200 };
   const hair = [40, 35, 30], wall = [235, 236, 238], streak = [190, 165, 140];
   const make = (opts: { streakAt?: number } = {}) => {
     const px = new Uint8ClampedArray(W * H * 4);
@@ -44,14 +46,14 @@ describe('cleanEdges (hair edge cleanup)', () => {
 
   it('makes wall pixels in the soft mask edge transparent', () => {
     const { px, mask } = make();
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     expect(mask[30 * W + 310]).toBeGreaterThan(0.4); // the model thinks this wall pixel is half person
     expect(out[at(310) + 3]).toBeLessThan(40);
   });
 
   it('removes the wall colour from half-transparent hair pixels', () => {
     const { px, mask } = make();
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     const i = at(302); // 40% hair, 60% wall in the photo
     expect(px[i]).toBeGreaterThan(150);
     expect(out[i]).toBeLessThan(90); // now hair coloured
@@ -61,14 +63,14 @@ describe('cleanEdges (hair edge cleanup)', () => {
 
   it('never cuts light hair highlights inside the person', () => {
     const { px, mask } = make({ streakAt: 270 });
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     for (const x of [258, 265, 270, 280]) expect(out[at(x) + 3]).toBe(255);
     expect([...out.slice(at(270), at(270) + 3)]).toEqual(streak);
   });
 
   it('keeps solid areas untouched', () => {
     const { px, mask } = make();
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     expect(out[at(100) + 3]).toBe(255);
     expect([...out.slice(at(100), at(100) + 3)]).toEqual(hair);
     expect(out[at(500) + 3]).toBe(0);
@@ -134,7 +136,9 @@ describe('cleanEdges: thin strands inside a blurry mask', () => {
       px.set([...c, 255], i * 4);
       mask[i] = Math.min(1, Math.max(0, (316 - x) / 16));
     }
-  const out = cleanEdges(px, W, H, mask, 1);
+  // Head position: hair on top (sampled for the hair colour), eye line far above (no top-of-head
+  // protection over this strip).
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 200, top: 0, eyesY: -1000, u: 40 });
   const at = (x: number, y: number) => (y * W + x) * 4;
 
   it('takes the wall colour out of thin strands near the outline', () => {
@@ -185,10 +189,97 @@ describe('cleanEdges: scalp parting at the top of the head', () => {
     for (let y = 30; y < 60; y += 2) expect(out[(y * W + 100) * 4 + 3]).toBe(255);
   });
 
-  it('(without the head position the strand cleanup would open the parting)', () => {
+  it('(the strand step only runs where the hair colour is known: no head, no change)', () => {
     const out = cleanEdges(px, W, H, mask, 1);
-    let min = 255;
-    for (let y = 30; y < 60; y += 2) min = Math.min(min, out[(y * W + 100) * 4 + 3]);
-    expect(min).toBeLessThan(200);
+    for (let y = 30; y < 60; y += 2) expect(out[(y * W + 100) * 4 + 3]).toBe(255);
+  });
+});
+
+describe('cleanEdges: white shirt next to a white door', () => {
+  // Dark hair column, a white shirt sleeve, and a white door behind the sleeve.
+  const W = 300, H = 200;
+  const hair = [45, 37, 28], wall = [190, 188, 182], door = [236, 236, 234], shirt = [240, 240, 240];
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const inHead = Math.hypot((x - 150) / 50, (y - 60) / 60) < 1;
+      const inSleeve = y > 130 && x > 40;
+      let c = x < 60 ? door : wall;
+      if (inHead) c = hair;
+      if (inSleeve) c = (x + y) % 6 === 0 ? [225, 225, 225] : shirt; // folds
+      px.set([...c, 255], i * 4);
+      mask[i] = inHead || inSleeve ? 1 : x > 34 && y > 126 && (x < 44 || y < 134) ? 0.6 : 0;
+    }
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 150, top: 0, eyesY: 70, u: 120 });
+
+  it('keeps the sleeve that touches the door', () => {
+    for (const [x, y] of [[50, 150], [46, 170], [60, 140], [80, 190]]) expect(out[(y * W + x) * 4 + 3]).toBe(255);
+  });
+});
+
+describe('cleanEdges: clean outlines away from the hair', () => {
+  // White shirt (x < 100) on a grey wall with a sharp edge in the photo, but a blurry model mask
+  // (ramp from x=90 to x=110). Hair (dark) only at the top-left, far from the shirt edge.
+  const W = 200, H = 120;
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const hairHere = y < 20 && x < 60;
+      const c = hairHere ? [40, 35, 30] : x < 100 ? [240, 240, 242] : [150, 150, 148];
+      px.set([...c, 255], i * 4);
+      mask[i] = hairHere ? 1 : Math.min(1, Math.max(0, (110 - x) / 20));
+    }
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 30, top: 0, eyesY: -1000, u: 100 });
+  const a = (x: number) => out[(80 * W + x) * 4 + 3];
+
+  it('follows the sharp edge in the photo instead of the blurry mask', () => {
+    expect(mask[80 * W + 96]).toBeLessThan(0.8);
+    expect(a(96)).toBeGreaterThan(240); // shirt: opaque
+    expect(a(104)).toBeLessThan(20); // wall: gone
+  });
+});
+
+describe('cleanEdges: white frame along the photo edge', () => {
+  // Shirt (x < 100) on a grey wall, then a flat white frame (x >= 122) from a screenshot crop.
+  const W = 140, H = 120;
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const hairHere = y < 20 && x < 40;
+      const c = hairHere ? [40, 35, 30] : x < 100 ? [200, 200, 205] : x < 122 ? [125, 125, 122] : [255, 255, 255];
+      px.set([...c, 255], i * 4);
+      mask[i] = hairHere ? 1 : Math.min(1, Math.max(0, (110 - x) / 20));
+    }
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 20, top: 0, eyesY: -1000, u: 100 });
+  const a = (x: number) => out[(80 * W + x) * 4 + 3];
+
+  it('still finds the sharp shirt edge and drops the frame', () => {
+    expect(a(97)).toBeGreaterThan(240);
+    expect(a(103)).toBeLessThan(20);
+    expect(a(124)).toBe(0);
+  });
+});
+
+describe('refineMask: BiRefNet matte', () => {
+  // A soft 0..1 ramp from the model (like hair) must keep its in-between values: no hard threshold.
+  const w = 100, h = 4;
+  const data = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[y * w + x] = x / (w - 1);
+  it('keeps soft edges as they are at the default settings', () => {
+    const a = refineMask({ w, h, data, method: 'birefnet' }, w, h, 0, 0);
+    expect(a[2 * w + 25]).toBeCloseTo(25 / 99, 1);
+    expect(a[2 * w + 75]).toBeCloseTo(75 / 99, 1);
+  });
+  it('tighten shrinks the matte, negative tighten grows it', () => {
+    const tight = refineMask({ w, h, data, method: 'birefnet' }, w, h, 0, 1);
+    const loose = refineMask({ w, h, data, method: 'birefnet' }, w, h, 0, -1);
+    expect(tight[2 * w + 50]).toBeLessThan(0.3);
+    expect(loose[2 * w + 50]).toBeGreaterThan(0.7);
   });
 });

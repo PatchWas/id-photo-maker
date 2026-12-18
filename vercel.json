@@ -1,4 +1,4 @@
 {
-  "buildCommand": "npm run fetch-models && npm run build",
+  "buildCommand": "python3 -m pip install -r scripts/requirements.txt && npm run fetch-models && npm run build",
   "outputDirectory": "dist"
 }

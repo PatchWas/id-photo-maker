@@ -31,5 +31,8 @@ export default defineConfig(({ mode }) => ({
         ? { external: ['@mediapipe/tasks-vision'], output: { paths: { '@mediapipe/tasks-vision': `${MP_CDN}/vision_bundle.mjs` } } }
         : {},
   },
+  // ONNX Runtime finds its WebAssembly file next to its own module: keep it out of the dev
+  // pre-bundle so that path works in `vite dev` too (the build emits the file as an asset).
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
   test: { environment: 'node' },
 }));
