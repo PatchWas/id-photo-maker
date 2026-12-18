@@ -134,7 +134,9 @@ describe('cleanEdges: thin strands inside a blurry mask', () => {
       px.set([...c, 255], i * 4);
       mask[i] = Math.min(1, Math.max(0, (316 - x) / 16));
     }
-  const out = cleanEdges(px, W, H, mask, 1);
+  // Head position: hair on top (sampled for the hair colour), eye line far above (no top-of-head
+  // protection over this strip).
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 200, top: 0, eyesY: -1000, u: 200 });
   const at = (x: number, y: number) => (y * W + x) * 4;
 
   it('takes the wall colour out of thin strands near the outline', () => {
@@ -185,10 +187,32 @@ describe('cleanEdges: scalp parting at the top of the head', () => {
     for (let y = 30; y < 60; y += 2) expect(out[(y * W + 100) * 4 + 3]).toBe(255);
   });
 
-  it('(without the head position the strand cleanup would open the parting)', () => {
+  it('(the strand step only runs where the hair colour is known: no head, no change)', () => {
     const out = cleanEdges(px, W, H, mask, 1);
-    let min = 255;
-    for (let y = 30; y < 60; y += 2) min = Math.min(min, out[(y * W + 100) * 4 + 3]);
-    expect(min).toBeLessThan(200);
+    for (let y = 30; y < 60; y += 2) expect(out[(y * W + 100) * 4 + 3]).toBe(255);
+  });
+});
+
+describe('cleanEdges: white shirt next to a white door', () => {
+  // Dark hair column, a white shirt sleeve, and a white door behind the sleeve.
+  const W = 300, H = 200;
+  const hair = [45, 37, 28], wall = [190, 188, 182], door = [236, 236, 234], shirt = [240, 240, 240];
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const inHead = Math.hypot((x - 150) / 50, (y - 60) / 60) < 1;
+      const inSleeve = y > 130 && x > 40;
+      let c = x < 60 ? door : wall;
+      if (inHead) c = hair;
+      if (inSleeve) c = (x + y) % 6 === 0 ? [225, 225, 225] : shirt; // folds
+      px.set([...c, 255], i * 4);
+      mask[i] = inHead || inSleeve ? 1 : x > 34 && y > 126 && (x < 44 || y < 134) ? 0.6 : 0;
+    }
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 150, top: 0, eyesY: 70, u: 120 });
+
+  it('keeps the sleeve that touches the door', () => {
+    for (const [x, y] of [[50, 150], [46, 170], [60, 140], [80, 190]]) expect(out[(y * W + x) * 4 + 3]).toBe(255);
   });
 });

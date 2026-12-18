@@ -337,6 +337,41 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
   boxBlur(lum, W, H, rT);
   boxBlur(lum2, W, H, rT);
   const gapTol = 24;
+  // The strand-gap step is only for hair. Take the hair colour from the top of the head (from
+  // the head markers) and only treat pixels that have hair of that colour right next to them:
+  // a white shirt beside a white door has no hair around it. Without a head position, skip it.
+  const hairNear = new Float32Array(n);
+  if (head) {
+    const rs: number[] = [],
+      gs: number[] = [],
+      bs: number[] = [];
+    const y0 = Math.max(0, Math.round(head.top + head.u * 0.03)),
+      y1 = Math.min(H - 1, Math.round(head.top + head.u * 0.15));
+    const x0 = Math.max(0, Math.round(head.cx - head.u * 0.3)),
+      x1 = Math.min(W - 1, Math.round(head.cx + head.u * 0.3));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = y * W + x;
+        if (alpha[i] < 0.9) continue;
+        rs.push(I[0][i]);
+        gs.push(I[1][i]);
+        bs.push(I[2][i]);
+      }
+    if (rs.length > 10) {
+      const med = (v: number[]) => v.sort((p, q) => p - q)[v.length >> 1];
+      const hr = med(rs),
+        hg = med(gs),
+        hb = med(bs);
+      const tol = 45 * 45;
+      for (let i = 0; i < n; i++) {
+        const d0 = I[0][i] - hr,
+          d1 = I[1][i] - hg,
+          d2 = I[2][i] - hb;
+        hairNear[i] = alpha[i] > 0.5 && d0 * d0 + d1 * d1 + d2 * d2 < tol ? 1 : 0;
+      }
+      boxBlur(hairNear, W, H, Math.max(1, Math.round(S * 0.012)));
+    }
+  }
   // Things lighter than the wall (away from the hair colour), such as a white shirt, skin or a
   // scalp parting. Wall between strands never sits next to them, but a shaded shirt edge next
   // to the hair can be almost exactly the wall colour, so no gap treatment near them.
@@ -387,7 +422,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
         // don't), and between the two colours, not beyond the wall.
         const fit = smooth(20 * 20, 10 * 10, off2) * smooth(-0.12, -0.02, p);
         const sd = Math.sqrt(Math.max(0, lum2[i] - lum[i] * lum[i]));
-        gap = gz * c * fit * smooth(0.75, 0.35, p) * smooth(4, 10, sd) * smooth(0.12, 0.02, lighter[i]) * drop;
+        gap = gz * c * fit * smooth(0.75, 0.35, p) * smooth(4, 10, sd) * smooth(0.12, 0.02, lighter[i]) * smooth(0.02, 0.12, hairNear[i]) * drop;
         if (gap > 0) {
           // Thin strands over the wall: partly see-through. A pixel that is almost exactly the
           // wall colour is a real gap and may go fully transparent; anything else keeps at least
