@@ -295,7 +295,6 @@ export const en = {
   outfitNoEdits: 'This document does not accept digitally changed photos. Wear the right clothes when you take the photo instead.',
   outfitIntro: 'Places a drawn outfit over your clothes. It runs on this device.',
   faceCameraRetake: 'Face the camera, chin level. Please retake the photo.',
-  expressionRetake: 'Keep your eyes open, mouth closed and a neutral expression. Please retake the photo.',
   checkPose: 'Facing the camera, chin level',
   checkExpression: 'Eyes open, mouth closed, neutral expression',
   poseTurn: 'turn',

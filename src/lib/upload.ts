@@ -64,7 +64,6 @@ export async function analyse(
   else if (!det.markers) note = t.noFace;
   else if (det.faces > 1) note = t.multipleFaces;
   else if (det.quality?.issues.some((i) => i === 'turned' || i === 'tilted')) note = t.faceCameraRetake;
-  else if (det.quality?.issues.length) note = t.expressionRetake;
   const markers = det?.markers ?? guessMarkers(photo.src.width, photo.src.height);
   // Background: BiRefNet where the device can run it (the model downloads once, the first
   // time), else the MediaPipe person mask, else the plain wall.
