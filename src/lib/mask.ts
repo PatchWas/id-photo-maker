@@ -6,8 +6,8 @@ export interface Mask {
   h: number;
   /** 1 = person, 0 = background */
   data: Float32Array;
-  /** 'ai' = on-device model, 'edge' = plain-wall flood fill, 'local' = local engine on this computer */
-  method: 'ai' | 'edge' | 'local';
+  /** 'ai' = on-device model, 'edge' = plain-wall flood fill */
+  method: 'ai' | 'edge';
 }
 
 /**
@@ -57,14 +57,30 @@ export function edgeMask(img: ImageData, tolerance = 40): Mask {
       queue[qt++] = i;
     }
   };
-  for (let x = 0; x < w; x++) {
-    seed(x);
-    seed((h - 1) * w + x);
-  }
+  // Seed from the top and sides only: the bottom edge is the person's clothes, and a grey
+  // shadow on a white shirt can look like the wall.
+  for (let x = 0; x < w; x++) seed(x);
   for (let y = 0; y < h; y++) {
     seed(y * w);
     seed(y * w + w - 1);
   }
+  // Texture: how much each pixel differs from its neighbours, averaged over a small window.
+  // A plain wall is smooth; hair is full of strands. The wall fill must not grow into texture,
+  // or hair that happens to be close to the wall colour (highlights, thin ends) is cut away.
+  const tex = new Float32Array(n);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let m = 0;
+      if (x < w - 1) m = Math.max(m, Math.sqrt(dist2(i, data[i * 4 + 4], data[i * 4 + 5], data[i * 4 + 6])));
+      if (y < h - 1) {
+        const j = (i + w) * 4;
+        m = Math.max(m, Math.sqrt(dist2(i, data[j], data[j + 1], data[j + 2])));
+      }
+      tex[i] = m;
+    }
+  boxBlur(tex, w, h, Math.max(1, Math.round(Math.max(w, h) / 240)));
+  const texTol = 4 + tolerance * 0.15;
   const g2 = globalTol * globalTol,
     l2 = localTol * localTol;
   while (qh < qt) {
@@ -76,7 +92,7 @@ export function edgeMask(img: ImageData, tolerance = 40): Mask {
       B = data[i * 4 + 2];
     const tryN = (j: number) => {
       if (bg[j]) return;
-      if (dist2(j, R, G, B) < l2 && dist2(j, r, g, b) < g2) {
+      if (dist2(j, R, G, B) < l2 && dist2(j, r, g, b) < g2 && tex[j] < texTol) {
         bg[j] = 1;
         queue[qt++] = j;
       }
@@ -86,9 +102,55 @@ export function edgeMask(img: ImageData, tolerance = 40): Mask {
     if (y > 0) tryN(i - w);
     if (y < h - 1) tryN(i + w);
   }
+  dropIslands(bg, w, h);
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) out[i] = bg[i] ? 0 : 1;
   return { w, h, data: out, method: 'edge' };
+}
+
+/**
+ * Turn stray "person" blobs into background: things on the wall (a door handle, a picture,
+ * a shadow) that the wall fill could not reach. A blob is kept if it touches the bottom edge
+ * (the person's shoulders always do) or is at least a fifth the size of the biggest blob.
+ */
+function dropIslands(bg: Uint8Array, w: number, h: number) {
+  const n = w * h;
+  const label = new Int32Array(n).fill(-1);
+  const stack = new Int32Array(n);
+  const sizes: number[] = [],
+    bottom: boolean[] = [];
+  for (let s = 0; s < n; s++) {
+    if (bg[s] || label[s] >= 0) continue;
+    const id = sizes.length;
+    let size = 0,
+      touches = false,
+      sp = 0;
+    stack[sp++] = s;
+    label[s] = id;
+    while (sp) {
+      const i = stack[--sp];
+      size++;
+      const x = i % w,
+        y = (i / w) | 0;
+      if (y === h - 1) touches = true;
+      const visit = (j: number) => {
+        if (!bg[j] && label[j] < 0) {
+          label[j] = id;
+          stack[sp++] = j;
+        }
+      };
+      if (x > 0) visit(i - 1);
+      if (x < w - 1) visit(i + 1);
+      if (y > 0) visit(i - w);
+      if (y < h - 1) visit(i + w);
+    }
+    sizes.push(size);
+    bottom.push(touches);
+  }
+  if (!sizes.length) return;
+  const biggest = Math.max(...sizes);
+  const keep = sizes.map((sz, k) => bottom[k] || sz >= biggest * 0.2);
+  for (let i = 0; i < n; i++) if (label[i] >= 0 && !keep[label[i]]) bg[i] = 1;
 }
 
 /** Separable box blur, run 3× (close to a Gaussian). In place. */

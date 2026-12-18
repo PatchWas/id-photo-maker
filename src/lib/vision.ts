@@ -36,21 +36,38 @@ export type Source = HTMLCanvasElement | ImageBitmap | OffscreenCanvas;
 export async function createTools(cfg: VisionConfig): Promise<Tools> {
   const vision = await import('@mediapipe/tasks-vision');
   const fileset = await vision.FilesetResolver.forVisionTasks(cfg.wasmBase, cfg.useModule);
-  const make = (delegate: 'GPU' | 'CPU') =>
-    vision.FaceLandmarker.createFromOptions(fileset, {
+  // In a module Web Worker, MediaPipe loads its WASM loader with import(), which runs only once,
+  // and clears self.ModuleFactory after creating a task. Without this, every task after the first
+  // fails with "ModuleFactory not set" and the person segmenter silently never loads, so
+  // background removal falls back to the plain-wall method. Put the factory back before each task.
+  const g = globalThis as { ModuleFactory?: unknown };
+  let factory: unknown;
+  const prime = async () => {
+    if (!cfg.useModule || g.ModuleFactory) return;
+    factory ??= (await import(/* @vite-ignore */ fileset.wasmLoaderPath)).default;
+    g.ModuleFactory = factory;
+  };
+  const make = async (delegate: 'GPU' | 'CPU') => {
+    await prime();
+    return vision.FaceLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: cfg.faceModel, delegate },
       runningMode: 'IMAGE',
       numFaces: 3,
       outputFaceBlendshapes: true,
       outputFacialTransformationMatrixes: true,
     });
+  };
   const face = await make('GPU').catch(() => make('CPU'));
+  await prime();
   const seg = await vision.ImageSegmenter.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: cfg.segModel, delegate: 'CPU' },
     runningMode: 'IMAGE',
     outputConfidenceMasks: true,
     outputCategoryMask: false,
-  }).catch(() => null);
+  }).catch((e) => {
+    console.warn('Person segmenter could not load; using the plain-wall method instead.', e);
+    return null;
+  });
   return { face, seg };
 }
 

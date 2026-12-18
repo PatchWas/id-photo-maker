@@ -7,9 +7,9 @@
 
 Rules for anything that lands here:
 - Each service lives in its own sub-folder with its own Dockerfile, behind a feature flag that is off by default.
-- Non-commercial or copyleft code and weights stay inside this folder and are never imported by the web app or `backend/`.
+- Non-commercial or copyleft code and weights stay inside this folder and are never imported by the web app.
 - Weights are downloaded with each project's own script, never committed.
-- Like the local engine, a service may only run on `127.0.0.1`.
+- A service may only run on `127.0.0.1`.
 
 | Service | Feature | Licence status | Notes from the README (17 Dec 2026) |
 |---|---|---|---|

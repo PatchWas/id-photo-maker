@@ -81,3 +81,35 @@ describe('cleanEdges (hair edge cleanup)', () => {
     expect(off[at(302)]).toBe(px[at(302)]);
   });
 });
+
+describe('edgeMask on harder photos', () => {
+  const W = 120, H = 150;
+  const wall = [150, 146, 138];
+  const img = (paint: (x: number, y: number) => number[]) => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) data.set([...paint(x, y), 255], (y * W + x) * 4);
+    return { width: W, height: H, data, colorSpace: 'srgb' } as ImageData;
+  };
+  const person = (x: number, y: number) => (Math.hypot(x - 60, y - 55) < 25) || (y > 110 && x > 15 && x < 105);
+
+  it('keeps hair that is close to the wall colour when it has strand texture', () => {
+    // A lock of hair left of the head, in a colour near the wall but striped like strands.
+    const lock = (x: number, y: number) => x >= 25 && x < 36 && y >= 50 && y <= 110;
+    const m = edgeMask(img((x, y) => (person(x, y) ? [60, 50, 45] : lock(x, y) ? (x % 3 ? [120, 110, 100] : [95, 85, 75]) : wall)), 40);
+    expect(m.data[80 * W + 30]).toBe(1);
+    expect(m.data[80 * W + 5]).toBe(0);
+  });
+
+  it('drops a dark object on the wall that is not attached to the person', () => {
+    const handle = (x: number, y: number) => x >= 4 && x < 9 && y >= 60 && y < 68;
+    const m = edgeMask(img((x, y) => (person(x, y) || handle(x, y) ? [50, 45, 40] : wall)), 40);
+    expect(m.data[64 * W + 6]).toBe(0);
+    expect(m.data[55 * W + 60]).toBe(1);
+  });
+
+  it('keeps grey shadows on a white shirt at the bottom edge', () => {
+    const m = edgeMask(img((x, y) => (person(x, y) ? (y > 130 && x > 40 && x < 50 ? [150, 146, 138] : [235, 235, 235]) : wall)), 40);
+    expect(m.data[(H - 1) * W + 45]).toBe(1);
+  });
+});
