@@ -259,7 +259,15 @@ function localMean(vals: Float32Array[], w: Float32Array, W: number, H: number, 
  * `px` is RGBA (as from getImageData); `alpha` is 0..1 per pixel; `strength` 0..1 (0 = off).
  * Returns new RGBA pixels with the cleaned colours and alpha.
  */
-export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: Float32Array, strength = 1): Uint8ClampedArray {
+/** Top of the head in image pixels: centre x, crown y, eye-line y, crown-to-chin length. */
+export interface HeadTop {
+  cx: number;
+  top: number;
+  eyesY: number;
+  u: number;
+}
+
+export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: Float32Array, strength = 1, head: HeadTop | null = null): Uint8ClampedArray {
   const n = W * H;
   const out = new Uint8ClampedArray(px);
   if (strength <= 0) {
@@ -353,7 +361,15 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
     if (a0 <= 0) continue;
     let gap = 0,
       gapA = a0;
-    const gz = smooth(0.003, 0.04, outside[i]);
+    let gz = smooth(0.003, 0.04, outside[i]);
+    // The top of the head (above the eyes, over the face width) is dense hair with a scalp
+    // parting that can be close to the wall colour: no strand-gap treatment there.
+    if (head && gz > 0) {
+      const x = i % W,
+        y = (i / W) | 0;
+      const dx = Math.abs(x - head.cx) / (head.u * 0.5);
+      gz *= Math.max(smooth(0.8, 1, dx), smooth(head.eyesY - head.u * 0.05, head.eyesY + head.u * 0.05, y));
+    }
     if (gz > 0) {
       const h0 = Fh[0][i] - Bw[0][i],
         h1 = Fh[1][i] - Bw[1][i],
@@ -473,14 +489,14 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
 }
 
 /** Person cut out of `src` as a canvas with transparent background. `hair` 0..1 = hair-edge cleanup strength. */
-export function cutout(src: HTMLCanvasElement, alpha: Float32Array, hair = 1): HTMLCanvasElement {
+export function cutout(src: HTMLCanvasElement, alpha: Float32Array, hair = 1, head: HeadTop | null = null): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = src.width;
   c.height = src.height;
   const ctx = c.getContext('2d')!;
   ctx.drawImage(src, 0, 0);
   const id = ctx.getImageData(0, 0, c.width, c.height);
-  id.data.set(cleanEdges(id.data, c.width, c.height, alpha, hair));
+  id.data.set(cleanEdges(id.data, c.width, c.height, alpha, hair, head));
   ctx.putImageData(id, 0, 0);
   return c;
 }

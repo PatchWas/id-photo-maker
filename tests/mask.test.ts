@@ -160,3 +160,35 @@ describe('cleanEdges: thin strands inside a blurry mask', () => {
     for (const x of [284, 290, 296]) expect(out[at(x, 52) + 3]).toBeGreaterThan(200);
   });
 });
+
+describe('cleanEdges: scalp parting at the top of the head', () => {
+  // Head seen from the front: dark hair dome on a mid-grey wall, with a light parting line
+  // running from the top outline down into the hair (close to the wall colour).
+  const W = 200, H = 240;
+  const hair = [45, 37, 28], wall = [122, 116, 97], parting = [112, 104, 92];
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const r = Math.hypot((x - 100) / 70, (y - 110) / 90);
+      let c = r < 1 ? hair : wall;
+      if (r < 1 && Math.abs(x - 100) < 2 && y < 60) c = parting;
+      if (r < 1 && x % 5 === 0) c = c.map((v) => v + 12); // strand texture
+      px.set([...c, 255], i * 4);
+      mask[i] = Math.min(1, Math.max(0, (1.04 - r) / 0.08));
+    }
+  const head = { cx: 100, top: 20, eyesY: 110, u: 180 };
+
+  it('never cuts the parting when the head position is known', () => {
+    const out = cleanEdges(px, W, H, mask, 1, head);
+    for (let y = 30; y < 60; y += 2) expect(out[(y * W + 100) * 4 + 3]).toBe(255);
+  });
+
+  it('(without the head position the strand cleanup would open the parting)', () => {
+    const out = cleanEdges(px, W, H, mask, 1);
+    let min = 255;
+    for (let y = 30; y < 60; y += 2) min = Math.min(min, out[(y * W + 100) * 4 + 3]);
+    expect(min).toBeLessThan(200);
+  });
+});
