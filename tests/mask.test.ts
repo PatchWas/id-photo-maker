@@ -129,6 +129,8 @@ describe('cleanEdges: thin strands inside a blurry mask', () => {
       if (x < 120) c = skin; // a face further in
       if (x >= 276 && x < 282 && y >= 40) c = skin; // an ear near the outline
       if (x >= 255 && x < 258 && y >= 20 && y < 23) c = wall; // a wall-coloured spot inside solid hair
+      if (x >= 282 && x < 300 && y >= 54) c = [235, 235, 235]; // a white shirt by the hair
+      if (x >= 282 && x < 300 && y >= 52 && y < 54) c = wall.map((v) => v + 4); // its shaded top edge
       px.set([...c, 255], i * 4);
       mask[i] = Math.min(1, Math.max(0, (316 - x) / 16));
     }
@@ -152,5 +154,9 @@ describe('cleanEdges: thin strands inside a blurry mask', () => {
   it('never punches a hole for a wall-coloured spot surrounded by hair', () => {
     const i = at(256, 21);
     expect(out[i + 3]).toBe(255);
+  });
+
+  it('keeps the shaded top edge of a white shirt that is almost the wall colour', () => {
+    for (const x of [284, 290, 296]) expect(out[at(x, 52) + 3]).toBeGreaterThan(200);
   });
 });
