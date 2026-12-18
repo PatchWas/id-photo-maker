@@ -533,7 +533,6 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
   return (
     <div className="flex flex-col gap-3">
       {p.digital_edits_allowed === 'no' && <Notice tone="danger">{t.bgEditWarning}</Notice>}
-      {p.digital_edits_allowed === 'unknown' && bg.mode === 'replace' && <Notice tone="warn">{t.bgUnknownWarning}</Notice>}
       <div className="no-scrollbar flex items-center gap-3 overflow-x-auto py-1" role="radiogroup" aria-label={t.bgColorLabel}>
         <button
           role="radio"
