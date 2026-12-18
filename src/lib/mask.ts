@@ -186,10 +186,11 @@ function localMean(vals: Float32Array[], w: Float32Array, W: number, H: number, 
  * edge (and the gaps between strands) still carry the old wall colour. Cutting them out as-is
  * leaves a halo of the old background behind the hair once a new colour is put behind it.
  *
- * In a band around the mask edge this:
+ * Only in the soft edge of the mask (where the model was unsure), this:
  * 1. estimates the local hair/skin colour F and the local wall colour B from confident pixels nearby,
- * 2. re-estimates alpha by projecting each pixel onto the line from B to F (I = αF + (1-α)B),
- *    which mostly lowers alpha where the pixel actually looks like wall (gaps between strands),
+ * 2. lowers alpha for pixels that sit on the B→F colour line close to B (wall showing through).
+ *    Alpha is never raised, and never changed inside the person, so light hair, highlights and
+ *    white clothes are never cut away,
  * 3. removes the old wall colour from what's left ("colour decontamination"):
  *    F̂ = F + α·(I − αF − (1−α)B), so a half-transparent hair pixel keeps hair colour, not wall colour.
  *
@@ -204,17 +205,20 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
     return out;
   }
   const S = Math.max(W, H);
-  const rBand = Math.max(2, Math.round(S * 0.025));
-  const rCol = Math.max(3, Math.round(S * 0.03));
+  const rEdge = Math.max(2, Math.round(S * 0.006));
+  const rCol = Math.max(3, Math.round(S * 0.015));
 
-  // Band around the edge: where a blurred copy of the mask is neither fully in nor fully out.
-  const near = Float32Array.from(alpha);
-  boxBlur(near, W, H, rBand);
+  // Edge zone: where the mask itself is soft (0 < alpha < 0.98), widened by a few pixels.
+  // Only here may alpha change. Inside the person (alpha ≈ 1) nothing is ever made transparent,
+  // so light hair, highlights and white clothes can't be cut away.
+  const soft = new Float32Array(n);
+  for (let i = 0; i < n; i++) soft[i] = alpha[i] > 0.02 && alpha[i] < 0.98 ? 1 : 0;
+  boxBlur(soft, W, H, rEdge);
   const wF = new Float32Array(n),
     wB = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    wF[i] = near[i] > 0.995 && alpha[i] > 0.98 ? 1 : 0;
-    wB[i] = near[i] < 0.005 && alpha[i] < 0.02 ? 1 : 0;
+    wF[i] = soft[i] < 0.01 && alpha[i] >= 0.98 ? 1 : 0;
+    wB[i] = soft[i] < 0.01 && alpha[i] <= 0.02 ? 1 : 0;
   }
   const I = [0, 1, 2].map((k) => {
     const c = new Float32Array(n);
@@ -223,34 +227,44 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
   });
   const F = localMean(I, wF, W, H, rCol);
   const B = localMean(I, wB, W, H, rCol);
+  const drop = Math.min(1, strength * 1.5);
 
   for (let i = 0; i < n; i++) {
     const a0 = alpha[i];
-    const band = smooth(0, 0.03, near[i]) * smooth(1, 0.97, near[i]);
-    let a = a0;
-    if (band > 0 && a0 > 0) {
-      const d0 = F[0][i] - B[0][i],
-        d1 = F[1][i] - B[1][i],
-        d2 = F[2][i] - B[2][i];
-      const L2 = d0 * d0 + d1 * d1 + d2 * d2;
-      // Only trust the colour model where hair and wall differ clearly.
-      const contrast = smooth(25 * 25, 70 * 70, L2);
-      if (contrast > 0) {
-        const p = ((I[0][i] - B[0][i]) * d0 + (I[1][i] - B[1][i]) * d1 + (I[2][i] - B[2][i]) * d2) / L2;
-        const ac = Math.min(1, Math.max(0, (p - 0.04) / 0.9));
-        const k = band * contrast * Math.min(1, strength * 1.5);
-        // Lowering alpha (wall showing through) is trusted fully; raising it only where the mask
-        // already says "mostly person", so wall shadows don't turn into ghost hair.
-        a = ac < a0 ? a0 + (ac - a0) * k : a0 + (ac - a0) * k * smooth(0.3, 0.7, a0);
-      }
-    }
     const o = i * 4;
-    if (a < 1) {
+    if (a0 <= 0) {
+      out[o + 3] = 0;
+      continue;
+    }
+    const zone = a0 < 0.98 ? 1 : smooth(0, 0.2, soft[i]);
+    if (zone <= 0) {
+      out[o + 3] = Math.round(a0 * 255);
+      continue;
+    }
+    const d0 = F[0][i] - B[0][i],
+      d1 = F[1][i] - B[1][i],
+      d2 = F[2][i] - B[2][i];
+    const L2 = d0 * d0 + d1 * d1 + d2 * d2;
+    // Only trust the colour model where the person and the wall differ clearly.
+    const contrast = smooth(30 * 30, 80 * 80, L2);
+    let a = a0;
+    if (contrast > 0) {
+      const e0 = I[0][i] - B[0][i],
+        e1 = I[1][i] - B[1][i],
+        e2 = I[2][i] - B[2][i];
+      const p = (e0 * d0 + e1 * d1 + e2 * d2) / L2;
+      // Distance from the wall→person colour line: a pixel off that line (a highlight, another
+      // colour) is not explained by "wall showing through", so leave its alpha alone.
+      const off2 = Math.max(0, e0 * e0 + e1 * e1 + e2 * e2 - p * p * L2);
+      const fit = smooth(0.25 * L2, 0.08 * L2, off2);
+      const ac = Math.min(1, Math.max(0, (p - 0.04) / 0.9));
+      // Only ever lower alpha, and only for pixels that look mostly like the wall.
+      if (ac < a0) a = a0 + (ac - a0) * zone * contrast * fit * smooth(0.6, 0.3, p) * drop;
       for (let c = 0; c < 3; c++) {
         const f = F[c][i],
           b = B[c][i];
         const fixed = f + a * (I[c][i] - a * f - (1 - a) * b);
-        out[o + c] = Math.round(I[c][i] + (fixed - I[c][i]) * strength);
+        out[o + c] = Math.round(I[c][i] + (fixed - I[c][i]) * strength * contrast * zone);
       }
     }
     out[o + 3] = Math.round(a * 255);

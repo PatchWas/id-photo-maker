@@ -22,51 +22,62 @@ describe('edgeMask', () => {
 import { cleanEdges } from '../src/lib/mask';
 
 describe('cleanEdges (hair edge cleanup)', () => {
-  // Dark hair (40) on a blue wall (60,120,220). Left half is hair, right half wall,
-  // with a soft 20 px blend between them, plus wall-coloured gaps inside the hair near the edge.
+  // Dark hair on a light wall, hair edge at x=300 with a soft 20 px blend (true alpha), and a
+  // soft model mask (8 px ramp) that sits a little outside the real edge, like a real segmenter.
   const W = 600, H = 60;
-  const hair = [40, 35, 30], wall = [60, 120, 220];
-  const px = new Uint8ClampedArray(W * H * 4);
-  const trueA = new Float32Array(W * H);
-  const mask = new Float32Array(W * H);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      let a = Math.min(1, Math.max(0, (310 - x) / 20)); // 1 up to x=290, 0 from x=310
-      const gap = x >= 280 && x < 290 && y % 6 < 2; // wall showing between strands
-      if (gap) a = 0;
-      trueA[i] = a;
-      for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.round(a * hair[c] + (1 - a) * wall[c]);
-      px[i * 4 + 3] = 255;
-      mask[i] = x < 300 ? 1 : 0; // a blurry model mask that calls everything up to x=300 "person"
-    }
+  const hair = [40, 35, 30], wall = [235, 236, 238], streak = [190, 165, 140];
+  const make = (opts: { streakAt?: number } = {}) => {
+    const px = new Uint8ClampedArray(W * H * 4);
+    const mask = new Float32Array(W * H);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const a = Math.min(1, Math.max(0, (310 - x) / 20)); // 1 up to x=290, 0 from x=310
+        const fg = opts.streakAt !== undefined && Math.abs(x - opts.streakAt) < 15 ? streak : hair;
+        for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.round(a * fg[c] + (1 - a) * wall[c]);
+        px[i * 4 + 3] = 255;
+        mask[i] = Math.min(1, Math.max(0, (318 - x) / 16)); // soft: 1 up to x=302, 0 from x=318
+      }
+    return { px, mask };
+  };
+  const at = (x: number, y = 30) => (y * W + x) * 4;
 
-  const out = cleanEdges(px, W, H, mask, 1);
-  const blueness = (o: Uint8ClampedArray, i: number) => o[i * 4 + 2] - o[i * 4];
-
-  it('drops alpha where the wall shows between strands', () => {
-    const i = 0 * W + 285; // a gap pixel
-    expect(out[i * 4 + 3]).toBeLessThan(60);
-    expect(out[(3 * W + 285) * 4 + 3]).toBeGreaterThan(200); // a strand pixel next to it stays
+  it('makes wall pixels in the soft mask edge transparent', () => {
+    const { px, mask } = make();
+    const out = cleanEdges(px, W, H, mask, 1);
+    expect(mask[30 * W + 310]).toBeGreaterThan(0.4); // the model thinks this wall pixel is half person
+    expect(out[at(310) + 3]).toBeLessThan(40);
   });
 
   it('removes the wall colour from half-transparent hair pixels', () => {
-    const i = 30 * W + 302; // ~60% wall in the original
-    expect(blueness(px, i)).toBeGreaterThan(80);
-    expect(blueness(out, i)).toBeLessThan(30); // now looks like hair
-    expect(out[i * 4 + 3]).toBeLessThan(160); // and is see-through to the new colour
+    const { px, mask } = make();
+    const out = cleanEdges(px, W, H, mask, 1);
+    const i = at(302); // 40% hair, 60% wall in the photo
+    expect(px[i]).toBeGreaterThan(150);
+    expect(out[i]).toBeLessThan(90); // now hair coloured
+    expect(out[i + 3]).toBeGreaterThan(60); // and still partly visible
+    expect(out[i + 3]).toBeLessThan(200);
   });
 
-  it('keeps solid hair and wall untouched', () => {
-    const inside = 30 * W + 100, outside = 30 * W + 500;
-    expect(out[inside * 4 + 3]).toBe(255);
-    expect([...out.slice(inside * 4, inside * 4 + 3)]).toEqual(hair);
-    expect(out[outside * 4 + 3]).toBe(0);
+  it('never cuts light hair highlights inside the person', () => {
+    const { px, mask } = make({ streakAt: 270 });
+    const out = cleanEdges(px, W, H, mask, 1);
+    for (const x of [258, 265, 270, 280]) expect(out[at(x) + 3]).toBe(255);
+    expect([...out.slice(at(270), at(270) + 3)]).toEqual(streak);
+  });
+
+  it('keeps solid areas untouched', () => {
+    const { px, mask } = make();
+    const out = cleanEdges(px, W, H, mask, 1);
+    expect(out[at(100) + 3]).toBe(255);
+    expect([...out.slice(at(100), at(100) + 3)]).toEqual(hair);
+    expect(out[at(500) + 3]).toBe(0);
   });
 
   it('is a plain alpha copy when switched off', () => {
+    const { px, mask } = make();
     const off = cleanEdges(px, W, H, mask, 0);
-    expect(off[(30 * W + 298) * 4 + 3]).toBe(255);
-    expect(off[(30 * W + 298) * 4 + 2]).toBe(px[(30 * W + 298) * 4 + 2]);
+    expect(off[at(310) + 3]).toBe(Math.round(mask[30 * W + 310] * 255));
+    expect(off[at(302)]).toBe(px[at(302)]);
   });
 });
