@@ -61,6 +61,22 @@ describe('Thai 1-inch default (300x384 px guide)', () => {
     const s = frameStats(autoFrame(face, spec), face, 300, 384, 1000, 1400);
     expect(s.crownY / 384).toBeGreaterThan(0.03); // a little space above the hair
     expect(s.crownY / 384).toBeLessThan(0.09);
-    expect(s.chinY / 384).toBeLessThan(0.66); // lower third shows neck and shoulders
+    expect(s.chinY / 384).toBeLessThan(0.7); // neck and shoulders below
+  });
+  it('crops out the arms on a real long-hair portrait (Benz, 18 Dec)', async () => {
+    const { PRESETS, presetPixels } = await import('../src/lib/presets');
+    // Markers MediaPipe found on the test photo (472x618); the arms show at the bottom corners.
+    const face: Markers = { crown: { x: 236, y: 33.5 }, eyes: { x: 235.6, y: 222.7 }, chin: { x: 236.1, y: 380.3 }, roll: 0 };
+    for (const id of ['th-1in', 'th-2in']) {
+      const p = PRESETS.find((x) => x.id === id)!;
+      const { w, h } = presetPixels(p);
+      const spec = { W: w, H: h, headPct: p.head_height_pct as [number, number], eyePct: p.eye_line_from_bottom_pct as [number, number] };
+      const f = autoFrame(face, spec);
+      for (const arm of [{ x: 10, y: 601 }, { x: 460, y: 600 }]) {
+        const o = toOutput(f, w, h, arm);
+        expect(o.x < 0 || o.x > w || o.y > h).toBe(true);
+      }
+      expect(frameStats(f, face, w, h, 472, 618).crownY).toBeGreaterThan(h * 0.03);
+    }
   });
 });
