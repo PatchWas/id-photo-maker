@@ -10,8 +10,9 @@ in a Web Worker (`src/lib/detect.worker.ts`; falls back to the main thread if a 
 
 The app works fully with no backend. Background removal runs in the browser:
 1. **BiRefNet-lite** (MIT) by default, on the GPU through WebGPU with ONNX Runtime Web, in a Web Worker
-   (`src/lib/birefnet.worker.ts`). The model downloads once on first use (115 MB where the GPU supports
-   half precision, else 224 MB) and the browser caches it.
+   (`src/lib/birefnet.worker.ts`). The model downloads once on first use (93 MB where the GPU supports
+   half precision, else 182 MB) and the browser caches it. Tested on an Intel Arc laptop GPU: about 4 s for
+   the first photo after loading, then about 3 s per photo.
 2. Without WebGPU, or if that model can't load, the **MediaPipe** person model plus the colour-based
    hair edge cleanup.
 3. Without either, a plain-wall method.
@@ -23,8 +24,8 @@ several of those are **non-commercial**. All outside components and their licens
 
 ```bash
 npm install
-pip install -r scripts/requirements.txt   # onnx, used once by fetch-models to adapt BiRefNet for WebGPU
-npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~340 MB, in 40 MB parts)
+pip install -r scripts/requirements.txt   # onnx, used once by fetch-models to adapt BiRefNet for WebGPU (smaller deformable convs, narrower Concat/Split; same output)
+npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~275 MB, in 40 MB parts)
 npm run dev            # http://localhost:5173
 npm test               # unit tests: framing math, DPI writer, sheet layout, plain-wall mask
 npm run build          # type-check + production build into dist/

@@ -16,7 +16,6 @@ const N = 1024; // the model's fixed input size
 const MEAN = [0.485, 0.456, 0.406],
   STD = [0.229, 0.224, 0.225];
 let session: ort.InferenceSession | null = null;
-let gpuDevice: GPUDevice | null = null;
 const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 
 async function download(base: string, parts: string[], bytes: number): Promise<Uint8Array> {
@@ -47,51 +46,17 @@ async function init(cfg: MattingConfig) {
   // Half precision is half the download, where the GPU supports it.
   const f16 = adapter.features.has('shader-f16');
   const variant = f16 ? 'fp16' : 'fp32';
-  // Ask for what this GPU can really do, not WebGPU's small defaults.
-  const want = [
-    'maxStorageBuffersPerShaderStage',
-    'maxBufferSize',
-    'maxStorageBufferBindingSize',
-    'maxComputeWorkgroupStorageSize',
-    'maxComputeInvocationsPerWorkgroup',
-    'maxComputeWorkgroupSizeX',
-    'maxComputeWorkgroupSizeY',
-    'maxComputeWorkgroupSizeZ',
-  ];
-  const requiredLimits: Record<string, number> = {};
-  const limits = adapter.limits as unknown as Record<string, number>;
-  for (const k of want) if (limits[k]) requiredLimits[k] = limits[k];
-  const device = await adapter.requestDevice({ requiredFeatures: f16 ? ['shader-f16'] : [], requiredLimits });
-  device.addEventListener('uncapturederror', (e) => (gpuError ??= e.error.message));
-  ort.env.webgpu.device = device;
-  gpuDevice = device;
   const manifest: Manifest = await (await fetch(cfg.modelBase + 'manifest.json', { cache: 'no-cache' })).json();
   const m = manifest[variant];
   const model = await download(cfg.modelBase + m.dir + '/', m.parts, m.bytes);
   ort.env.wasm.numThreads = 1;
   ort.env.logLevel = 'error';
-  // Keep the result on the GPU and read it back ourselves (see readBack).
-  session = await ort.InferenceSession.create(model, {
-    executionProviders: ['webgpu'],
-    graphOptimizationLevel: 'all',
-    preferredOutputLocation: 'gpu-buffer',
-  });
+  ort.env.webgpu.powerPreference = 'high-performance';
+  // ONNX Runtime makes its own GPU device (with the adapter's real limits); listen to it for errors.
+  session = await ort.InferenceSession.create(model, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
+  const device = await ort.env.webgpu.device;
+  device?.addEventListener('uncapturederror', (e) => (gpuError ??= (e as GPUUncapturedErrorEvent).error.message));
   if (gpuError) throw new Error('gpu: ' + gpuError);
-}
-
-/** Copy the output from its GPU buffer into a mapped buffer and read it as float32. */
-async function readBack(t: ort.Tensor): Promise<Float32Array> {
-  if (t.location !== 'gpu-buffer' || !gpuDevice) return (await t.getData()) as Float32Array;
-  const bytes = N * N * 4;
-  const staging = gpuDevice.createBuffer({ size: bytes, usage: 0x1 | 0x8 /* MAP_READ | COPY_DST */ });
-  const enc = gpuDevice.createCommandEncoder();
-  enc.copyBufferToBuffer(t.gpuBuffer as GPUBuffer, 0, staging, 0, bytes);
-  gpuDevice.queue.submit([enc.finish()]);
-  await staging.mapAsync(0x1 /* GPUMapMode.READ */);
-  const data = new Float32Array(staging.getMappedRange().slice(0));
-  staging.unmap();
-  staging.destroy();
-  return data;
 }
 
 async function run(image: ImageBitmap): Promise<Float32Array> {
@@ -104,7 +69,7 @@ async function run(image: ImageBitmap): Promise<Float32Array> {
   const x = new Float32Array(3 * N * N);
   for (let i = 0; i < N * N; i++) for (let k = 0; k < 3; k++) x[k * N * N + i] = (d[i * 4 + k] / 255 - MEAN[k]) / STD[k];
   const out = await session.run({ input_image: new ort.Tensor('float32', x, [1, 3, N, N]) });
-  const logits = await readBack(out.output_image);
+  const logits = (await out.output_image.getData()) as Float32Array;
   out.output_image.dispose();
   if (gpuError) throw new Error('gpu: ' + gpuError);
   const a = new Float32Array(N * N);
