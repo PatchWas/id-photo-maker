@@ -5,6 +5,7 @@ import type { FrameStats } from '../lib/geometry';
 import { isDoNotCrop } from '../lib/presets';
 import { adjustActive, encode, newCanvas, type Format } from '../lib/render';
 import { drawSheet, layoutSheet, type Paper } from '../lib/sheet';
+import { jpegToPdf } from '../lib/pdf';
 import { runChecks, type Status } from '../lib/checks';
 import { checkAccess } from '../lib/exportGate';
 import { downloadsApi, inArtifact, saveFile } from '../lib/save';
@@ -30,7 +31,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
-  const [fmt, setFmt] = useState<Format>(p.digital?.format === 'png' ? 'png' : 'jpeg');
+  const [fmt, setFmt] = useState<Format | 'pdf'>(p.digital?.format === 'png' ? 'png' : 'jpeg');
   const [kb, setKb] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -41,6 +42,10 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     if (inArtifact()) downloadsApi().then((d) => setCanSave(!!d));
   }, []);
   useEffect(() => setMsg(null), [open, mode]);
+  // PDF is offered for print sheets only.
+  useEffect(() => {
+    if (mode === 'single' && fmt === 'pdf') setFmt(p.digital?.format === 'png' ? 'png' : 'jpeg');
+  }, [mode, fmt, p]);
 
   const layout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies), [paper, p, copies]);
 
@@ -50,7 +55,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     let live = true;
     setKb(null);
     const id = setTimeout(() => {
-      encode(single, fmt, p.dpi, p.max_file_kb).then((r) => live && setKb(r.bytes.length / 1024));
+      encode(single, fmt === 'png' ? 'png' : 'jpeg', p.dpi, p.max_file_kb).then((r) => live && setKb(r.bytes.length / 1024));
     }, 200);
     return () => {
       live = false;
@@ -88,10 +93,19 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
         drawSheet(ctx, layout, single!, cutGuides, p.dpi);
         canvas = c;
       }
-      const { bytes } = await encode(canvas, fmt, p.dpi, mode === 'single' ? p.max_file_kb : null);
-      const ext = fmt === 'png' ? 'png' : 'jpg';
+      let bytes: Uint8Array;
+      if (fmt === 'pdf') {
+        // One page at the paper's real size; the sheet image fills it edge to edge.
+        const jpeg = (await encode(canvas, 'jpeg', p.dpi, null)).bytes;
+        const [pw, ph] = layout.landscape ? [paper.h_mm, paper.w_mm] : [paper.w_mm, paper.h_mm];
+        bytes = jpegToPdf({ jpeg, pxW: canvas.width, pxH: canvas.height, pageWmm: pw, pageHmm: ph, title: `${p.label} – ${paper.label}` });
+      } else {
+        bytes = (await encode(canvas, fmt, p.dpi, mode === 'single' ? p.max_file_kb : null)).bytes;
+      }
+      const ext = fmt === 'png' ? 'png' : fmt === 'pdf' ? 'pdf' : 'jpg';
+      const mime = fmt === 'png' ? 'image/png' : fmt === 'pdf' ? 'application/pdf' : 'image/jpeg';
       const name = mode === 'sheet' ? `${p.id}-sheet-${paper.id}.${ext}` : `${p.id}-${canvas.width}x${canvas.height}.${ext}`;
-      const res = await saveFile(name, bytes, fmt === 'png' ? 'image/png' : 'image/jpeg');
+      const res = await saveFile(name, bytes, mime);
       setMsg(res === 'saved' ? t.saved : res === 'declined' ? t.saveDeclined : t.saveUnavailable);
     } catch {
       setMsg(t.errSave);
@@ -116,20 +130,21 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
             </p>
           )}
           <button className="btn-primary min-h-13 w-full rounded-full text-lg" disabled={busy || !canSave || (mode === 'sheet' && !layout.cells.length)} onClick={download}>
-            {busy ? t.downloading : `${t.download} ${fmt === 'png' ? 'PNG' : 'JPG'}`}
+            {busy ? t.downloading : `${t.download} ${FMT_LABEL[fmt]}`}
           </button>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t.format}>
-          {(['jpeg', 'png'] as const).map((f) => (
+        <div className={`grid gap-2 ${mode === 'sheet' ? 'grid-cols-3' : 'grid-cols-2'}`} role="radiogroup" aria-label={t.format}>
+          {(mode === 'sheet' ? (['jpeg', 'png', 'pdf'] as const) : (['jpeg', 'png'] as const)).map((f) => (
             <button key={f} role="radio" aria-checked={fmt === f} className="chip justify-center aria-checked:border-brand aria-checked:bg-brand aria-checked:text-brand-ink" onClick={() => setFmt(f)}>
-              {f === 'jpeg' ? 'JPG' : 'PNG'}
+              {FMT_LABEL[f]}
             </button>
           ))}
         </div>
         {p.digital?.format === 'jpeg' && fmt === 'png' && <p className="m-0 text-sm text-warn">{t.wantsJpeg}</p>}
+        {fmt === 'pdf' && <p className="m-0 text-sm text-muted">{t.pdfHint}</p>}
         <p className="m-0 text-center text-sm text-muted">
           {t.fileInfo}: {outW} × {outH} px · {p.dpi} DPI{mode === 'single' && kb != null ? ` · ${Math.round(kb)} KB` : ''}
           {mode === 'sheet' ? ` · ${t.layoutCount(layout.cells.length, paper.label)}` : ''}
@@ -162,6 +177,8 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     </BottomSheet>
   );
 }
+
+const FMT_LABEL = { jpeg: 'JPG', png: 'PNG', pdf: 'PDF' } as const;
 
 const ICON: Record<Status, { ch: string; cls: string; sr: () => string }> = {
   pass: { ch: '✓', cls: 'bg-ok text-white', sr: () => t.pass },
