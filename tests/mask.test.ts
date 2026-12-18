@@ -218,3 +218,27 @@ describe('cleanEdges: white shirt next to a white door', () => {
     for (const [x, y] of [[50, 150], [46, 170], [60, 140], [80, 190]]) expect(out[(y * W + x) * 4 + 3]).toBe(255);
   });
 });
+
+describe('cleanEdges: clean outlines away from the hair', () => {
+  // White shirt (x < 100) on a grey wall with a sharp edge in the photo, but a blurry model mask
+  // (ramp from x=90 to x=110). Hair (dark) only at the top-left, far from the shirt edge.
+  const W = 200, H = 120;
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const hairHere = y < 20 && x < 60;
+      const c = hairHere ? [40, 35, 30] : x < 100 ? [240, 240, 242] : [150, 150, 148];
+      px.set([...c, 255], i * 4);
+      mask[i] = hairHere ? 1 : Math.min(1, Math.max(0, (110 - x) / 20));
+    }
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 30, top: 0, eyesY: -1000, u: 100 });
+  const a = (x: number) => out[(80 * W + x) * 4 + 3];
+
+  it('follows the sharp edge in the photo instead of the blurry mask', () => {
+    expect(mask[80 * W + 96]).toBeLessThan(0.8);
+    expect(a(96)).toBeGreaterThan(240); // shirt: opaque
+    expect(a(104)).toBeLessThan(20); // wall: gone
+  });
+});

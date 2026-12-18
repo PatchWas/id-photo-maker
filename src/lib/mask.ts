@@ -341,6 +341,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
   // the head markers) and only treat pixels that have hair of that colour right next to them:
   // a white shirt beside a white door has no hair around it. Without a head position, skip it.
   const hairNear = new Float32Array(n);
+  let hairKnown = false;
   if (head) {
     const rs: number[] = [],
       gs: number[] = [],
@@ -370,6 +371,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
         hairNear[i] = alpha[i] > 0.5 && d0 * d0 + d1 * d1 + d2 * d2 < tol ? 1 : 0;
       }
       boxBlur(hairNear, W, H, Math.max(1, Math.round(S * 0.02)));
+      hairKnown = true;
     }
   }
   // Things lighter than the wall (away from the hair colour), such as a white shirt, skin or a
@@ -506,6 +508,17 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
       // Only next to hair: along a shirt, shoulder or face the mask is trusted as it is (a white
       // shirt against a white door is the same colour, so colour can't tell them apart).
       if (ac < a0) a = a0 + (ac - a0) * zone * contrast * fit * smooth(0.6, 0.3, p) * keep * drop;
+      // Shirt, shoulders and other clean outlines away from the hair: follow the photo's own edge
+      // (where the person and wall colours differ clearly) instead of the model's blurry one, in
+      // both directions, so the outline is as sharp as in the photo.
+      // Only where the model already says "mostly person" may alpha go up, so wall-coloured
+      // things next to the outline (a door, a photo border) are never pulled in.
+      const snap = hairKnown ? (1 - smooth(0.02, 0.12, hairNear[i])) * drop : 0;
+      if (snap > 0) {
+        const sharp = smooth(0.3, 0.7, p);
+        const k = zone * contrast * fit * snap * (sharp > a ? smooth(0.35, 0.6, a0) : 1);
+        a += (sharp - a) * k;
+      }
       for (let c = 0; c < 3; c++) {
         const f = F[c][i],
           b = B[c][i];
