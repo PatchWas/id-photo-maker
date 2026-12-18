@@ -173,6 +173,7 @@ export const en = {
   straightenCamera: 'Straighten the camera rather than the photo for this document.',
   exportTypeLabel: 'Export type',
   wantsJpeg: 'This application asks for a JPEG file.',
+  pdfHint: 'One page at the real paper size. Print at 100% (“Actual size”), not “Fit to page”, so each photo comes out the right size.',
   sheetNoFit: 'This photo size does not fit on this sheet.',
   uncroppedAlt: 'Your photo, uncropped',
   finalAlt: 'Final ID photo',
