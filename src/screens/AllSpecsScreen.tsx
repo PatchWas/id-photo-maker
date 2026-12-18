@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import ThemeToggle from '../components/ThemeToggle';
-import { DEFAULT_DPI, PRESETS, makeCustomPreset, presetLabel, searchPresets, type Preset } from '../lib/presets';
+import { DEFAULT_DPI, makeCustomPreset, presetLabel, searchPresets, type Preset } from '../lib/presets';
 import { Badges } from '../components/PresetMeta';
 import { Icon } from '../components/Art';
 import Notice from '../components/Notice';
-import { pxLine, sizeLine, type AllFilter } from './HomeScreen';
-
-const FILTERS: { id: AllFilter; label: () => string; test: (p: Preset) => boolean }[] = [
-  { id: 'all', label: () => t.allSpecs, test: () => true },
-  { id: 'generic', label: () => t.filterSizes, test: (p) => p.document === 'generic' || p.document === 'id_card' },
-  { id: 'passport', label: () => t.filterPassport, test: (p) => p.document === 'passport' },
-  { id: 'visa', label: () => t.filterVisa, test: (p) => p.document === 'visa' },
-];
+import { pxLine, sizeLine } from './HomeScreen';
+import { CATEGORIES, type AllFilter } from '../lib/categories';
 
 const UNITS = { mm: 1, cm: 10, in: 25.4 } as const;
 type Unit = keyof typeof UNITS;
@@ -40,7 +34,8 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
     if (openCustom) custom.current?.scrollIntoView({ block: 'start' });
   }, [focusSearch, openCustom]);
 
-  const list = useMemo(() => searchPresets(q, PRESETS.filter(FILTERS.find((f) => f.id === filter)!.test)), [q, filter]);
+  // A search looks through every size, whichever tab is open.
+  const list = useMemo(() => (q.trim() ? searchPresets(q) : CATEGORIES.find((c) => c.id === filter)!.list()), [q, filter]);
   const cwMm = parseFloat(cw) * UNITS[unit];
   const chMm = parseFloat(ch) * UNITS[unit];
   const dpiN = parseInt(dpi, 10);
@@ -62,8 +57,8 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
           <input ref={search} id="preset-search" type="search" className="min-h-11 flex-1 bg-transparent outline-none" value={q} placeholder={t.presetSearchPlaceholder} onChange={(e) => setQ(e.target.value)} />
         </label>
         <div className="no-scrollbar flex gap-2 overflow-x-auto" role="group" aria-label={t.filterLabel}>
-          {FILTERS.map((f) => (
-            <button key={f.id} className="chip shrink-0" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+          {CATEGORIES.map((f) => (
+            <button key={f.id} className="chip shrink-0" aria-pressed={!q.trim() && filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label()}
             </button>
           ))}
@@ -79,6 +74,12 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
                   <span className="font-semibold leading-snug">{presetLabel(p)}</span>
                   <span className="text-sm text-muted">
                     {sizeLine(p)} <span className="mx-1 text-line">|</span> {pxLine(p)}
+                    {p.max_file_kb && (
+                      <>
+                        {' '}
+                        <span className="mx-1 text-line">|</span> {p.min_file_kb ? `${p.min_file_kb}–` : '≤'}{p.max_file_kb} KB
+                      </>
+                    )}
                   </span>
                   <Badges p={p} />
                 </span>

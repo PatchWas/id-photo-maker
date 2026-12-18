@@ -28,7 +28,7 @@ export function isDoNotCrop(p: Preset) {
 }
 
 // Thai search words, so Thai users can search the English preset data.
-const TH_COUNTRY: Record<string, string> = { US: 'สหรัฐ อเมริกา', GB: 'อังกฤษ สหราชอาณาจักร', EU: 'เชงเก้น ยุโรป', TH: 'ไทย', CN: 'จีน', JP: 'ญี่ปุ่น' };
+const TH_COUNTRY: Record<string, string> = { US: 'สหรัฐ อเมริกา', GB: 'อังกฤษ สหราชอาณาจักร', EU: 'เชงเก้น ยุโรป', TH: 'ไทย', CN: 'จีน', JP: 'ญี่ปุ่น', KR: 'เกาหลี', AU: 'ออสเตรเลีย', NZ: 'นิวซีแลนด์', AE: 'ดูไบ เอมิเรตส์ อาหรับ', DE: 'เยอรมนี เยอรมัน', CA: 'แคนาดา' };
 const TH_DOC: Record<Preset['document'], string> = { passport: 'พาสปอร์ต หนังสือเดินทาง', visa: 'วีซ่า', id_card: 'บัตรประชาชน บัตร', generic: 'รูปทั่วไป สมัครงาน นักเรียน นักศึกษา' };
 
 export function searchPresets(q: string, list = PRESETS): Preset[] {

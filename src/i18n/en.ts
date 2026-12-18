@@ -211,6 +211,7 @@ export const en = {
   catPopular: 'Popular',
   catWorkStudy: 'Work / study',
   catTravel: 'Travel / visa',
+  catSizes: 'Photo sizes',
   catLabel: 'Size categories',
   seeAll: 'All',
   footerNote: 'Made for quick, private ID photos.',
