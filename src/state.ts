@@ -41,6 +41,8 @@ export interface AppState {
   mask: Mask | null;
   framing: Framing | null;
   bg: BgState;
+  /** Manual brush edits to the cut-out ("Edit area"), at the working photo's size. -1 remove .. 1 keep. */
+  touch: Float32Array | null;
   adjust: Adjust;
   enhance: EnhanceState;
   outfit: OutfitState;
@@ -60,6 +62,7 @@ export const initialState: AppState = {
   mask: null,
   framing: null,
   bg: { mode: 'keep', color: '#FFFFFF', softness: 3, tighten: 0, hair: 100, tolerance: 40 },
+  touch: null,
   adjust: initialAdjust,
   enhance: { on: false, amount: 0, score: null },
   outfit: initialOutfit,

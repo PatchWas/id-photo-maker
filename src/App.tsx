@@ -4,6 +4,7 @@ import { initialState, type AppState, type Photo } from './state';
 import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels, type Preset } from './lib/presets';
 import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
+import { touchedCutout } from './lib/touchup';
 import { preloadTools } from './lib/detect';
 import { BLUR } from './lib/enhance';
 import { analyse, isImageFile, loadImage, toPhoto } from './lib/upload';
@@ -108,7 +109,7 @@ export default function App() {
     const r = (v: number) => Math.round(v / q) * q;
     return [r(m.crown.x), r(m.crown.y), r(m.eyes.y), r(Math.hypot(m.chin.x - m.crown.x, m.chin.y - m.crown.y))].join(',');
   })();
-  const cut = useMemo(() => {
+  const baseCut = useMemo(() => {
     if (!photo || !state.mask || bgSettings.mode !== 'replace' || doNotCrop) return null;
     const a = refineMask(state.mask, photo.src.width, photo.src.height, bgSettings.softness, bgSettings.tighten);
     const [cx, top, eyesY, u] = headKey ? headKey.split(',').map(Number) : [];
@@ -116,6 +117,8 @@ export default function App() {
     const hair = state.mask.method === 'birefnet' ? 0 : bgSettings.hair / 100;
     return cutout(photo.src, a, hair, headKey ? { cx, top, eyesY, u } : null);
   }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
+  // The user's brush edits ("Edit area") go on top of the model's cut-out.
+  const cut = useMemo(() => (baseCut && photo && state.touch ? touchedCutout(baseCut, photo.src, state.touch) : baseCut), [baseCut, photo, state.touch]);
 
   /** Preset picked from home or the size list. */
   function pickPreset(p: Preset) {
@@ -124,7 +127,7 @@ export default function App() {
       back();
       return;
     }
-    setState((s) => applyPreset({ ...s, photo: null, markers: null, mask: null, framing: null, note: null }, p));
+    setState((s) => applyPreset({ ...s, photo: null, markers: null, mask: null, touch: null, framing: null, note: null }, p));
     setError(null);
     setSheet('upload');
     // start loading the on-device face tools while the user picks a photo
@@ -149,7 +152,7 @@ export default function App() {
       // let the counter reach 100% and keep the popup up long enough to read
       await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
       setState((s) => {
-        const next = { ...s, ...res } as AppState;
+        const next = { ...s, ...res, touch: null } as AppState;
         return { ...next, ...autoSharpen(next), ...refit(next) };
       });
       setProgress(null);
@@ -191,6 +194,7 @@ export default function App() {
             refit={refit}
             spec={spec}
             cut={cut}
+            baseCut={baseCut}
             onBack={back}
             onPickPreset={(p) => setState((s) => applyPreset(s, p))}
             onOpenAll={(custom) => go({ name: 'all', filter: custom ? 'sizes' : 'popular', custom, from: 'editor' })}

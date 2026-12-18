@@ -11,6 +11,7 @@ import { plainWallMask } from '../lib/upload';
 import { BLUR } from '../lib/enhance';
 import Stage, { useStats } from '../components/Stage';
 import MarkerEditor from '../components/MarkerEditor';
+import AreaBrush from '../components/AreaBrush';
 import BottomSheet from '../components/BottomSheet';
 import ExportSheet from '../components/ExportSheet';
 import Notice from '../components/Notice';
@@ -24,6 +25,8 @@ interface Props {
   refit: (s: AppState) => Partial<AppState>;
   spec: Spec;
   cut: HTMLCanvasElement | null;
+  /** The model's cut-out before the user's brush edits. */
+  baseCut: HTMLCanvasElement | null;
   onBack: () => void;
   onPickPreset: (p: Preset) => void;
   onOpenAll: (custom: boolean) => void;
@@ -46,7 +49,7 @@ const SIZE_IDS = [
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, onBack, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, onBack, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -184,9 +187,11 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
                 <Pill pressed={guides} onClick={() => setGuides(!guides)} icon={<Icon.guides />}>
                   {t.guides}
                 </Pill>
-                <Pill pressed={area} onClick={() => setArea(!area)} icon={<Icon.hand />}>
-                  {t.tabArea}
-                </Pill>
+                {bg && baseCut && (
+                  <Pill pressed={!!state.touch} onClick={() => setArea(true)} icon={<Icon.hand />}>
+                    {t.tabArea}
+                  </Pill>
+                )}
               </div>
               {stats && (
                 <p className={`m-0 text-xs ${headOk ? 'text-ok' : 'text-warn'}`}>
@@ -202,51 +207,35 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
 
       {/* Bottom panel */}
       <section className="flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_var(--color-shadow)] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden wide:rounded-[28px]" aria-label={t.editorTabs}>
-        {area && !doNotCrop ? (
-          <div className="flex flex-col gap-2 px-4 pt-4 wide:min-h-0 wide:flex-1">
-            <div className="flex items-center justify-between">
-              <h2 className="m-0 text-lg font-semibold">{t.tabArea}</h2>
-              <button className="btn-ghost min-h-9 rounded-full px-4" onClick={() => setArea(false)}>
-                {t.done}
-              </button>
-            </div>
-            <div className="max-h-[30dvh] overflow-y-auto wide:max-h-none wide:min-h-0 wide:flex-1">
-              <AreaPanel state={state} set={set} />
-            </div>
-          </div>
-        ) : (
-          <>
-            <div role="tablist" className="grid grid-cols-4 px-2 pt-2">
-              {TABS.map((x) => (
-                <button
-                  key={x.id}
-                  role="tab"
-                  id={`tab-${x.id}`}
-                  aria-selected={tab === x.id}
-                  aria-controls="editor-panel"
-                  className={`relative min-h-12 text-[15px] rounded-xl ${tab === x.id ? 'font-semibold text-ink' : 'text-muted hover:bg-panel hover:text-ink'}`}
-                  onClick={() => setTab(x.id)}
-                >
-                  {x.label()}
-                  {tab === x.id && <span className="absolute bottom-1 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-brand" />}
-                </button>
-              ))}
-            </div>
-            <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1">
-              {doNotCrop && tab !== 'size' ? (
-                <Notice tone="warn">{t.doNotCrop}</Notice>
-              ) : tab === 'size' ? (
-                <SizePanel state={state} set={set} refit={refit} onPickPreset={onPickPreset} onOpenAll={onOpenAll} onMarkers={() => setMarkersOpen(true)} doNotCrop={doNotCrop} />
-              ) : tab === 'background' ? (
-                <BackgroundPanel state={state} set={set} />
-              ) : tab === 'retouch' ? (
-                <RetouchPanel state={state} set={set} editsNo={editsNo} />
-              ) : (
-                <OutfitPanel state={state} set={set} editsNo={editsNo} />
-              )}
-            </div>
-          </>
-        )}
+        <div role="tablist" className="grid grid-cols-4 px-2 pt-2">
+          {TABS.map((x) => (
+            <button
+              key={x.id}
+              role="tab"
+              id={`tab-${x.id}`}
+              aria-selected={tab === x.id}
+              aria-controls="editor-panel"
+              className={`relative min-h-12 text-[15px] rounded-xl ${tab === x.id ? 'font-semibold text-ink' : 'text-muted hover:bg-panel hover:text-ink'}`}
+              onClick={() => setTab(x.id)}
+            >
+              {x.label()}
+              {tab === x.id && <span className="absolute bottom-1 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-brand" />}
+            </button>
+          ))}
+        </div>
+        <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1">
+          {doNotCrop && tab !== 'size' ? (
+            <Notice tone="warn">{t.doNotCrop}</Notice>
+          ) : tab === 'size' ? (
+            <SizePanel state={state} set={set} refit={refit} onPickPreset={onPickPreset} onOpenAll={onOpenAll} onMarkers={() => setMarkersOpen(true)} doNotCrop={doNotCrop} />
+          ) : tab === 'background' ? (
+            <BackgroundPanel state={state} set={set} />
+          ) : tab === 'retouch' ? (
+            <RetouchPanel state={state} set={set} editsNo={editsNo} />
+          ) : (
+            <OutfitPanel state={state} set={set} editsNo={editsNo} />
+          )}
+        </div>
         <div className="px-4 pt-2" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
           <button className="btn-primary min-h-13 w-full rounded-full text-lg" onClick={() => setSaveOpen(true)}>
             {view === 'layout' ? t.saveSheet : t.saveDigital}
@@ -268,6 +257,19 @@ export default function EditorScreen({ state, set, refit, spec, cut, onBack, onP
         </div>
       </BottomSheet>
       <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} />
+      {area && bg && baseCut && (
+        <AreaBrush
+          src={photo.src}
+          base={baseCut}
+          touch={state.touch}
+          bgColor={bg}
+          onCancel={() => setArea(false)}
+          onApply={(touch) => {
+            set({ touch });
+            setArea(false);
+          }}
+        />
+      )}
       {markersOpen && (
         <div role="dialog" aria-modal="true" aria-label={t.markersTitle} className="fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-bg p-4">
           <h2 className="m-0 text-xl font-semibold">{t.markersTitle}</h2>
@@ -514,13 +516,15 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
       {bg.mode === 'replace' && (
         <p className="m-0 text-xs text-muted">
           {state.mask?.method === 'birefnet' ? t.maskMethodHq : state.mask?.method === 'edge' ? t.maskMethodEdge : t.maskMethodAi}
+          {state.touch ? ` · ${t.areaEdited}` : ''}
         </p>
       )}
+      {bg.mode === 'replace' && <EdgePanel state={state} set={set} />}
     </div>
   );
 }
 
-function AreaPanel({ state, set }: { state: AppState; set: (p: Patch) => void }) {
+function EdgePanel({ state, set }: { state: AppState; set: (p: Patch) => void }) {
   const bg = state.bg;
   const setBg = (patch: Partial<AppState['bg']>) => set((s) => ({ bg: { ...s.bg, ...patch } }));
   const edge = state.mask?.method === 'edge';
@@ -529,10 +533,10 @@ function AreaPanel({ state, set }: { state: AppState; set: (p: Patch) => void })
     const id = setTimeout(() => set({ mask: plainWallMask(state.photo!.src, bg.tolerance) }), 150);
     return () => clearTimeout(id);
   }, [bg.tolerance]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (bg.mode !== 'replace') return <p className="m-0 text-sm text-muted">{t.areaNeedsReplace}</p>;
   return (
     <div className="flex flex-col gap-3 pb-1">
-      <p className="m-0 text-sm text-muted">{t.areaIntro}</p>
+      <h3 className="m-0 text-sm font-semibold">{t.areaEdgeTitle}</h3>
+      <p className="m-0 -mt-2 text-xs text-muted">{t.areaIntro}</p>
       {edge && <Slider id="bg-tol" label={t.edgeTolerance} min={0} max={100} step={1} value={bg.tolerance} onChange={(v) => setBg({ tolerance: v })} help={t.edgeToleranceHelp} />}
       <Slider id="bg-soft" label={t.edgeSoftness} min={0} max={12} step={0.5} value={bg.softness} onChange={(v) => setBg({ softness: v })} />
       <Slider id="bg-tight" label={t.edgeTighten} min={-1} max={1} step={0.05} value={bg.tighten} onChange={(v) => setBg({ tighten: v })} />
