@@ -369,7 +369,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
           d2 = I[2][i] - hb;
         hairNear[i] = alpha[i] > 0.5 && d0 * d0 + d1 * d1 + d2 * d2 < tol ? 1 : 0;
       }
-      boxBlur(hairNear, W, H, Math.max(1, Math.round(S * 0.012)));
+      boxBlur(hairNear, W, H, Math.max(1, Math.round(S * 0.02)));
     }
   }
   // Things lighter than the wall (away from the hair colour), such as a white shirt, skin or a
@@ -386,7 +386,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
     const p = ((I[0][i] - Bw[0][i]) * h0 + (I[1][i] - Bw[1][i]) * h1 + (I[2][i] - Bw[2][i]) * h2) / L2;
     lighter[i] = p < -0.12 ? 1 : 0;
   }
-  boxBlur(lighter, W, H, Math.max(1, Math.round(S * 0.01)));
+  boxBlur(lighter, W, H, Math.max(1, Math.round(S * 0.025)));
   const gapW = new Float32Array(n),
     gapEst = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -397,13 +397,18 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
     let gap = 0,
       gapA = a0;
     let gz = smooth(0.003, 0.04, outside[i]);
-    // The top of the head (above the eyes, over the face width) is dense hair with a scalp
-    // parting that can be close to the wall colour: no strand-gap treatment there.
+    // The head itself is left alone: the top of the head (above the eyes, over the face width)
+    // is dense hair with a scalp parting that can be close to the wall colour, and the face and
+    // ears (down to the chin, a little wider than the face) have shadows that can be too.
+    // Loose strands beside the neck and over the shoulders are still cleaned.
     if (head && gz > 0) {
       const x = i % W,
         y = (i / W) | 0;
       const dx = Math.abs(x - head.cx) / (head.u * 0.5);
-      gz *= Math.max(smooth(0.8, 1, dx), smooth(head.eyesY - head.u * 0.05, head.eyesY + head.u * 0.05, y));
+      const chinY = head.top + head.u;
+      const topOfHead = Math.max(smooth(0.8, 1, dx), smooth(head.eyesY - head.u * 0.05, head.eyesY + head.u * 0.05, y));
+      const faceAndEars = Math.max(smooth(1.2, 1.4, dx), smooth(chinY - head.u * 0.05, chinY + head.u * 0.05, y));
+      gz *= Math.min(topOfHead, faceAndEars);
     }
     if (gz > 0) {
       const h0 = Fh[0][i] - Bw[0][i],
@@ -496,13 +501,16 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
       // against a mid-grey wall) can't be a mix of the two either.
       const fit = smooth(0.25 * L2, 0.08 * L2, off2) * smooth(-0.15, -0.05, p);
       const ac = Math.min(1, Math.max(0, (p - 0.04) / 0.9));
+      const keep = 1 - smooth(0.02, 0.12, hairNear[i]) * smooth(0.02, 0.12, lighter[i]);
       // Only ever lower alpha, and only for pixels that look mostly like the wall.
-      if (ac < a0) a = a0 + (ac - a0) * zone * contrast * fit * smooth(0.6, 0.3, p) * drop;
+      // Only next to hair: along a shirt, shoulder or face the mask is trusted as it is (a white
+      // shirt against a white door is the same colour, so colour can't tell them apart).
+      if (ac < a0) a = a0 + (ac - a0) * zone * contrast * fit * smooth(0.6, 0.3, p) * keep * drop;
       for (let c = 0; c < 3; c++) {
         const f = F[c][i],
           b = B[c][i];
         const fixed = f + a * (I[c][i] - a * f - (1 - a) * b);
-        out[o + c] = Math.round(I[c][i] + (fixed - I[c][i]) * strength * contrast * zone);
+        out[o + c] = Math.round(I[c][i] + (fixed - I[c][i]) * strength * contrast * zone * keep);
       }
     }
     if (gap > 0) {

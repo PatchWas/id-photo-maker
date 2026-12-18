@@ -25,6 +25,8 @@ describe('cleanEdges (hair edge cleanup)', () => {
   // Dark hair on a light wall, hair edge at x=300 with a soft 20 px blend (true alpha), and a
   // soft model mask (8 px ramp) that sits a little outside the real edge, like a real segmenter.
   const W = 600, H = 60;
+  // Where the head is (its top gives the hair colour); eye line far above, so no top-of-head rule here.
+  const head = { cx: 150, top: 0, eyesY: -1000, u: 200 };
   const hair = [40, 35, 30], wall = [235, 236, 238], streak = [190, 165, 140];
   const make = (opts: { streakAt?: number } = {}) => {
     const px = new Uint8ClampedArray(W * H * 4);
@@ -44,14 +46,14 @@ describe('cleanEdges (hair edge cleanup)', () => {
 
   it('makes wall pixels in the soft mask edge transparent', () => {
     const { px, mask } = make();
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     expect(mask[30 * W + 310]).toBeGreaterThan(0.4); // the model thinks this wall pixel is half person
     expect(out[at(310) + 3]).toBeLessThan(40);
   });
 
   it('removes the wall colour from half-transparent hair pixels', () => {
     const { px, mask } = make();
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     const i = at(302); // 40% hair, 60% wall in the photo
     expect(px[i]).toBeGreaterThan(150);
     expect(out[i]).toBeLessThan(90); // now hair coloured
@@ -61,14 +63,14 @@ describe('cleanEdges (hair edge cleanup)', () => {
 
   it('never cuts light hair highlights inside the person', () => {
     const { px, mask } = make({ streakAt: 270 });
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     for (const x of [258, 265, 270, 280]) expect(out[at(x) + 3]).toBe(255);
     expect([...out.slice(at(270), at(270) + 3)]).toEqual(streak);
   });
 
   it('keeps solid areas untouched', () => {
     const { px, mask } = make();
-    const out = cleanEdges(px, W, H, mask, 1);
+    const out = cleanEdges(px, W, H, mask, 1, head);
     expect(out[at(100) + 3]).toBe(255);
     expect([...out.slice(at(100), at(100) + 3)]).toEqual(hair);
     expect(out[at(500) + 3]).toBe(0);
@@ -136,7 +138,7 @@ describe('cleanEdges: thin strands inside a blurry mask', () => {
     }
   // Head position: hair on top (sampled for the hair colour), eye line far above (no top-of-head
   // protection over this strip).
-  const out = cleanEdges(px, W, H, mask, 1, { cx: 200, top: 0, eyesY: -1000, u: 200 });
+  const out = cleanEdges(px, W, H, mask, 1, { cx: 200, top: 0, eyesY: -1000, u: 40 });
   const at = (x: number, y: number) => (y * W + x) * 4;
 
   it('takes the wall colour out of thin strands near the outline', () => {
