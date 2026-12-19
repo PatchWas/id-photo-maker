@@ -96,5 +96,5 @@ i18n: Thai is the default language (`src/i18n/th.ts`), English in `src/i18n/en.t
 - The crown from the mask is the top of the **hair**. UK measures to the crown of the head, not hair.
   Users with high hair should drag the crown marker down. Consider a hair-aware model later.
 - Unverified preset values: see the TODO list in `docs/PRESETS.md`.
-- 2×2 in photos fit only 2 per 4×6 sheet with the 4 mm margin and 3 mm gap. Decide whether to offer a
+- 2×2 in photos fit only 2 per 4×6 sheet with the 0.5 in margin and 3 mm gap (Word's Narrow margin, also used on A4). Decide whether to offer a
   zero-margin layout (6 per sheet) for printers that support borderless.
