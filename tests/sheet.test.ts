@@ -36,14 +36,14 @@ describe('searchPresets (Thai)', () => {
 });
 
 describe('paper margins', () => {
-  it('keeps Word Normal 1 in margins on A4', () => {
+  it('keeps Word Narrow 0.5 in margins on A4', () => {
     const l = layoutSheet(a4, 25.4, 32.5, 300, null);
-    const inch = 300;
+    const margin = 150; // 0.5 in at 300 dpi
     for (const c of l.cells) {
-      expect(c.x).toBeGreaterThanOrEqual(inch - 1);
-      expect(c.y).toBeGreaterThanOrEqual(inch - 1);
-      expect(c.x + l.photoW).toBeLessThanOrEqual(l.sheetW - inch + 1);
-      expect(c.y + l.photoH).toBeLessThanOrEqual(l.sheetH - inch + 1);
+      expect(c.x).toBeGreaterThanOrEqual(margin - 1);
+      expect(c.y).toBeGreaterThanOrEqual(margin - 1);
+      expect(c.x + l.photoW).toBeLessThanOrEqual(l.sheetW - margin + 1);
+      expect(c.y + l.photoH).toBeLessThanOrEqual(l.sheetH - margin + 1);
     }
   });
   it('still fits a 3x4 in photo on 4x6 in when it fills the space exactly', () => {

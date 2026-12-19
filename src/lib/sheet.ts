@@ -6,13 +6,13 @@ export interface Paper {
   label: string;
   w_mm: number;
   h_mm: number;
-  /** White margin on every side, mm. Matches Word's Normal (1 in) on A4; Word's Narrow (0.5 in) on 4×6 in, where 1 in leaves room for very few photos. */
+  /** White margin on every side, mm. Word's "Narrow" setting (0.5 in = 1.27 cm) on both papers. */
   margin_mm: number;
 }
 
 export const PAPERS: Paper[] = [
   { id: '4x6', label: '4 × 6 in (10 × 15 cm)', w_mm: 101.6, h_mm: 152.4, margin_mm: 12.7 },
-  { id: 'a4', label: 'A4', w_mm: 210, h_mm: 297, margin_mm: 25.4 },
+  { id: 'a4', label: 'A4', w_mm: 210, h_mm: 297, margin_mm: 12.7 },
 ];
 
 export interface Layout {
