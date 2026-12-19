@@ -4,6 +4,7 @@ dist-artifact
 public/mediapipe
 public/birefnet
 public/outfit
+public/relight/
 
 # model weights (never commit)
 *.onnx

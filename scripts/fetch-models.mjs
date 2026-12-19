@@ -182,3 +182,55 @@ else {
     console.warn(`WARNING: AI outfit model not available (${e.message}). The app will list the drawn outfits only.`);
   }
 }
+
+// "Studio light" model (optional feature, "not for official documents"). Our own model, trained
+// with training/relight/ and published as a release asset of this repository (never committed).
+// It is small (7 MB), so it is one part. If it can't be fetched the build goes on and the Retouch
+// tab says Studio light isn't available. RELIGHT_MODEL_FILE=/path/relight.onnx uses a local copy.
+const RELIGHT = {
+  version: 'v2-p2', // model version + prepare_outfit.py version
+  urls: ['https://github.com/PatchWas/id-photo-maker/releases/download/relight-model-v2/relight.onnx'],
+  sha256: '63213712d5d66c25b98a11d115ed65de418988ee3f9a53dbb3af28a185b9b79a',
+  input: [256, 320],
+};
+const rOut = join(root, 'public', 'relight');
+const rManifest = join(rOut, 'manifest.json');
+let haveRelight = false;
+try {
+  haveRelight = JSON.parse(await readFile(rManifest, 'utf8')).dir === RELIGHT.version;
+} catch {}
+if (haveRelight) console.log('exists  studio light model');
+else {
+  try {
+    let buf;
+    if (process.env.RELIGHT_MODEL_FILE) buf = await readFile(process.env.RELIGHT_MODEL_FILE);
+    else {
+      const res = await fetch(RELIGHT.urls[0]);
+      if (!res.ok) throw new Error(`download failed: ${res.status} ${RELIGHT.urls[0]}`);
+      buf = Buffer.from(await res.arrayBuffer());
+    }
+    const { createHash } = await import('node:crypto');
+    const hash = createHash('sha256').update(buf).digest('hex');
+    if (hash !== RELIGHT.sha256) throw new Error(`checksum mismatch (${hash})`);
+    // the first Conv has 3 input channels: pad it for the WebGPU Conv bug (same output)
+    const raw = join(tmpdir(), 'relight-raw.onnx'),
+      fixed = join(tmpdir(), 'relight-wg.onnx');
+    await writeFile(raw, buf);
+    execFileSync(process.env.PYTHON || 'python3', [join(root, 'scripts', 'prepare_outfit.py'), raw, fixed], { stdio: 'inherit' });
+    buf = await readFile(fixed);
+    await rm(raw);
+    await rm(fixed);
+    await rm(rOut, { recursive: true, force: true });
+    await mkdir(join(rOut, RELIGHT.version), { recursive: true });
+    const parts = [];
+    for (let i = 0; i * PART < buf.length; i++) {
+      const name = `part-${String(i).padStart(3, '0')}.bin`;
+      await writeFile(join(rOut, RELIGHT.version, name), buf.subarray(i * PART, (i + 1) * PART));
+      parts.push(name);
+    }
+    await writeFile(rManifest, JSON.stringify({ dir: RELIGHT.version, parts, bytes: buf.length, input: RELIGHT.input }, null, 2));
+    console.log('fetched', `studio light model ${(buf.length / 1e6).toFixed(1)} MB`);
+  } catch (e) {
+    console.warn(`WARNING: studio light model not available (${e.message}). The app will hide Studio light.`);
+  }
+}

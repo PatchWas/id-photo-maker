@@ -331,6 +331,17 @@ export const en = {
   blurRetakeNoEdits: 'Your photo looks blurry. This document may not accept edited photos, so please retake it in good light, holding the camera steady.',
   checkSharp: 'Photo is sharp',
   editSharpen: 'sharpening',
+
+  // Studio light (optional AI relight)
+  lightEnable: 'Studio light',
+  lightIntro: 'Evens out shadows and colour casts on you, like studio lighting. Uses a small model on this device (about 7 MB, downloaded once). Your photo is not uploaded.',
+  lightStrength: 'Strength',
+  lightLoading: (mb: number, total: number) => `Downloading the light model, first time only (${mb} of ${total} MB)…`,
+  lightWorking: 'Adjusting the light…',
+  lightFailed: 'Studio light could not run on this device.',
+  lightUnavailable: 'Studio light is not available in this version of the app.',
+  lightCheck: 'Check the result: it can make a photo that is already well lit too bright.',
+  editLight: 'studio light',
 };
 
 export type Strings = typeof en;

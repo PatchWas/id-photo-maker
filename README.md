@@ -25,7 +25,7 @@ several of those are **non-commercial**. All outside components and their licens
 ```bash
 npm install
 pip install -r scripts/requirements.txt   # onnx, used once by fetch-models to adapt BiRefNet for WebGPU (smaller deformable convs, narrower Concat/Split; same output)
-npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~275 MB, in 40 MB parts), the AI outfit model into public/outfit/ (44 MB, `outfit.onnx` (or `outfit.zip`) from this repo's `outfit-model-v1` release; skipped with a warning if missing)
+npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~275 MB, in 40 MB parts), the AI outfit model into public/outfit/ (44 MB, `outfit.onnx` (or `outfit.zip`) from this repo's `outfit-model-v1` release; skipped with a warning if missing), and the studio light model into public/relight/ (7 MB, `relight.onnx` from the `relight-model-v2` release; skipped with a warning if missing)
 npm run dev            # http://localhost:5173
 npm test               # unit tests: framing math, DPI writer, sheet layout, plain-wall mask
 npm run build          # type-check + production build into dist/
@@ -62,13 +62,13 @@ manual markers if the host blocks them.
 | All sizes | Search, filters and custom size over `src/data/presets.json` | `screens/AllSpecsScreen.tsx`, `lib/presets.ts` |
 | Photo sheet | Bottom sheet with drag handle: do/don't examples (own SVG art), compliance notice, Take photo (`getUserMedia`) / Import | `components/BottomSheet.tsx`, `components/PhotoExamples.tsx`, `components/Camera.tsx` |
 | Processing | "Printing" popup with a % counter driven by the real stages (load, face tools, detection) | `components/ProcessingDialog.tsx`, `lib/upload.ts`, `lib/detect.ts` |
-| Editor | Spec bar, photo with size rulers, drag / pinch / wheel / arrow keys to position, guides, hold "Original" to compare. Tabs: Size, Background, Retouch (blur sharpening, brightness, contrast, light skin smoothing; **off by default**), Outfit (AI outfits from an on-device model; optional). "Edit area" refines the cut-out edge | `screens/EditorScreen.tsx`, `lib/geometry.ts`, `lib/mask.ts`, `lib/render.ts`, `lib/outfit.ts`, `lib/aiOutfit.ts` |
+| Editor | Spec bar, photo with size rulers, drag / pinch / wheel / arrow keys to position, guides, hold "Original" to compare. Tabs: Size, Background, Retouch (blur sharpening, Studio light from an on-device model, brightness, contrast, light skin smoothing; **off by default**), Outfit (AI outfits from an on-device model; optional). "Edit area" refines the cut-out edge | `screens/EditorScreen.tsx`, `lib/geometry.ts`, `lib/mask.ts`, `lib/render.ts`, `lib/outfit.ts`, `lib/aiOutfit.ts`, `lib/studioLight.ts` |
 | Layout | Top toggle switches to the A4 / 4×6 print sheet preview with copies and cut guides | `lib/sheet.ts` |
 | Save | True pixel size (mm × dpi / 25.4), DPI in PNG pHYs / JPEG JFIF, JPEG quality stepped down to meet `max_file_kb`; pre-export checklist | `components/ExportSheet.tsx`, `lib/dpi.ts`, `lib/checks.ts` |
 
 **Blurry photos.** After upload the app measures how soft the face is at the size it will be printed (`lib/enhance.ts`, a no-reference blur score). If it looks blurry, a gentle sharpening (unsharp mask on brightness, with a noise gate and a halo limit) switches on by itself, a note says so, and the Retouch tab has the switch and strength slider. It is classic image processing, not AI, so it never invents facial detail. Very blurry photos also get a "please retake" note and a checklist warning. On presets that refuse edited photos it stays off and only suggests a retake. The blur limits in `BLUR` are our own tuned values.
 
-Retouch and outfits are labelled "Optional (not for official documents)". On presets whose authority refuses edited photos they start off, show a warning, and the checklist fails the "edits allowed" check if they are used.
+Retouch, Studio light and outfits are labelled "Optional (not for official documents)". On presets whose authority refuses edited photos they start off, show a warning, and the checklist fails the "edits allowed" check if they are used.
 
 Face checks (guidance only, never block export): head turned or chin up/down (from the face
 transformation matrix) and eyes closed / mouth open / not neutral (from blendshape scores) show a
