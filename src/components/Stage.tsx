@@ -33,10 +33,10 @@ export default function Stage({ state, spec, cut, outfitLayer, guides, original,
     const c = canvas.current;
     if (!c || !photo || !framing) return;
     const id = requestAnimationFrame(() => {
-      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust, markers, outfit: state.outfit, outfitLayer, sharpen: sharpenAmount(state) }, original);
+      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust, markers, outfitLayer, sharpen: sharpenAmount(state) }, original);
     });
     return () => cancelAnimationFrame(id);
-  }, [photo, framing, cut, bg, state.adjust, state.outfit, outfitLayer, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [photo, framing, cut, bg, state.adjust, outfitLayer, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Interaction: drag to move, wheel / pinch to zoom, arrow keys to nudge.
   const pointers = useRef(new Map<number, { x: number; y: number }>());

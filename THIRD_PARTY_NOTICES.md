@@ -14,6 +14,7 @@ own script or from the URL its project publishes.
 | BiRefNet-lite (ONNX export `onnx-community/BiRefNet_lite-ONNX`, revision `de15b22`) | Default background removal (WebGPU) | MIT | MIT (model cards of `ZhengPeng7/BiRefNet_lite` and the ONNX export, read 18 Dec 2026) | https://github.com/ZhengPeng7/BiRefNet |
 | ONNX Runtime Web (`onnxruntime-web` 1.31.1) | Running BiRefNet and the AI outfit model in the browser | MIT | n/a | https://github.com/microsoft/onnxruntime |
 | AI outfit model v1 (this project's own, release `outfit-model-v1`) | Optional AI outfit change (off by default, not for official documents) | This repository | Our own weights, trained on synthetic images made with FLUX.2 [klein] 4B (Apache-2.0); see training/outfit/README.md | https://github.com/PatchWas/id-photo-maker/releases/tag/outfit-model-v1 |
+| MediaPipe Multi-class Selfie Segmenter (`selfie_multiclass_256x256.tflite`, version 1) | Finding hair and background so AI outfits keep hair on top | n/a | Apache-2.0 (Google model card "MediaPipe Multiclass Segmentation", read 19 Dec 2026) | https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf |
 | MediaPipe Selfie Segmenter (`selfie_segmenter.tflite`) | Background removal fallback when WebGPU or BiRefNet is unavailable | n/a | Apache-2.0 (Google model card) | https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square |
 | React, React DOM | UI | MIT | n/a | https://github.com/facebook/react |
 

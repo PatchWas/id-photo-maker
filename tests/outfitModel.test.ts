@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CANON, MODEL_H, MODEL_W, apply, invert, jawMask, overlay, toModel } from '../src/lib/outfitModel';
+import { CANON, MODEL_H, MODEL_W, apply, invert, jawMask, keepMask, modelFrame, overlay, toModel } from '../src/lib/outfitModel';
 import type { Markers } from '../src/lib/geometry';
 
 const tilted: Markers = { crown: { x: 380, y: 150 }, eyes: { x: 400, y: 320 }, chin: { x: 380, y: 560 }, roll: Math.atan2(-20, 240) * -1 };
@@ -58,5 +58,48 @@ describe('overlay', () => {
     expect(o[(4 * w + 16) * 4 + 3]).toBe(0); // unchanged top half
     expect(o[(26 * w + 16) * 4 + 3]).toBeGreaterThan(200); // repainted, away from the edge
     expect(Math.abs(o[(26 * w + 16) * 4] - 25.5)).toBeLessThan(1);
+  });
+});
+
+describe('modelFrame', () => {
+  it('widens the canvas to cover the whole photo width, keeping the face in place', () => {
+    // eyes-to-chin 300 px in a 1100×1300 photo: the training frame covers only the middle
+    const m: Markers = { crown: { x: 550, y: 150 }, eyes: { x: 550, y: 450 }, chin: { x: 550, y: 750 }, roll: 0 };
+    const f = modelFrame(m, 1100, 1300)!;
+    expect(f.w % 16).toBe(0);
+    expect(f.h % 16).toBe(0);
+    expect(f.w).toBeGreaterThan(MODEL_W);
+    const left = apply(f.T, { x: 0, y: 1000 }),
+      right = apply(f.T, { x: 1100, y: 1000 });
+    expect(left.x).toBeGreaterThanOrEqual(0);
+    expect(right.x).toBeLessThanOrEqual(f.w);
+    // eyes-to-chin still the trained size
+    expect(apply(f.T, m.chin).y - apply(f.T, m.eyes).y).toBeCloseTo(CANON.d);
+  });
+  it('keeps the training frame for a photo that fits inside it', () => {
+    const m: Markers = { crown: { x: 500, y: 100 }, eyes: { x: 500, y: 400 }, chin: { x: 500, y: 800 }, roll: 0 };
+    const f = modelFrame(m, 1000, 1200)!;
+    expect(f.w).toBe(MODEL_W);
+    expect(f.h).toBe(MODEL_H);
+  });
+});
+
+describe('keepMask', () => {
+  it('holds the new clothes back on hair and on background away from the person', () => {
+    const w = 64,
+      h = 32,
+      n = w * h;
+    const hair = new Float32Array(n),
+      bg = new Float32Array(n);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (x < 16) bg[y * w + x] = 1; // background on the left
+        if (x >= 40 && x < 48) hair[y * w + x] = 1; // a lock of hair
+      }
+    const k = keepMask(hair, bg, w, h);
+    expect(k[16 * w + 2]).toBeLessThan(0.05); // far background
+    expect(k[16 * w + 13]).toBeGreaterThan(0.9); // just beside the person: the jacket may be wider
+    expect(k[16 * w + 30]).toBeGreaterThan(0.95); // clothes
+    expect(k[16 * w + 44]).toBeLessThan(0.05); // hair
   });
 });

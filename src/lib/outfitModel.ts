@@ -51,6 +51,27 @@ export function toModel(m: Markers): Affine | null {
   };
 }
 
+/** Most the canvas may grow past the training frame on each side, in model pixels (keeps runs fast). */
+const GROW = { side: 256, below: 320 };
+
+/**
+ * The canvas the model runs on: the training frame (512×640, face in the trained place),
+ * widened and lengthened to cover the whole photo, so the old clothes don't show at the
+ * sides of a close-up. Sizes are multiples of 16 (the U-Net halves them four times).
+ */
+export function modelFrame(m: Markers, srcW: number, srcH: number): { T: Affine; w: number; h: number } | null {
+  const T0 = toModel(m);
+  if (!T0) return null;
+  const pts = [apply(T0, { x: 0, y: 0 }), apply(T0, { x: srcW, y: 0 }), apply(T0, { x: 0, y: srcH }), apply(T0, { x: srcW, y: srcH })];
+  const minX = Math.min(...pts.map((p) => p.x)),
+    maxX = Math.max(...pts.map((p) => p.x)),
+    maxY = Math.max(...pts.map((p) => p.y));
+  const x0 = Math.max(-GROW.side, Math.floor(Math.min(0, minX) / 16) * 16);
+  const x1 = Math.min(MODEL_W + GROW.side, Math.ceil(Math.max(MODEL_W, maxX) / 16) * 16);
+  const y1 = Math.min(MODEL_H + GROW.below, Math.ceil(Math.max(MODEL_H, maxY) / 16) * 16);
+  return { T: { ...T0, e: T0.e - x0 }, w: x1 - x0, h: y1 };
+}
+
 export function invert(m: Affine): Affine {
   const det = m.a * m.d - m.b * m.c;
   return {
@@ -68,20 +89,19 @@ export function invert(m: Affine): Affine {
  * trained with: everything below a line through the jaw corners and just under the chin,
  * softened with a Gaussian blur.
  */
-export function jawMask(m: Markers, T: Affine): Float32Array {
-  const w = MODEL_W,
-    h = MODEL_H;
+export function jawMask(m: Markers, T: Affine, w = MODEL_W, h = MODEL_H): Float32Array {
+  const H = MODEL_H; // offsets are in training units, whatever the canvas size
   const chin = apply(T, m.chin);
   const jaw = m.jaw ?? CANON.jaw;
   // After alignment the head axes are the model's x and y, and eyes-to-chin is CANON.d.
   const jl = { x: chin.x + jaw.l.x * CANON.d, y: chin.y + jaw.l.y * CANON.d };
   const jr = { x: chin.x + jaw.r.x * CANON.d, y: chin.y + jaw.r.y * CANON.d };
   const poly: Pt[] = [
-    { x: 0, y: jl.y + 0.03 * h },
-    { x: jl.x, y: jl.y + 0.02 * h },
-    { x: chin.x, y: chin.y + 0.015 * h },
-    { x: jr.x, y: jr.y + 0.02 * h },
-    { x: w, y: jr.y + 0.03 * h },
+    { x: 0, y: jl.y + 0.03 * H },
+    { x: jl.x, y: jl.y + 0.02 * H },
+    { x: chin.x, y: chin.y + 0.015 * H },
+    { x: jr.x, y: jr.y + 0.02 * H },
+    { x: w, y: jr.y + 0.03 * H },
     { x: w, y: h + 1 },
     { x: 0, y: h + 1 },
   ];
@@ -90,7 +110,7 @@ export function jawMask(m: Markers, T: Affine): Float32Array {
     const py = y + 0.5;
     for (let x = 0; x < w; x++) if (inside(poly, x + 0.5, py)) out[y * w + x] = 1;
   }
-  gaussian(out, w, h, (4 * w) / 384);
+  gaussian(out, w, h, (4 * MODEL_W) / 384);
   return out;
 }
 
@@ -139,10 +159,11 @@ export function toInput(rgba: Uint8ClampedArray, w: number, h: number): Float32A
 /**
  * Turn the model's output into an overlay (RGBA, model space). Alpha is the jaw mask, but
  * only where the model really changed the picture: elsewhere the photo shows through, so
- * the background and anything the model left alone keep their exact colours. The overlay
- * also fades out at the model's left, right and bottom edges.
+ * the background and anything the model left alone keep their exact colours. `keep` (0..1,
+ * 1 = may change) holds back hair that falls over the clothes and the background beside the
+ * person. The overlay also fades out at the canvas edges.
  */
-export function overlay(out: Float32Array, input: Uint8ClampedArray, mask: Float32Array, w: number, h: number): Uint8ClampedArray {
+export function overlay(out: Float32Array, input: Uint8ClampedArray, mask: Float32Array, w: number, h: number, keep: Float32Array | null = null): Uint8ClampedArray {
   const n = w * h;
   const diff = new Float32Array(n);
   const rgb = new Uint8ClampedArray(n * 3);
@@ -168,8 +189,43 @@ export function overlay(out: Float32Array, input: Uint8ClampedArray, mask: Float
       res[i * 4] = rgb[i * 3];
       res[i * 4 + 1] = rgb[i * 3 + 1];
       res[i * 4 + 2] = rgb[i * 3 + 2];
-      res[i * 4 + 3] = Math.round(255 * mask[i] * gate[i] * edge);
+      res[i * 4 + 3] = Math.round(255 * mask[i] * gate[i] * edge * (keep ? keep[i] : 1));
     }
   }
   return res;
+}
+
+/**
+ * Where the new clothes may show, from the photo's hair and background chances (model space,
+ * 0..1): not on hair, and not on the background more than a few pixels beside the person.
+ */
+export function keepMask(hair: Float32Array, background: Float32Array, w: number, h: number): Float32Array {
+  const n = w * h;
+  const person = new Float32Array(n);
+  for (let i = 0; i < n; i++) person[i] = 1 - background[i];
+  // grow the person a little: the new jacket may be a bit wider than the old top
+  const grown = maxFilter(person, w, h, 6);
+  gaussian(grown, w, h, 2);
+  const keep = new Float32Array(n);
+  for (let i = 0; i < n; i++) keep[i] = Math.min(1, Math.max(0, grown[i])) * Math.min(1, Math.max(0, 1 - hair[i]));
+  return keep;
+}
+
+/** Square max filter of radius r (separable). */
+function maxFilter(a: Float32Array, w: number, h: number, r: number): Float32Array {
+  const tmp = new Float32Array(a.length),
+    out = new Float32Array(a.length);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let m = 0;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) m = Math.max(m, a[y * w + k]);
+      tmp[y * w + x] = m;
+    }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let m = 0;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) m = Math.max(m, tmp[k * w + x]);
+      out[y * w + x] = m;
+    }
+  return out;
 }

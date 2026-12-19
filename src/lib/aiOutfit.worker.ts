@@ -2,7 +2,7 @@
 // Runtime Web: on the GPU (WebGPU) where the browser has it, else on the CPU (WebAssembly).
 // The model is served by this site itself; the photo never leaves the tab.
 import * as ort from 'onnxruntime-web/webgpu';
-import { MODEL_H, MODEL_W, overlay, toInput } from './outfitModel';
+import { overlay, toInput } from './outfitModel';
 
 interface Manifest {
   dir: string;
@@ -10,7 +10,9 @@ interface Manifest {
   bytes: number;
   outfits: string[];
 }
-type In = { type: 'init'; base: string } | { type: 'run'; id: number; rgba: Uint8ClampedArray; mask: Float32Array; outfit: number };
+type In =
+  | { type: 'init'; base: string }
+  | { type: 'run'; id: number; rgba: Uint8ClampedArray; mask: Float32Array; keep: Float32Array | null; w: number; h: number; outfit: number };
 
 const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 let session: ort.InferenceSession | null = null;
@@ -81,12 +83,12 @@ async function init() {
   ep = 'wasm';
 }
 
-async function infer(x: Float32Array, mask: Float32Array, outfit: number): Promise<Float32Array> {
+async function infer(x: Float32Array, mask: Float32Array, outfit: number, w: number, h: number): Promise<Float32Array> {
   const oh = new Float32Array(manifest!.outfits.length);
   oh[outfit] = 1;
   const res = await session!.run({
-    image: new ort.Tensor('float32', x, [1, 3, MODEL_H, MODEL_W]),
-    mask: new ort.Tensor('float32', mask, [1, 1, MODEL_H, MODEL_W]),
+    image: new ort.Tensor('float32', x, [1, 3, h, w]),
+    mask: new ort.Tensor('float32', mask, [1, 1, h, w]),
     outfit: new ort.Tensor('float32', oh, [1, oh.length]),
   });
   const out = (await res.out.getData()) as Float32Array;
@@ -109,10 +111,11 @@ self.onmessage = async (e: MessageEvent<In>) => {
   }
   try {
     if (!session) throw new Error('not ready');
-    const x = toInput(msg.rgba, MODEL_W, MODEL_H);
+    const { w, h } = msg;
+    const x = toInput(msg.rgba, w, h);
     let out: Float32Array;
     try {
-      out = await infer(x, msg.mask, msg.outfit);
+      out = await infer(x, msg.mask, msg.outfit, w, h);
     } catch (err) {
       if (ep !== 'webgpu') throw err;
       // a GPU that gives a broken result: run it on the CPU from now on
@@ -121,9 +124,9 @@ self.onmessage = async (e: MessageEvent<In>) => {
       await session.release().catch(() => {});
       session = await create(bytes, 'wasm');
       ep = 'wasm';
-      out = await infer(x, msg.mask, msg.outfit);
+      out = await infer(x, msg.mask, msg.outfit, w, h);
     }
-    const rgba = overlay(out, msg.rgba, msg.mask, MODEL_W, MODEL_H);
+    const rgba = overlay(out, msg.rgba, msg.mask, w, h, msg.keep);
     post({ type: 'result', id: msg.id, rgba, ep }, [rgba.buffer]);
   } catch (err) {
     post({ type: 'result', id: msg.id, error: String(err) });

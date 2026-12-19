@@ -1,5 +1,4 @@
 import { toOutput, type Framing, type Markers } from './geometry';
-import { drawOutfit, type OutfitState } from './outfit';
 import { padJpeg, setJpegDpi, setPngDpi } from './dpi';
 import { MEASURE_HEAD_PX, sharpen } from './enhance';
 
@@ -16,9 +15,8 @@ export interface RenderInput {
   framing: Framing;
   bg: string | null; // replacement colour, or null to keep the original background
   adjust: Adjust;
-  /** Head markers in source pixels: needed for skin smoothing and outfits. */
+  /** Head markers in source pixels: needed for skin smoothing. */
   markers?: Markers | null;
-  outfit?: OutfitState;
   /** AI outfit layer at the working photo's size (src/lib/aiOutfit.ts), drawn over the photo. */
   outfitLayer?: HTMLCanvasElement | null;
   /** Sharpening strength 0..100 (0 = off). */
@@ -52,7 +50,6 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
     ctx.putImageData(img, 0, 0);
   }
   if (head && r.adjust.enabled && r.adjust.smooth > 0) smoothSkin(ctx, W, H, head, r.adjust.smooth);
-  if (head && r.outfit && r.outfit.id !== 'none') drawOutfit(ctx, head, r.outfit);
   if (r.adjust.enabled && (r.adjust.brightness || r.adjust.contrast)) applyAdjust(ctx, W, H, r.adjust);
 }
 
