@@ -6,6 +6,7 @@ import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
 import { touchedCutout } from './lib/touchup';
 import { useAiOutfit } from './lib/useAiOutfit';
+import { useStudioLight } from './lib/useStudioLight';
 import { preloadTools } from './lib/detect';
 import { preloadMatting } from './lib/birefnet';
 import { BLUR } from './lib/enhance';
@@ -44,6 +45,7 @@ function applyPreset(s: AppState, p: Preset): AppState {
     adjust: editsOff ? { ...s.adjust, enabled: false } : s.adjust,
     outfit: editsOff ? { ...s.outfit, id: 'none' } : s.outfit,
     enhance: editsOff ? { ...s.enhance, on: false } : s.enhance,
+    light: editsOff ? { ...s.light, on: false } : s.light,
   };
   return { ...next, ...refit(next) };
 }
@@ -153,6 +155,8 @@ export default function App() {
   const cut = useMemo(() => (baseCut && photo && state.touch ? touchedCutout(baseCut, photo.src, state.touch) : baseCut), [baseCut, photo, state.touch]);
   // AI outfit (optional): repaints the clothes on this device when one is picked.
   const aiOutfit = useAiOutfit(state, cut);
+  // Studio light (optional): evens out the light on the person, on this device.
+  const studioLight = useStudioLight(state, cut);
 
   /** Preset picked from home or the size list. */
   function pickPreset(p: Preset) {
@@ -228,6 +232,7 @@ export default function App() {
             cut={cut}
             baseCut={baseCut}
             aiOutfit={aiOutfit}
+            studioLight={studioLight}
             onBack={back}
             onPickPreset={(p) => setState((s) => applyPreset(s, p))}
             onOpenAll={(custom) => go({ name: 'all', filter: custom ? 'sizes' : 'popular', custom, from: 'editor' })}

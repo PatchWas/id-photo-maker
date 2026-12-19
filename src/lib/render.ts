@@ -21,6 +21,8 @@ export interface RenderInput {
   outfitLayer?: HTMLCanvasElement | null;
   /** Sharpening strength 0..100 (0 = off). */
   sharpen?: number;
+  /** Studio light (src/lib/useStudioLight.ts): relit copies of `src` / `cut` to draw instead. */
+  light?: { src: HTMLCanvasElement | null; cut: HTMLCanvasElement | null } | null;
 }
 
 /** Draw the ID photo at W×H output pixels. */
@@ -37,7 +39,8 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   ctx.translate(-f.c.x, -f.c.y);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(replace ? r.cut! : r.src, 0, 0);
+  const lit = original ? null : r.light;
+  ctx.drawImage(replace ? (lit?.cut ?? r.cut!) : (lit?.src ?? r.src), 0, 0);
   if (!original && r.outfitLayer) ctx.drawImage(r.outfitLayer, 0, 0);
   ctx.restore();
   if (original) return;

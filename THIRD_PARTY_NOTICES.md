@@ -12,8 +12,9 @@ own script or from the URL its project publishes.
 | MediaPipe Tasks Vision (`@mediapipe/tasks-vision`) | Running the face and segmentation models | Apache-2.0 | n/a | https://github.com/google-ai-edge/mediapipe |
 | MediaPipe Face Landmarker (`face_landmarker.task`) | Face landmarks, blendshapes, head pose (guidance only, no recognition) | n/a | Apache-2.0 (Google model cards: BlazeFace short range, Face Mesh V2, Blendshape V2) | https://huggingface.co/litert-community/MediaPipe-FaceLandmarker |
 | BiRefNet-lite (ONNX export `onnx-community/BiRefNet_lite-ONNX`, revision `de15b22`) | Default background removal (WebGPU) | MIT | MIT (model cards of `ZhengPeng7/BiRefNet_lite` and the ONNX export, read 18 Dec 2026) | https://github.com/ZhengPeng7/BiRefNet |
-| ONNX Runtime Web (`onnxruntime-web` 1.31.1) | Running BiRefNet and the AI outfit model in the browser | MIT | n/a | https://github.com/microsoft/onnxruntime |
+| ONNX Runtime Web (`onnxruntime-web` 1.31.1) | Running BiRefNet, the AI outfit model and the studio light model in the browser | MIT | n/a | https://github.com/microsoft/onnxruntime |
 | AI outfit model v1 (this project's own, release `outfit-model-v1`) | Optional AI outfit change (off by default, not for official documents) | This repository | Our own weights, trained on synthetic images made with FLUX.2 [klein] 4B (Apache-2.0); see training/outfit/README.md | https://github.com/PatchWas/id-photo-maker/releases/tag/outfit-model-v1 |
+| Studio light model v2 (this project's own, release `relight-model-v2`) | Optional "Studio light" in Retouch (off by default, not for official documents) | This repository | Our own weights, trained on synthetic people made with FLUX.2 [klein] 4B and relit by Qwen-Image-Edit-2511 + LoRAs (all Apache-2.0); see training/relight/README.md | https://github.com/PatchWas/id-photo-maker/releases/tag/relight-model-v2 |
 | MediaPipe Multi-class Selfie Segmenter (`selfie_multiclass_256x256.tflite`, version 1) | Finding hair and background so AI outfits keep hair on top | n/a | Apache-2.0 (Google model card "MediaPipe Multiclass Segmentation", read 19 Dec 2026) | https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf |
 | MediaPipe Selfie Segmenter (`selfie_segmenter.tflite`) | Background removal fallback when WebGPU or BiRefNet is unavailable | n/a | Apache-2.0 (Google model card) | https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square |
 | React, React DOM | UI | MIT | n/a | https://github.com/facebook/react |
@@ -24,6 +25,12 @@ Training only (not shipped, used in `training/outfit/` to make the AI outfit mod
 FLUX.2 [klein] 4B (`black-forest-labs/FLUX.2-klein-4B`, Apache-2.0; the 9B variant is non-commercial and is not used),
 DINOv2-small (`facebook/dinov2-small`, Apache-2.0), MediaPipe Face Landmarker (Apache-2.0), PyTorch (BSD-3-Clause),
 diffusers and transformers (Apache-2.0).
+
+Training only (not shipped, used in `training/relight/` to make the studio light model, read 18 Dec 2026):
+FLUX.2 [klein] 4B (Apache-2.0), Qwen-Image-Edit-2511 (`Qwen/Qwen-Image-Edit-2511`, Apache-2.0) and its GGUF build
+(`unsloth/Qwen-Image-Edit-2511-GGUF`, Apache-2.0), the QIE-2511 Studio-DeLight LoRA (`mario-d-robot/QIE-2511-Studio-DeLight`, Apache-2.0) and the
+Qwen-Image-Edit-2511 Lightning LoRA (`lightx2v/Qwen-Image-Edit-2511-Lightning`, Apache-2.0), MediaPipe Face Landmarker (Apache-2.0), PyTorch (BSD-3-Clause),
+diffusers, transformers and gguf (Apache-2.0 / MIT).
 
 ## Optional GPU services (`optional-gpu/`, documented only, not built, off by default)
 

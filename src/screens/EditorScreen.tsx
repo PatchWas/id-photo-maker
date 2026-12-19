@@ -11,6 +11,8 @@ import { checkAccess } from '../lib/exportGate';
 import { OUTFITS, isAiOutfit, outfitParts, type OutfitId } from '../lib/outfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
+import { studioLightAvailable } from '../lib/studioLight';
+import type { LitImages, StudioLightRun } from '../lib/useStudioLight';
 import { plainWallMask } from '../lib/upload';
 import { BLUR } from '../lib/enhance';
 import Stage, { useStats } from '../components/Stage';
@@ -34,6 +36,8 @@ interface Props {
   baseCut: HTMLCanvasElement | null;
   /** The AI outfit run (when an AI outfit is picked). */
   aiOutfit: AiOutfitRun;
+  /** Studio light run and the relit images (when it is on). */
+  studioLight: { run: StudioLightRun; lit: LitImages };
   onBack: () => void;
   onPickPreset: (p: Preset) => void;
   onOpenAll: (custom: boolean) => void;
@@ -56,7 +60,7 @@ const SIZE_IDS = [
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, onBack, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, onBack, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -77,6 +81,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const bg = state.bg.mode === 'replace' && cut && !doNotCrop ? state.bg.color : null;
   const paper = PAPERS.find((x) => x.id === paperId)!;
   const outfitLayer = doNotCrop ? null : outfitLayerOf(aiOutfit);
+  const light = doNotCrop ? null : studioLight.lit;
 
   // Open the marker editor straight away when the face could not be found.
   useEffect(() => {
@@ -89,9 +94,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
     if (!needSingle || !state.framing) return null;
     if (doNotCrop) return photo.full;
     const [c, ctx] = newCanvas(spec.W, spec.H);
-    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfitLayer, sharpen: sharpenAmount(state) });
+    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfitLayer, sharpen: sharpenAmount(state), light });
     return c;
-  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, outfitLayer, state.enhance]);
+  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, outfitLayer, state.enhance, light]);
 
   // Print the sheet straight from the browser at the preset's DPI and the paper's real size.
   const sheetLayout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies), [paper, p, copies]);
@@ -199,6 +204,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
                   spec={spec}
                   cut={cut}
                   outfitLayer={outfitLayer}
+                  light={light}
                   width={w}
                   flat
                   guides={guides && !doNotCrop && !original}
@@ -263,7 +269,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           ) : tab === 'background' ? (
             <BackgroundPanel state={state} set={set} />
           ) : tab === 'retouch' ? (
-            <RetouchPanel state={state} set={set} editsNo={editsNo} />
+            <RetouchPanel state={state} set={set} editsNo={editsNo} light={studioLight.run} />
           ) : (
             <OutfitPanel state={state} set={set} editsNo={editsNo} run={aiOutfit} />
           )}
@@ -650,7 +656,7 @@ function EdgePanel({ state, set }: { state: AppState; set: (p: Patch) => void })
   );
 }
 
-function RetouchPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch) => void; editsNo: boolean }) {
+function RetouchPanel({ state, set, editsNo, light }: { state: AppState; set: (p: Patch) => void; editsNo: boolean; light: StudioLightRun }) {
   const a = state.adjust;
   const setA = (patch: Partial<AppState['adjust']>) => set((s) => ({ adjust: { ...s.adjust, ...patch } }));
   return (
@@ -659,6 +665,8 @@ function RetouchPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch
       <hr className="m-0 border-line" />
       <OptionalTag />
       {editsNo && <Notice tone="danger">{t.bgEditWarning}</Notice>}
+      <StudioLightBlock state={state} set={set} run={light} />
+      <hr className="m-0 border-line" />
       <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
         <span className="flex flex-col">
           {t.adjustEnable}
@@ -672,6 +680,54 @@ function RetouchPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch
       <button className="btn-ghost min-h-10 rounded-full" onClick={() => setA({ enabled: false, brightness: 0, contrast: 0, smooth: 0 })}>
         {t.reset}
       </button>
+    </div>
+  );
+}
+
+/** Studio light: evens out the light on the person with a small on-device model. Off by default. */
+function StudioLightBlock({ state, set, run }: { state: AppState; set: (p: Patch) => void; run: StudioLightRun }) {
+  const l = state.light;
+  const setL = (patch: Partial<AppState['light']>) => set((s) => ({ light: { ...s.light, ...patch } }));
+  // listed only where this site serves the model (not in the artifact build)
+  const [ok, setOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    studioLightAvailable().then((v) => live && setOk(v));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (ok === null) return null;
+  if (!ok)
+    return (
+      <p className="m-0 text-sm text-muted">
+        <span className="font-semibold text-ink">{t.lightEnable}</span> · {t.lightUnavailable}
+      </p>
+    );
+  const status = !l.on
+    ? null
+    : run.status === 'loading'
+      ? t.lightLoading(Math.round(run.loaded / 1e5) / 10, Math.round(run.total / 1e5) / 10)
+      : run.status === 'working'
+        ? t.lightWorking
+        : run.status === 'failed'
+          ? t.lightFailed
+          : t.lightCheck;
+  return (
+    <div className="flex flex-col gap-3">
+      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+        <span className="flex flex-col">
+          {t.lightEnable}
+          <span className="text-xs font-normal text-muted">{t.lightIntro}</span>
+        </span>
+        <input id="light-on" type="checkbox" role="switch" className="size-5" checked={l.on} onChange={(e) => setL({ on: e.target.checked })} />
+      </label>
+      {status && (
+        <p className={`m-0 text-sm ${run.status === 'failed' ? 'text-warn' : 'text-muted'}`} role="status">
+          {status}
+        </p>
+      )}
+      <Slider id="light-s" label={t.lightStrength} min={0} max={100} step={5} value={l.strength} disabled={!l.on || run.status === 'failed'} onChange={(v) => setL({ strength: v })} />
     </div>
   );
 }

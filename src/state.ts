@@ -32,6 +32,11 @@ export interface EnhanceState {
   score: number | null;
 }
 
+export interface LightState {
+  on: boolean;
+  strength: number; // 0..100
+}
+
 export interface AppState {
   preset: Preset | null;
   photo: Photo | null;
@@ -46,6 +51,8 @@ export interface AppState {
   adjust: Adjust;
   enhance: EnhanceState;
   outfit: OutfitState;
+  /** Studio light (optional, not for official documents): evens out the light on the person. */
+  light: LightState;
   ai: AiStatus;
   note: string | null;
   /** Head pose and expression from on-device detection. Guidance only; never stored or sent. */
@@ -66,6 +73,7 @@ export const initialState: AppState = {
   adjust: initialAdjust,
   enhance: { on: false, amount: 0, score: null },
   outfit: initialOutfit,
+  light: { on: false, strength: 60 },
   ai: 'idle',
   note: null,
   quality: null,
