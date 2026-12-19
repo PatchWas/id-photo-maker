@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { PRESETS, presetLabel, type Preset } from '../lib/presets';
 import { CATEGORIES, type AllFilter } from '../lib/categories';
-import { AppMark, HeroArt, Icon, Person } from '../components/Art';
+import { AppMark, HeroArt, Icon, Person, Photo, PHOTOS } from '../components/Art';
 import Notice from '../components/Notice';
 import ThemeToggle from '../components/ThemeToggle';
 
@@ -66,7 +66,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
         <div className="grid grid-cols-[1.45fr_1fr] gap-3">
           <button className="group relative row-span-2 flex min-h-44 items-center gap-3 overflow-hidden rounded-3xl bg-tint p-3 text-left hover:bg-tint-hover" onClick={() => onPick(one)}>
             <span className="w-[46%] shrink-0 rotate-[-4deg] rounded-lg bg-paper p-1 shadow-md transition-transform group-hover:rotate-0">
-              <Person shirt="tee" bg="#F3F6FB" className="block aspect-[5/6] w-full rounded" />
+              <Photo src={PHOTOS.tile1inch} className="block aspect-[5/6] w-full rounded" fallback={<Person shirt="tee" bg="#F3F6FB" className="block aspect-[5/6] w-full rounded" />} />
             </span>
             <span className="flex flex-1 flex-col items-center">
               <span className="text-2xl font-bold">{t.tileInch('1')}</span>

@@ -42,3 +42,10 @@ See [optional-gpu/README.md](optional-gpu/README.md). **Non-commercial or restri
 BRIA RMBG-1.4, RMBG-2.0 and RMBG-3.0 (CC BY-NC 4.0, gated weights; RMBG-3.0 also needs a 32 GB GPU; checked 18 Dec 2026), `@imgly/background-removal` (AGPL), InsightFace pretrained models
 (non-commercial research only), face-api.js (unmaintained), Face++ (online third-party API), and any
 component whose license could not be confirmed.
+
+## Example photos
+
+The example photos on the home screen and the photo examples sheet (`src/assets/examples/`) were
+made with OpenAI's ChatGPT image generation by the project owner on 19 Dec 2026. They show a
+fictional person, not a real individual. Under OpenAI's terms the user owns the output; re-check
+those terms before a commercial release.
