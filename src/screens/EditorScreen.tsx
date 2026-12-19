@@ -527,16 +527,17 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
   const deg = Math.round(((f.rot * 180) / Math.PI) * 10) / 10;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
-        <div className="flex shrink-0 flex-col gap-2">
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint" onClick={() => onOpenAll(true)}>
+      {/* On desktop, Custom/All sit in one row above the tiles so the tile row gets the panel's full width. */}
+      <div className="flex gap-2 wide:flex-col">
+        <div className="flex shrink-0 flex-col gap-2 wide:flex-row">
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint wide:flex-1" onClick={() => onOpenAll(true)}>
             <Icon.custom className="size-4" /> {t.quickCustom}
           </button>
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint" onClick={() => onOpenAll(false)}>
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint wide:flex-1" onClick={() => onOpenAll(false)}>
             <Icon.grid className="size-4" /> {t.seeAll}
           </button>
         </div>
-        <ScrollRow ref={row} wrapClassName="flex-1" className="flex gap-2" role="radiogroup" aria-label={t.presetsLabel}>
+        <ScrollRow ref={row} wrapClassName="flex-1" className="flex snap-x snap-mandatory gap-2 scroll-px-11" role="radiogroup" aria-label={t.presetsLabel}>
           {list.map((p) => {
             const on = p.id === cur.id;
             return (
@@ -544,7 +545,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
                 key={p.id}
                 role="radio"
                 aria-checked={on}
-                className={`flex w-32 shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
+                className={`flex w-32 shrink-0 snap-start flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
                 onClick={() => !on && onPickPreset(p)}
               >
                 <span className="line-clamp-3 text-sm font-semibold leading-snug" title={presetLabel(p)}>{tileLabel(p)}</span>
