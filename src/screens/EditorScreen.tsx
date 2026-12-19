@@ -130,7 +130,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const editsNo = p.digital_edits_allowed === 'no';
 
   return (
-    <div className="flex h-dvh w-full flex-col bg-panel wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,440px)] wide:grid-rows-[auto_minmax(0,1fr)]">
+    <div className="flex h-dvh w-full flex-col bg-panel wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(400px,44vw,600px)] wide:grid-rows-[auto_minmax(0,1fr)]">
       {/* Top bar */}
       <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] wide:col-span-2 wide:flex-row wide:flex-wrap wide:items-center wide:gap-3 wide:pb-1">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 wide:order-1 wide:basis-full [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:basis-auto [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:gap-3">
@@ -255,7 +255,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
             </button>
           ))}
         </div>
-        <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1">
+        <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="@container h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1">
           {doNotCrop && tab !== 'size' ? (
             <Notice tone="warn">{t.doNotCrop}</Notice>
           ) : tab === 'size' ? (
@@ -527,16 +527,17 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
   const deg = Math.round(((f.rot * 180) / Math.PI) * 10) / 10;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
-        <div className="flex shrink-0 flex-col gap-2">
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint" onClick={() => onOpenAll(true)}>
+      {/* In a narrow side panel, Custom/All sit above the tiles so at least two tiles show in full beside the arrows. */}
+      <div className="flex gap-2 wide:flex-col wide:@min-[500px]:flex-row">
+        <div className="flex shrink-0 flex-col gap-2 wide:flex-row wide:@min-[500px]:flex-col">
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint wide:flex-1 wide:@min-[500px]:flex-none" onClick={() => onOpenAll(true)}>
             <Icon.custom className="size-4" /> {t.quickCustom}
           </button>
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint" onClick={() => onOpenAll(false)}>
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint wide:flex-1 wide:@min-[500px]:flex-none" onClick={() => onOpenAll(false)}>
             <Icon.grid className="size-4" /> {t.seeAll}
           </button>
         </div>
-        <ScrollRow ref={row} wrapClassName="flex-1" className="flex gap-2" role="radiogroup" aria-label={t.presetsLabel}>
+        <ScrollRow ref={row} wrapClassName="flex-1" className="flex snap-x snap-mandatory gap-2 scroll-px-11" role="radiogroup" aria-label={t.presetsLabel}>
           {list.map((p) => {
             const on = p.id === cur.id;
             return (
@@ -544,7 +545,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
                 key={p.id}
                 role="radio"
                 aria-checked={on}
-                className={`flex w-32 shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
+                className={`flex w-32 shrink-0 snap-start flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
                 onClick={() => !on && onPickPreset(p)}
               >
                 <span className="line-clamp-3 text-sm font-semibold leading-snug" title={presetLabel(p)}>{tileLabel(p)}</span>
