@@ -159,6 +159,8 @@ export const en = {
   filterSizes: 'Photo sizes',
   filterLabel: 'Filter presets',
   presetsLabel: 'Presets',
+  scrollLeft: 'Scroll left',
+  scrollRight: 'Scroll right',
   stepsLabel: 'Steps',
   stepNavLabel: 'Step navigation',
   inch: 'inch',

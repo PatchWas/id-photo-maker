@@ -150,6 +150,8 @@ export const th: Strings = {
   filterSizes: 'ขนาดรูปทั่วไป',
   filterLabel: 'กรองขนาดรูป',
   presetsLabel: 'ขนาดสำเร็จรูป',
+  scrollLeft: 'เลื่อนไปทางซ้าย',
+  scrollRight: 'เลื่อนไปทางขวา',
   stepsLabel: 'ขั้นตอน',
   stepNavLabel: 'ไปขั้นตอนอื่น',
   inch: 'นิ้ว',

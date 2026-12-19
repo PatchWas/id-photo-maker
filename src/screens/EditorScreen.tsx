@@ -14,6 +14,7 @@ import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import { plainWallMask } from '../lib/upload';
 import { BLUR } from '../lib/enhance';
 import Stage, { useStats } from '../components/Stage';
+import ScrollRow from '../components/ScrollRow';
 import MarkerEditor from '../components/MarkerEditor';
 import AreaBrush from '../components/AreaBrush';
 import BottomSheet from '../components/BottomSheet';
@@ -535,7 +536,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
             <Icon.grid className="size-4" /> {t.seeAll}
           </button>
         </div>
-        <div ref={row} className="no-scrollbar flex flex-1 gap-2 overflow-x-auto" role="radiogroup" aria-label={t.presetsLabel}>
+        <ScrollRow ref={row} wrapClassName="flex-1" className="flex gap-2" role="radiogroup" aria-label={t.presetsLabel}>
           {list.map((p) => {
             const on = p.id === cur.id;
             return (
@@ -551,7 +552,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
               </button>
             );
           })}
-        </div>
+        </ScrollRow>
       </div>
       {!doNotCrop && (
         <>
