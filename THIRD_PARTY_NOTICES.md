@@ -52,7 +52,7 @@ component whose license could not be confirmed.
 
 ## Example photos
 
-The example photos on the home screen and the photo examples sheet (`src/assets/examples/`) were
+The example photos on the home screen, the photo examples sheet and the outfit tiles (`src/assets/examples/`) were
 made with OpenAI's ChatGPT image generation by the project owner on 19 Dec 2026. They show a
-fictional person, not a real individual. Under OpenAI's terms the user owns the output; re-check
+fictional person (the outfit tiles show clothes only), not a real individual. Under OpenAI's terms the user owns the output; re-check
 those terms before a commercial release.

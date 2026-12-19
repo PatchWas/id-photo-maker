@@ -9,6 +9,9 @@ import exCovered from '../assets/examples/example-covered.webp';
 import exShadow from '../assets/examples/example-shadow.webp';
 import exCropped from '../assets/examples/example-cropped.webp';
 import exTurned from '../assets/examples/example-turned.webp';
+import outfitNavy from '../assets/examples/outfit-navy.webp';
+import outfitBlack from '../assets/examples/outfit-black.webp';
+import outfitWhite from '../assets/examples/outfit-white.webp';
 
 export type PersonVariant = 'good' | 'covered' | 'shadow' | 'cropped' | 'turned';
 
@@ -71,6 +74,9 @@ export const PHOTOS = {
   shadow: exShadow,
   cropped: exCropped,
   turned: exTurned,
+  outfitNavy,
+  outfitBlack,
+  outfitWhite,
 } as const;
 
 /**
