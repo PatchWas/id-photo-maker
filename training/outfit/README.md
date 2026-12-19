@@ -28,6 +28,6 @@ then edits the clothes into each outfit. No real people's photos are used. DINOv
    (eye position and eyes-to-chin distance, measured with MediaPipe on the training images).
 
 Model v1 (19 Dec 2026): 1,500 synthetic people at 512×640, channels 48-96-192-384-384,
-fp32 ONNX 44 MB. About 12 s per outfit on a 4-core CPU in the browser (WebAssembly, one thread),
+fp32 ONNX 44 MB (`scripts/prepare_outfit.py` pads Conv inputs to a multiple of 4 channels at build time, working around an ONNX Runtime Web WebGPU bug). About 12 s per outfit on a 4-core CPU in the browser (WebAssembly, one thread),
 faster with WebGPU. Known issues: occasional white or skin-coloured blobs near the shoulders or
 the bottom edge; long hair over the shoulders can be cut short.
