@@ -92,7 +92,9 @@ else {
 // committed). Checked against its SHA-256. If it can't be fetched the build goes on and the app
 // simply doesn't list the AI outfits. OUTFIT_MODEL_FILE=/path/outfit.onnx uses a local copy.
 const OUTFIT = {
-  version: 'v1',
+  // folder name: the model version plus the prepare_outfit.py version (bump either to make
+  // browsers fetch the new file)
+  version: 'v1-p2',
   // The release asset is outfit.onnx, or outfit.onnx inside outfit.zip (either works).
   urls: [
     'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.onnx',
@@ -154,6 +156,15 @@ else {
     const { createHash } = await import('node:crypto');
     const hash = createHash('sha256').update(buf).digest('hex');
     if (hash !== OUTFIT.sha256) throw new Error(`checksum mismatch (${hash})`);
+    // Work around a WebGPU Conv bug (wrong results unless input channels are a multiple of 4).
+    // Needs Python 3 with `pip install onnx`; the output is the same.
+    const raw = join(tmpdir(), 'outfit-raw.onnx'),
+      fixed = join(tmpdir(), 'outfit-wg.onnx');
+    await writeFile(raw, buf);
+    execFileSync(process.env.PYTHON || 'python3', [join(root, 'scripts', 'prepare_outfit.py'), raw, fixed], { stdio: 'inherit' });
+    buf = await readFile(fixed);
+    await rm(raw);
+    await rm(fixed);
     await rm(oOut, { recursive: true, force: true });
     await mkdir(join(oOut, OUTFIT.version), { recursive: true });
     const parts = [];
