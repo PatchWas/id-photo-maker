@@ -93,8 +93,11 @@ else {
 // simply doesn't list the AI outfits. OUTFIT_MODEL_FILE=/path/outfit.onnx uses a local copy.
 const OUTFIT = {
   version: 'v1',
-  // GitHub's release page doesn't accept .onnx uploads, so the asset is outfit.onnx inside a zip.
-  url: 'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.zip',
+  // The release asset is outfit.onnx, or outfit.onnx inside outfit.zip (either works).
+  urls: [
+    'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.onnx',
+    'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.zip',
+  ],
   sha256: 'afbcc4b145c00253479dcc32d8de91fefd41ac6ffcff5153a5d5173b9fa2b0e0',
   outfits: ['navy_suit', 'black_suit_tie', 'white_shirt'],
 };
@@ -135,9 +138,18 @@ else {
     let buf;
     if (process.env.OUTFIT_MODEL_FILE) buf = await readFile(process.env.OUTFIT_MODEL_FILE);
     else {
-      const res = await fetch(OUTFIT.url);
-      if (!res.ok) throw new Error(`download failed (${res.status}): ${OUTFIT.url}`);
-      buf = unzipOne(Buffer.from(await res.arrayBuffer()), 'outfit.onnx');
+      const tried = [];
+      for (const url of OUTFIT.urls) {
+        const res = await fetch(url);
+        if (!res.ok) {
+          tried.push(`${res.status} ${url}`);
+          continue;
+        }
+        const data = Buffer.from(await res.arrayBuffer());
+        buf = url.endsWith('.zip') ? unzipOne(data, 'outfit.onnx') : data;
+        break;
+      }
+      if (!buf) throw new Error(`download failed: ${tried.join(', ')}`);
     }
     const { createHash } = await import('node:crypto');
     const hash = createHash('sha256').update(buf).digest('hex');

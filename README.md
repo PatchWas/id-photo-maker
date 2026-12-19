@@ -25,7 +25,7 @@ several of those are **non-commercial**. All outside components and their licens
 ```bash
 npm install
 pip install -r scripts/requirements.txt   # onnx, used once by fetch-models to adapt BiRefNet for WebGPU (smaller deformable convs, narrower Concat/Split; same output)
-npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~275 MB, in 40 MB parts), the AI outfit model into public/outfit/ (44 MB, `outfit.zip` from this repo's `outfit-model-v1` release; skipped with a warning if missing)
+npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~275 MB, in 40 MB parts), the AI outfit model into public/outfit/ (44 MB, `outfit.onnx` (or `outfit.zip`) from this repo's `outfit-model-v1` release; skipped with a warning if missing)
 npm run dev            # http://localhost:5173
 npm test               # unit tests: framing math, DPI writer, sheet layout, plain-wall mask
 npm run build          # type-check + production build into dist/
