@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeMask, refineMask } from '../src/lib/mask';
+import { edgeMask, estimateForeground, refineMask } from '../src/lib/mask';
 
 describe('edgeMask', () => {
   it('separates a dark subject from a plain light wall', () => {
@@ -281,5 +281,34 @@ describe('refineMask: BiRefNet matte', () => {
     const loose = refineMask({ w, h, data, method: 'birefnet' }, w, h, 0, -1);
     expect(tight[2 * w + 50]).toBeLessThan(0.3);
     expect(loose[2 * w + 50]).toBeGreaterThan(0.7);
+  });
+});
+
+describe('estimateForeground: see-through hair on a white wall', () => {
+  // Dark-brown person on the left, white wall on the right, and a band of half see-through
+  // strands (a few pixels wide, as hair is) whose photo colour is half brown, half wall.
+  const W = 120, H = 60;
+  const brown = [70, 45, 30], wall = [245, 245, 240];
+  const px = new Uint8ClampedArray(W * H * 4);
+  const alpha = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const a = x < 50 ? 1 : x < 56 ? 0.5 : 0;
+      alpha[i] = a;
+      for (let k = 0; k < 3; k++) px[i * 4 + k] = Math.round(a * brown[k] + (1 - a) * wall[k]);
+      px[i * 4 + 3] = 255;
+    }
+  const out = estimateForeground(px, W, H, alpha);
+
+  it('gives the strands the person colour, not the wall colour', () => {
+    const i = (30 * W + 53) * 4; // middle of the see-through band
+    for (let k = 0; k < 3; k++) expect(Math.abs(out[i + k] - brown[k])).toBeLessThan(25);
+  });
+  it('keeps the photo inside the person and sets the matte as alpha', () => {
+    const i = (30 * W + 20) * 4;
+    expect([out[i], out[i + 1], out[i + 2], out[i + 3]]).toEqual([...brown, 255]);
+    expect(out[(30 * W + 53) * 4 + 3]).toBe(128);
+    expect(out[(30 * W + 100) * 4 + 3]).toBe(0);
   });
 });
