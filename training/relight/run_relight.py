@@ -1,4 +1,7 @@
-# ID Photo Maker: train a small in-browser "studio light" model on synthetic data.
+# ID Photo Maker: train a small in-browser "studio light" model on synthetic data (v3).
+# v3 vs v2: adds well-lit people whose target is the photo itself (so good photos are left alone), more badly lit
+# people, losses that keep colour changes smooth and grey (no tinted hair, no blotches on bright clothes), and a
+# warm start from the v2 weights when the earlier run is added as input.
 # Stages: prompts -> FLUX.2 klein 4B makes badly lit synthetic portraits -> Qwen-Image-Edit-2511 + Studio-DeLight
 # relights them (teacher) -> quality check -> train a tiny gain/bias model -> ONNX export + results grid.
 # Every stage resumes from what is already in --out and has a time budget (Kaggle: 12 h per run).
@@ -17,7 +20,9 @@ ap.add_argument("--size", default="512x640", help="WxH of generated photos")
 ap.add_argument("--gen-hours", type=float, default=7.0, help="budget for inputs + teacher (from start of run)")
 ap.add_argument("--train-hours", type=float, default=2.0)
 ap.add_argument("--train-steps", type=int, default=40000)
-ap.add_argument("--holdout", type=int, default=16)
+ap.add_argument("--holdout", type=int, default=16, help="held-out people per group (badly lit / well lit)")
+ap.add_argument("--good", type=int, default=500, help="well-lit people whose target is the photo itself")
+ap.add_argument("--init", default="auto", help="auto = start from relight_G.pt of an earlier run in /kaggle/input; none; or a path")
 ap.add_argument("--gguf", default="qwen-image-edit-2511-Q3_K_M.gguf", help="Q3_K_M (~10 GB) fits a T4 with room; Q4_0 is ~12 GB")
 ap.add_argument("--teacher-dtype", default="auto", help="auto | fp16 | bf16 | fp32 compute dtype for the teacher")
 ap.add_argument("--device", default="auto", help="auto | cpu (cpu only for a smoke test)")
@@ -27,7 +32,8 @@ args = ap.parse_args()
 T0 = time.time()
 W, H = (int(v) for v in args.size.split("x"))
 OUT = args.out; os.makedirs(OUT, exist_ok=True)
-D = f"{OUT}/pairs"; EMB = f"{OUT}/emb"; os.makedirs(D, exist_ok=True); os.makedirs(EMB, exist_ok=True)
+D = f"{OUT}/pairs"; EMB = "/tmp/relight-emb" if OUT.startswith("/kaggle") else f"{OUT}/emb";  # Kaggle: keep big embeddings off the 20 GB output disk
+os.makedirs(D, exist_ok=True); os.makedirs(EMB, exist_ok=True)
 STAGES = set(args.stages.split(","))
 import sys, traceback, shutil
 os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
@@ -43,8 +49,9 @@ _old = [p for p in glob.glob("/kaggle/input/**/pairs/*.png", recursive=True) if 
 for p in _old:
     q = f"{D}/{os.path.basename(p)}"
     if not os.path.exists(q): shutil.copy(p, q)
-for p in glob.glob("/kaggle/input/**/prompts.json", recursive=True)[:1]:
-    if not os.path.exists(f"{OUT}/prompts.json"): shutil.copy(p, f"{OUT}/prompts.json")
+for name in ("prompts.json", "prompts_good.json"):
+    for p in glob.glob(f"/kaggle/input/**/{name}", recursive=True)[:1]:
+        if not os.path.exists(f"{OUT}/{name}"): shutil.copy(p, f"{OUT}/{name}")
 if _old: print(f"reused {len(_old)} photos from an earlier run", flush=True)
 import torch
 NG = torch.cuda.device_count() if args.device == "auto" else 0
@@ -104,14 +111,36 @@ def make_prompts(n, seed=7):
                    f"amateur snapshot, realistic skin texture, photorealistic")
     return out
 
-if "prompts" in STAGES and not os.path.exists(f"{OUT}/prompts.json"):
-    json.dump(make_prompts(args.persons), open(f"{OUT}/prompts.json", "w"), indent=0)
+GOOD_LIGHTS = [
+    "soft even front lighting from a large softbox, correctly exposed, natural colours, no harsh shadows",
+    "bright even daylight from a big window behind the camera, correctly exposed, natural skin tones",
+    "professional photo studio lighting, soft key light and fill light, even exposure, neutral white balance",
+    "even overcast daylight, soft shadows, correctly exposed, true colours",
+    "well lit indoor photo with soft diffused light, neutral colours, good exposure",
+]
+def make_good_prompts(n, seed=11):
+    """Same kinds of people, but already in good light: the model must leave these alone."""
+    base = make_prompts(n, seed)
+    out = [p.replace(LIGHTS[i % len(LIGHTS)], GOOD_LIGHTS[i % len(GOOD_LIGHTS)]) for i, p in enumerate(base)]
+    assert all(g in p for g, p in zip((GOOD_LIGHTS[i % len(GOOD_LIGHTS)] for i in range(n)), out))
+    return out
+
+if "prompts" in STAGES:
+    old = json.load(open(f"{OUT}/prompts.json")) if os.path.exists(f"{OUT}/prompts.json") else []
+    if len(old) < args.persons:   # keep an earlier run's prompts (and photos); add new people after them
+        json.dump(old + make_prompts(args.persons)[len(old):], open(f"{OUT}/prompts.json", "w"), indent=0)
+    old = json.load(open(f"{OUT}/prompts_good.json")) if os.path.exists(f"{OUT}/prompts_good.json") else []
+    if len(old) < args.good:
+        json.dump(old + make_good_prompts(args.good)[len(old):], open(f"{OUT}/prompts_good.json", "w"), indent=0)
 prompts = json.load(open(f"{OUT}/prompts.json"))[: args.persons]
+prompts_good = json.load(open(f"{OUT}/prompts_good.json"))[: args.good] if os.path.exists(f"{OUT}/prompts_good.json") else []
+# (key, prompt, seed): badly lit people are 00000.., well-lit people g00000..
+ITEMS = [(f"{i:05d}", p, i) for i, p in enumerate(prompts)] + [(f"g{i:05d}", p, 100000 + i) for i, p in enumerate(prompts_good)]
 deadline_gen = T0 + args.gen_hours * 3600
 
 # ---------------------------------------------------------------- FLUX: text embeddings, then badly lit inputs
 if "encode" in STAGES:
-    todo = [(f"{i:05d}", p) for i, p in enumerate(prompts) if not os.path.exists(f"{EMB}/{i:05d}.pt")]
+    todo = [(k, p) for k, p, _ in ITEMS if not os.path.exists(f"{EMB}/{k}.pt") and not os.path.exists(f"{D}/{k}_a.png")]
     if todo:
         from diffusers import Flux2KleinPipeline
         pipe = Flux2KleinPipeline.from_pretrained(FLUX, transformer=None, vae=None, torch_dtype=torch.bfloat16).to(DEV2)
@@ -125,15 +154,15 @@ def finite_ok(img):
     a = np.asarray(img, dtype=np.float32); return np.isfinite(a).all() and a.std() > 8
 
 if "inputs" in STAGES:
-    todo = [i for i in range(len(prompts)) if not os.path.exists(f"{D}/{i:05d}_a.png") and not os.path.exists(f"{D}/{i:05d}_skip")]
+    todo = [(k, i) for k, _, i in ITEMS if not os.path.exists(f"{D}/{k}_a.png") and not os.path.exists(f"{D}/{k}_skip")]
     if todo:
         from diffusers import Flux2KleinPipeline
         dtype = torch.bfloat16 if (not NG or torch.cuda.is_bf16_supported(including_emulation=False)) else torch.float16
         pipe = Flux2KleinPipeline.from_pretrained(FLUX, text_encoder=None, tokenizer=None, torch_dtype=dtype).to(DEV)
         t = time.time()
-        for n, i in enumerate(todo):
+        for n, (k, i) in enumerate(todo):
             if time.time() > deadline_gen: log("inputs: time budget reached"); break
-            k = f"{i:05d}"; emb = torch.load(f"{EMB}/{k}.pt")
+            emb = torch.load(f"{EMB}/{k}.pt")
             img = pipe(prompt_embeds=emb.to(DEV, dtype), width=W, height=H, num_inference_steps=4, guidance_scale=1.0,
                        generator=torch.Generator(DEV).manual_seed(i)).images[0]
             if not finite_ok(img) and dtype == torch.float16:
@@ -142,9 +171,11 @@ if "inputs" in STAGES:
                            generator=torch.Generator(DEV).manual_seed(i)).images[0]
             if not finite_ok(img): open(f"{D}/{k}_skip", "w").write("bad input"); continue
             img.save(f"{D}/{k}_a.png")
+            if k.startswith("g"): img.save(f"{D}/{k}_t.png")   # well lit: the target is the photo itself (no teacher)
+            os.remove(f"{EMB}/{k}.pt")
             if n % 25 == 0: log(f"inputs: {n+1}/{len(todo)}, {(time.time()-t)/(n+1):.1f}s each")
         del pipe; free()
-    if all(os.path.exists(f"{D}/{i:05d}_a.png") or os.path.exists(f"{D}/{i:05d}_skip") for i in range(len(prompts))) or time.time() > deadline_gen:
+    if all(os.path.exists(f"{D}/{k}_a.png") or os.path.exists(f"{D}/{k}_skip") for k, _, _ in ITEMS) or time.time() > deadline_gen:
         drop_cache(FLUX)
 
 # ---------------------------------------------------------------- teacher: Qwen-Image-Edit-2511 + Studio-DeLight
@@ -338,10 +369,11 @@ if "check" in STAGES:
         pa, pt = pts(a), pts(t)
         why = None
         if pa is None or pt is None: why = "no face"
+        elif k.startswith("g"): pass   # well lit, target = itself
         else:
             iod = np.linalg.norm(pa[33] - pa[263]); shift = np.linalg.norm(pa - pt, axis=1).mean() / iod
             if shift > 0.06: why = f"face moved {shift:.3f}"
-        if why is None and np.abs(cv2.blur(a, (31, 31)).astype(np.float32) - cv2.blur(t, (31, 31))).mean() < 4: why = "light barely changed"
+        if why is None and not k.startswith("g") and np.abs(cv2.blur(a, (31, 31)).astype(np.float32) - cv2.blur(t, (31, 31))).mean() < 4: why = "light barely changed"
         if why: open(f"{D}/{k}_skip", "w").write(why); stats["skip"] += 1
         else: open(f"{D}/{k}_ok", "w").write("1"); stats["ok"] += 1
     log("check:", stats)
@@ -371,7 +403,11 @@ def apply_maps(x, maps):
 
 def keys_ok():
     ks = sorted(os.path.basename(f)[:-3] for f in glob.glob(f"{D}/*_ok"))
-    return ks[: -args.holdout], ks[-args.holdout:]
+    tr, te = [], []
+    for grp in ([k for k in ks if not k.startswith("g")], [k for k in ks if k.startswith("g")]):
+        n = min(args.holdout, len(grp) // 4)
+        tr += grp[: len(grp) - n]; te += grp[len(grp) - n:]
+    return tr, te
 
 def blur(z, s):
     k = int(s * 3) * 2 + 1; xs = torch.arange(k, device=z.device) - k // 2; g = torch.exp(-xs.float() ** 2 / (2 * s * s)); g = g / g.sum()
@@ -394,18 +430,32 @@ if "train" in STAGES:
     log(f"train: {len(tr_keys)} pairs, {len(te_keys)} held out")
     if not tr_keys: raise SystemExit("no usable pairs")
     def load(p): return torch.from_numpy(np.asarray(Image.open(p).convert("RGB").resize((W, H)), np.float32) / 127.5 - 1).permute(2, 0, 1)
-    data = [(load(f"{D}/{k}_a.png"), load(f"{D}/{k}_t.png")) for k in tr_keys]
+    def pair(k):
+        if k.startswith("g"): x = load(f"{D}/{k}_a.png"); return x, x   # well lit: input and target are the same picture
+        return load(f"{D}/{k}_a.png"), load(f"{D}/{k}_t.png")
+    data = [pair(k) for k in tr_keys]
     G = Relight().to(DEV); opt = torch.optim.AdamW(G.parameters(), 3e-4, weight_decay=1e-4)
     log(f"model params {sum(p.numel() for p in G.parameters())/1e6:.2f}M")
     ck = f"{OUT}/relight_state.pt"; it0 = 0
     if os.path.exists(ck): st = torch.load(ck, map_location=DEV); G.load_state_dict(st["G"]); opt.load_state_dict(st["opt"]); it0 = st["it"]; log("resumed at", it0)
+    else:
+        init = args.init
+        if init == "auto": init = next(iter(sorted(glob.glob("/kaggle/input/**/relight_G.pt", recursive=True))), "none")
+        if init != "none" and os.path.exists(init): G.load_state_dict(torch.load(init, map_location=DEV)); log("warm start from", init)
+    n_good = sum(k.startswith("g") for k in tr_keys); log(f"train: {n_good} well-lit pairs (target = itself)")
     r = random.Random(0); B = 16 if NG else 4
     def batch():
         xs, ts = [], []
         for _ in range(B):
             a, t = r.choice(data); u = r.random()
             if u < 0.25: a = synth_shading(t, r)          # synthetic shading on the clean image
-            elif u < 0.32: a = t                           # already good light -> leave it alone
+            elif u < 0.30: a = t                           # already good light -> leave it alone
+            if a is t and r.random() < 0.7:
+                # real phones differ a little in colour and contrast: a well-lit photo stays as it is
+                m = torch.tensor([r.uniform(0.93, 1.07) for _ in range(3)]).view(3, 1, 1); c = r.uniform(0.9, 1.1)
+                a = t = ((((t + 1) / 2 - 0.5) * c + 0.5) * m).clamp(0, 1) * 2 - 1
+            if r.random() < 0.5:   # phone noise and softness on the input only
+                a = (blur(a[None], r.uniform(0.3, 1.0))[0] + torch.randn_like(a) * r.uniform(0, 0.03)).clamp(-1, 1)
             if r.random() < 0.5: a, t = a.flip(-1), t.flip(-1)
             g = 1 + 0.2 * (r.random() - 0.5); a = (((a + 1) * g) - 1).clamp(-1, 1)   # exposure jitter on input only
             xs.append(a); ts.append(t)
@@ -418,10 +468,18 @@ if "train" in STAGES:
         y = apply_maps(x, maps)
         # the teacher may move fine detail by a pixel: compare mostly the smooth (lighting) part
         l_low = F.l1_loss(blur(y, 4), blur(tg, 4)); l_full = F.l1_loss(y, tg)
-        smooth = (maps[:, :, 1:] - maps[:, :, :-1]).abs().mean() + (maps[:, :, :, 1:] - maps[:, :, :, :-1]).abs().mean()
-        loss = l_low + 0.2 * l_full + 0.05 * smooth
+        def tv(m): return (m[:, :, 1:] - m[:, :, :-1]).abs().mean() + (m[:, :, :, 1:] - m[:, :, :, :-1]).abs().mean()
+        lg, bs = torch.log(maps[:, :3]), maps[:, 3:]
+        def chroma(m): return m - m.mean(1, keepdim=True)
+        # colour fixes should be one smooth tint, not patches (v2: blotches on bright clothes, reddish dark hair)
+        smooth = tv(maps) + 4 * tv(chroma(lg)) + 4 * tv(chroma(bs))
+        grey_bias = chroma(bs).abs().mean()            # an added colour shows most on dark hair: keep the offset grey
+        # match colour in dark areas too (plain L1 barely sees them)
+        cy, ct = chroma(blur(y, 4)), chroma(blur(tg, 4))
+        l_col = F.l1_loss(cy, ct)
+        loss = l_low + 0.2 * l_full + 0.5 * l_col + 0.1 * smooth + 0.5 * grey_bias
         opt.zero_grad(); loss.backward(); opt.step()
-        if it % 200 == 0 or it == it0 + 1: log(f"train it {it} low {l_low.item():.4f} full {l_full.item():.4f} {(time.time()-t)/(it-it0):.3f}s/it")
+        if it % 200 == 0 or it == it0 + 1: log(f"train it {it} low {l_low.item():.4f} full {l_full.item():.4f} colour {l_col.item():.4f} greybias {grey_bias.item():.4f} {(time.time()-t)/(it-it0):.3f}s/it")
         if it % 1000 == 0 or time.time() > deadline: torch.save({"G": G.state_dict(), "opt": opt.state_dict(), "it": it}, ck + ".tmp"); os.replace(ck + ".tmp", ck)
         if time.time() > deadline: log("train: time budget reached"); break
     torch.save({"G": G.state_dict(), "opt": opt.state_dict(), "it": it}, ck); torch.save(G.state_dict(), f"{OUT}/relight_G.pt")
@@ -436,16 +494,22 @@ if "export" in STAGES:
                "output": "maps [1,6,NH/4,NW/4]: channels 0-2 gain, 3-5 bias. Upsample bilinear to full size; out = rgb01 * gain + bias",
                "strength": "blend: gain' = 1 + s*(gain-1), bias' = s*bias"}, open(f"{OUT}/relight.json", "w"), indent=1)
     keys = json.load(open(f"{OUT}/test_keys.json")) if os.path.exists(f"{OUT}/test_keys.json") else keys_ok()[1]
-    rows = []
-    for k in keys[:12]:
+    rows = []; change = {"bad": [], "good": []}
+    show = [k for k in keys if not k.startswith("g")][:8] + [k for k in keys if k.startswith("g")][:6]
+    for k in keys:
         a = np.asarray(Image.open(f"{D}/{k}_a.png").convert("RGB").resize((W, H)))
         x = torch.from_numpy(a.astype(np.float32) / 127.5 - 1).permute(2, 0, 1)[None]
         with torch.no_grad(): y = apply_maps(x, G(F.interpolate(x, size=(NH, NW), mode="bilinear", align_corners=False, antialias=True)))
         y = ((y[0].permute(1, 2, 0).numpy() + 1) * 127.5).clip(0, 255).astype(np.uint8)
+        tg = np.asarray(Image.open(f"{D}/{k}_t.png").convert("RGB").resize((W, H))).astype(np.float32)
+        change["good" if k.startswith("g") else "bad"].append((np.abs(y.astype(np.float32) - a).mean(), np.abs(y.astype(np.float32) - tg).mean()))
+        if k not in show: continue
         rows.append(np.concatenate([a, y, np.asarray(Image.open(f"{D}/{k}_t.png").convert("RGB").resize((W, H)))], 1))
     if rows:
         Image.fromarray(np.concatenate(rows, 0)).resize((3 * W // 2, len(rows) * H // 2)).save(f"{OUT}/results.jpg", quality=88)
-    log(f"export: relight.onnx {os.path.getsize(f'{OUT}/relight.onnx')/1e6:.2f} MB; results.jpg columns: input, our model, teacher")
+    for g, v in change.items():
+        if v: log(f"held-out {g}: mean change {np.mean([c for c, _ in v]):.1f}, distance to target {np.mean([d for _, d in v]):.1f} (0-255; well lit should change little)")
+    log(f"export: relight.onnx {os.path.getsize(f'{OUT}/relight.onnx')/1e6:.2f} MB; results.jpg columns: input, our model, target (teacher; last rows: well lit, target = input)")
 
 # ---------------------------------------------------------------- teacher check grid (first run)
 if "grid" in STAGES:

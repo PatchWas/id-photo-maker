@@ -11,8 +11,8 @@ Only synthetic people (made by FLUX.2 klein) are used. No real photos go to Kagg
 ## Run
 1. Kaggle > Create > New Notebook > File > Import Notebook > upload `relight-model.ipynb`.
 2. Right-hand panel > Session options: Accelerator = GPU T4 x2, Internet = On.
-3. If you already ran it once: right panel > Add Input > Your Work > Notebooks > pick the earlier version.
-   The 600 practice photos are then reused instead of made again.
+3. Right panel > Add Input > Your Work > Notebooks > pick the earlier run (v2). Its 600 photo pairs are reused and
+   training starts from its model (relight_G.pt).
 4. Optional first check: in the last code cell set `QUICK = True` (about 1 hour).
 5. Save Version > Save & Run All (Commit) > Save. It runs in the background; you can close the browser.
 6. When the version shows "Complete", open it > Output and download:
@@ -45,3 +45,7 @@ float16 on a scaled-down input and keeps everything else in float32. Tested on C
 
 v2 (19 Dec 2026): 600 pairs, 25.8k steps. Good on colour casts and side shadows; on photos that are
 already well lit it can over-brighten and tint hair reddish, and it can leave blotches on bright clothes.
+
+v3 (prepared 19 Dec 2026, not run yet): adds 500 well-lit people whose target is the photo itself, 400 more badly
+lit people, colour-smoothness and neutral-offset losses, phone-like noise/softness on inputs, and held-out numbers
+for well-lit people in run.log. Run with `--persons 1000 --good 500 --gen-hours 7.5 --train-hours 3`.
