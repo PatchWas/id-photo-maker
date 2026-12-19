@@ -23,7 +23,7 @@ import BottomSheet from '../components/BottomSheet';
 import ExportSheet from '../components/ExportSheet';
 import Notice from '../components/Notice';
 import { Badges, OfficialLink, specLine } from '../components/PresetMeta';
-import { Icon, ShieldIcon } from '../components/Art';
+import { Icon, Photo, PHOTOS, ShieldIcon } from '../components/Art';
 import { pxLine, sizeLine } from './HomeScreen';
 
 interface Props {
@@ -817,12 +817,16 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
   );
 }
 
+const OUTFIT_PHOTO: Record<Exclude<OutfitId, 'none'>, string> = {
+  ai_navy: PHOTOS.outfitNavy,
+  ai_black: PHOTOS.outfitBlack,
+  ai_white: PHOTOS.outfitWhite,
+};
+
+/** Tile picture for an outfit: the clothes alone (no head or neck). "None" is a dashed outline. */
 function OutfitThumb({ id }: { id: OutfitId }) {
-  return (
-    <svg viewBox="-1.6 -1.3 3.2 3.2" className="size-full" aria-hidden="true">
-      <rect x="-1.6" y="-1.2" width="3.2" height="3.2" fill="var(--color-panel)" />
-      <rect x="-0.2" y="-0.4" width="0.4" height="0.5" fill="#E6B795" />
-      <ellipse cx="0" cy="-0.7" rx="0.4" ry="0.5" fill="#F1C9A8" />
+  const drawn = (
+    <svg viewBox="-1.6 -1.18 3.2 3.2" className="size-full" aria-hidden="true">
       {id === 'none' ? (
         <path d="M-1.6 2L-1.6 0.5C-1.25 0.22-0.8 0.12-0.42 0L0.42 0C0.8 0.12 1.25 0.22 1.6 0.5L1.6 2Z" fill="none" stroke="var(--color-line)" strokeWidth="0.06" strokeDasharray="0.12 0.1" />
       ) : (
@@ -830,6 +834,8 @@ function OutfitThumb({ id }: { id: OutfitId }) {
       )}
     </svg>
   );
+  if (id === 'none') return drawn;
+  return <Photo src={OUTFIT_PHOTO[id]} className="block size-full" position="center bottom" fallback={drawn} />;
 }
 
 function OptionalTag() {
