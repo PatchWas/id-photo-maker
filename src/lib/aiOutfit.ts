@@ -1,11 +1,12 @@
 // AI outfit change ("Optional (not for official documents)"). A small model trained for this
 // app (training/outfit/) repaints the clothes below the jaw as a navy suit, a black suit and
 // tie, or a white shirt. It runs in a Web Worker on this device; the photo is never uploaded.
-// Where it can't run (no model on the site, old browser, the artifact build), the drawn
-// outfits are still there.
+// Where it can't run (no model on the site, old browser, the artifact build), the Outfit
+// tab says so. Long hair in front of the body is tucked behind the new clothes (src/lib/parsing.ts).
 import type { Markers } from './geometry';
 import { AI_OUTFITS, type AiOutfitId } from './outfit';
-import { MODEL_H, MODEL_W, invert, jawMask, toModel } from './outfitModel';
+import { apply, invert, jawMask, modelFrame, tuckHair, type Affine } from './outfitModel';
+import { parse } from './parsing';
 import { newCanvas } from './render';
 
 declare const __AI_MODE__: 'local' | 'cdn';
@@ -80,37 +81,75 @@ export interface OutfitJob {
  * download progress the first time.
  */
 export async function makeOutfitLayer(job: OutfitJob, progress?: (loaded: number, total: number) => void): Promise<HTMLCanvasElement | null> {
-  const T = toModel(job.markers);
-  if (!T) return null;
+  const frame = modelFrame(job.markers, job.photo.width, job.photo.height);
+  if (!frame) return null;
+  const { T, w, h } = frame;
   onProgress = progress ?? null;
   const ok = await start().finally(() => (onProgress = null));
   if (!ok || !worker) return null;
 
   // The photo in model space. Pixels outside the photo repeat its edge, like a photo that goes on.
-  const mctx = newCanvas(MODEL_W, MODEL_H)[1];
+  const mctx = newCanvas(w, h)[1];
   mctx.imageSmoothingQuality = 'high';
   mctx.setTransform(T.a, T.b, T.c, T.d, T.e, T.f);
   drawClamped(mctx, job.photo);
-  const rgba = mctx.getImageData(0, 0, MODEL_W, MODEL_H).data;
-  const mask = jawMask(job.markers, T);
+  let rgba: Uint8ClampedArray = mctx.getImageData(0, 0, w, h).data;
+  const mask = jawMask(job.markers, T, w, h);
+  // Long hair in front of the body goes behind the new clothes; the rest of the hair stays on
+  // top, and the clothes stay off the background.
+  const p = await parse(job.photo);
+  let keep: Float32Array | null = null,
+    force: Float32Array | null = null;
+  if (p) {
+    const mv = (a: Float32Array) => warp(a, p.w, p.h, job.photo, T, w, h);
+    const t = tuckHair(rgba, { hair: mv(p.hair), background: mv(p.background), clothes: mv(p.clothes) }, apply(T, job.markers.chin), w, h);
+    rgba = t.rgba;
+    keep = t.keep;
+    force = t.force;
+  }
 
   const id = nextId++;
   const res = await new Promise<Msg>((ok) => {
     pending.set(id, { ok });
-    worker!.postMessage({ type: 'run', id, rgba, mask, outfit: AI_OUTFITS.indexOf(job.outfit) }, [rgba.buffer, mask.buffer]);
+    const transfer: Transferable[] = [rgba.buffer, mask.buffer];
+    if (keep) transfer.push(keep.buffer);
+    if (force) transfer.push(force.buffer);
+    worker!.postMessage({ type: 'run', id, rgba, mask, keep, force, w, h, outfit: AI_OUTFITS.indexOf(job.outfit) }, transfer);
   });
   if (res.error) {
     console.warn('AI outfit failed:', res.error);
     return null;
   }
-  const [oc, octx] = newCanvas(MODEL_W, MODEL_H);
-  octx.putImageData(new ImageData(res.rgba as Uint8ClampedArray<ArrayBuffer>, MODEL_W, MODEL_H), 0, 0);
+  const [oc, octx] = newCanvas(w, h);
+  octx.putImageData(new ImageData(res.rgba as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
   const [layer, lctx] = newCanvas(job.photo.width, job.photo.height);
   const B = invert(T);
   lctx.imageSmoothingQuality = 'high';
   lctx.setTransform(B.a, B.b, B.c, B.d, B.e, B.f);
   lctx.drawImage(oc, 0, 0);
   return layer;
+}
+
+/** A 0..1 map at (pw×ph) over the photo, moved into model space (w×h). */
+function warp(data: Float32Array, pw: number, ph: number, photo: HTMLCanvasElement, T: Affine, w: number, h: number): Float32Array {
+  const [c, ctx] = newCanvas(pw, ph);
+  const img = ctx.createImageData(pw, ph);
+  for (let i = 0; i < data.length; i++) {
+    const v = Math.round(Math.min(1, Math.max(0, data[i])) * 255);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const mctx = newCanvas(w, h)[1];
+  const sx = photo.width / pw,
+    sy = photo.height / ph;
+  // photo pixels = map pixels × (sx, sy), then the photo → model transform
+  mctx.setTransform(T.a * sx, T.b * sx, T.c * sy, T.d * sy, T.e, T.f);
+  drawClamped(mctx, c);
+  const d = mctx.getImageData(0, 0, w, h).data;
+  const out = new Float32Array(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = d[i * 4] / 255;
+  return out;
 }
 
 /** Draw `img` at (0,0) and stretch its outer rows and columns outwards. */

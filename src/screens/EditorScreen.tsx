@@ -6,7 +6,7 @@ import { nudge, zoom, type Spec } from '../lib/geometry';
 import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, presetShortLabel, type Preset } from '../lib/presets';
 import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
-import { AI_OUTFITS, OUTFITS, isAiOutfit, outfitParts, type OutfitId } from '../lib/outfit';
+import { OUTFITS, isAiOutfit, outfitParts, type OutfitId } from '../lib/outfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import { plainWallMask } from '../lib/upload';
@@ -84,7 +84,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
     if (!needSingle || !state.framing) return null;
     if (doNotCrop) return photo.full;
     const [c, ctx] = newCanvas(spec.W, spec.H);
-    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfit: state.outfit, outfitLayer, sharpen: sharpenAmount(state) });
+    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfitLayer, sharpen: sharpenAmount(state) });
     return c;
   }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, outfitLayer, state.enhance]);
 
@@ -654,10 +654,6 @@ function SharpenBlock({ state, set, editsNo }: { state: AppState; set: (p: Patch
 
 const OUTFIT_LABEL: Record<OutfitId, () => string> = {
   none: () => t.outfitNone,
-  suit: () => t.outfitSuit,
-  blazer: () => t.outfitBlazer,
-  shirt: () => t.outfitShirt,
-  polo: () => t.outfitPolo,
   ai_navy: () => t.outfitAiNavy,
   ai_black: () => t.outfitAiBlack,
   ai_white: () => t.outfitAiWhite,
@@ -705,25 +701,12 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
         </p>
       )}
       {aiOk ? (
-        // AI outfits first (they look far more real), the drawn ones below
-        <div className="flex flex-col gap-2" role="radiogroup" aria-label={t.tabOutfit}>
-          <p className="m-0 text-xs font-semibold text-muted">{t.outfitAiTitle}</p>
-          <div className="no-scrollbar flex gap-2 overflow-x-auto">{(['none', ...AI_OUTFITS] as OutfitId[]).map(option)}</div>
-          <p className="m-0 text-xs font-semibold text-muted">{t.outfitDrawnTitle}</p>
-          <div className="no-scrollbar flex gap-2 overflow-x-auto">{OUTFITS.filter((id) => id !== 'none').map(option)}</div>
-        </div>
-      ) : (
         <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
           {OUTFITS.map(option)}
         </div>
+      ) : (
+        <p className="m-0 text-sm text-muted">{t.outfitAiUnavailable}</p>
       )}
-      {o.id !== 'none' && !ai && (
-        <>
-          <Slider id="of-size" label={t.outfitSize} min={0.8} max={1.3} step={0.02} value={o.scale} onChange={(v) => setO({ scale: v })} />
-          <Slider id="of-dy" label={t.outfitHeight} min={-0.3} max={0.3} step={0.01} value={o.dy} onChange={(v) => setO({ dy: v })} />
-        </>
-      )}
-      <p className="m-0 text-xs text-muted">{t.outfitIntro}</p>
       {aiOk && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
     </div>
   );
