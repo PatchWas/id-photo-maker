@@ -1,7 +1,7 @@
 import { t } from '../i18n';
-import { Person, ShieldIcon, Verdict, type PersonVariant } from './Art';
+import { Person, Photo, PHOTOS, ShieldIcon, Verdict, type PersonVariant } from './Art';
 
-const BAD: { v: PersonVariant; label: () => string }[] = [
+const BAD: { v: Exclude<PersonVariant, 'good'>; label: () => string }[] = [
   { v: 'covered', label: () => t.exCovered },
   { v: 'shadow', label: () => t.exShadow },
   { v: 'cropped', label: () => t.exCropped },
@@ -15,7 +15,7 @@ export default function PhotoExamples({ warning }: { warning?: string | null }) 
       <div className="grid grid-cols-[1.25fr_1fr_1fr] gap-x-3 gap-y-2">
         <figure className="row-span-2 m-0 flex flex-col items-center gap-2">
           <div className="relative w-full">
-            <Person className="block aspect-[5/7] w-full rounded-xl ring-1 ring-line" />
+            <Photo src={PHOTOS.good} className="block aspect-[5/7] w-full rounded-xl ring-1 ring-line" fallback={<Person className="block aspect-[5/7] w-full rounded-xl ring-1 ring-line" />} />
             <Verdict ok />
           </div>
           <figcaption className="text-center text-sm font-medium">
@@ -26,7 +26,7 @@ export default function PhotoExamples({ warning }: { warning?: string | null }) 
         {BAD.map((b) => (
           <figure key={b.v} className="m-0 flex flex-col items-center gap-1.5">
             <div className="relative w-full">
-              <Person variant={b.v} className="block aspect-square w-full rounded-lg ring-1 ring-line" />
+              <Photo src={PHOTOS[b.v]} className="block aspect-square w-full rounded-lg ring-1 ring-line" fallback={<Person variant={b.v} className="block aspect-square w-full rounded-lg ring-1 ring-line" />} />
               <Verdict ok={false} />
             </div>
             <figcaption className="text-center text-xs leading-snug text-muted">

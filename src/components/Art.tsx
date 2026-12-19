@@ -1,4 +1,14 @@
-// The app's own illustrations and icons (plain SVG, no photos).
+// The app's own illustrations and icons (plain SVG), plus the realistic example photos.
+// The photos are AI-generated pictures of a fictional person (not a real individual).
+import { useState, type ReactNode } from 'react';
+import heroAfter from '../assets/examples/hero-after.webp';
+import heroBefore from '../assets/examples/hero-before.webp';
+import tile1inch from '../assets/examples/tile-1inch.webp';
+import exGood from '../assets/examples/example-good.webp';
+import exCovered from '../assets/examples/example-covered.webp';
+import exShadow from '../assets/examples/example-shadow.webp';
+import exCropped from '../assets/examples/example-cropped.webp';
+import exTurned from '../assets/examples/example-turned.webp';
 
 export type PersonVariant = 'good' | 'covered' | 'shadow' | 'cropped' | 'turned';
 
@@ -51,6 +61,39 @@ export function Person({ variant = 'good', bg = '#E8EEF7', shirt = 'suit', class
   );
 }
 
+/** Example photo for each spot in the app. */
+export const PHOTOS = {
+  heroAfter,
+  heroBefore,
+  tile1inch,
+  good: exGood,
+  covered: exCovered,
+  shadow: exShadow,
+  cropped: exCropped,
+  turned: exTurned,
+} as const;
+
+/**
+ * A decorative example photo that fills its frame (cropped to fit).
+ * If the image can't load, the drawn `fallback` shows instead.
+ */
+export function Photo({ src, className, position = 'center top', fallback }: { src: string; className?: string; position?: string; fallback: ReactNode }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <>{fallback}</>;
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      decoding="async"
+      draggable={false}
+      className={`${className ?? ''} object-cover`}
+      style={{ objectPosition: position }}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 /** Green tick or red cross badge for the photo examples. */
 export function Verdict({ ok }: { ok: boolean }) {
   return (
@@ -89,11 +132,11 @@ export function HeroArt() {
   return (
     <div className="relative h-full w-full" aria-hidden="true">
       <div className="absolute right-[30%] top-[6%] w-[46%] rotate-[-5deg] rounded-md bg-paper p-1.5 pb-4 shadow-xl">
-        <Person bg="#BFD6F6" className="block aspect-[5/6] w-full rounded-sm" />
+        <Photo src={PHOTOS.heroAfter} className="block aspect-[5/6] w-full rounded-sm" fallback={<Person bg="#BFD6F6" className="block aspect-[5/6] w-full rounded-sm" />} />
         <span className="absolute -left-2 -top-3 rotate-[-8deg] rounded bg-amber-200 px-1.5 text-[10px] font-semibold text-amber-950">After</span>
       </div>
       <div className="absolute bottom-[4%] right-[4%] w-[34%] rotate-[6deg] rounded-md bg-paper p-1 pb-3 shadow-lg">
-        <Person bg="#D9CBB8" shirt="tee" className="block aspect-[5/6] w-full rounded-sm" />
+        <Photo src={PHOTOS.heroBefore} className="block aspect-[5/6] w-full rounded-sm" fallback={<Person bg="#D9CBB8" shirt="tee" className="block aspect-[5/6] w-full rounded-sm" />} />
         <span className="absolute -right-1 -top-3 rotate-[6deg] rounded bg-paper px-1.5 text-[10px] font-semibold text-slate-800 shadow">Before</span>
       </div>
     </div>
