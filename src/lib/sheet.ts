@@ -84,25 +84,62 @@ export function drawSheet(ctx: CanvasRenderingContext2D, L: Layout, photo: Canva
       ctx.lineTo(x, y + dy * (off + mark));
     }
   }
-  // Long guides in the outer margin, lined up with every photo edge.
-  const xs = new Set<number>(), ys = new Set<number>();
-  for (const c of L.cells) {
-    xs.add(c.x).add(c.x + L.photoW);
-    ys.add(c.y).add(c.y + L.photoH);
-  }
-  const minX = Math.min(...L.cells.map((c) => c.x)), maxX = Math.max(...L.cells.map((c) => c.x)) + L.photoW;
-  const minY = Math.min(...L.cells.map((c) => c.y)), maxY = Math.max(...L.cells.map((c) => c.y)) + L.photoH;
-  for (const x of xs) {
+  // Long guides in the outer margin, lined up with the edges of the photos that face
+  // that margin. On a part-filled last row the empty cells get no guides, so nothing
+  // points into blank paper.
+  // A margin wider than this is empty paper (unused rows), not a margin: the corner
+  // ticks mark the cut there and no long line runs across the blank space.
+  const far = mm(12);
+  const g = marginGuides(L);
+  if (g.top.edge > far) g.top.at = [];
+  if (L.sheetH - g.bottom.edge > far) g.bottom.at = [];
+  if (g.left.edge > far) g.left.at = [];
+  if (L.sheetW - g.right.edge > far) g.right.at = [];
+  for (const x of g.top.at) {
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, Math.max(0, minY - off - mark));
-    ctx.moveTo(x, L.sheetH);
-    ctx.lineTo(x, Math.min(L.sheetH, maxY + off + mark));
+    ctx.lineTo(x, Math.max(0, g.top.edge - off - mark));
   }
-  for (const y of ys) {
+  for (const x of g.bottom.at) {
+    ctx.moveTo(x, L.sheetH);
+    ctx.lineTo(x, Math.min(L.sheetH, g.bottom.edge + off + mark));
+  }
+  for (const y of g.left.at) {
     ctx.moveTo(0, y);
-    ctx.lineTo(Math.max(0, minX - off - mark), y);
+    ctx.lineTo(Math.max(0, g.left.edge - off - mark), y);
+  }
+  for (const y of g.right.at) {
     ctx.moveTo(L.sheetW, y);
-    ctx.lineTo(Math.min(L.sheetW, maxX + off + mark), y);
+    ctx.lineTo(Math.min(L.sheetW, g.right.edge + off + mark), y);
   }
   ctx.stroke();
 }
+
+export interface MarginGuide {
+  at: number[]; // px positions of the guide lines (x for top/bottom, y for left/right)
+  edge: number; // px of the photo edge the guides stop short of
+}
+
+/**
+ * Where the long margin guides go. Each margin only gets guides for the photos that
+ * border it, so a part-filled last row leaves no guides beside or below its empty cells.
+ */
+export function marginGuides(L: Layout): { top: MarginGuide; bottom: MarginGuide; left: MarginGuide; right: MarginGuide } {
+  if (!L.cells.length) {
+    const none = { at: [], edge: 0 };
+    return { top: none, bottom: none, left: none, right: none };
+  }
+  const minY = Math.min(...L.cells.map((c) => c.y));
+  const maxY = Math.max(...L.cells.map((c) => c.y));
+  const minX = Math.min(...L.cells.map((c) => c.x));
+  const maxX = Math.max(...L.cells.map((c) => c.x));
+  const xs = (y: number) => uniq(L.cells.filter((c) => c.y === y).flatMap((c) => [c.x, c.x + L.photoW]));
+  const ys = (x: number) => uniq(L.cells.filter((c) => c.x === x).flatMap((c) => [c.y, c.y + L.photoH]));
+  return {
+    top: { at: xs(minY), edge: minY },
+    bottom: { at: xs(maxY), edge: maxY + L.photoH },
+    left: { at: ys(minX), edge: minX },
+    right: { at: ys(maxX), edge: maxX + L.photoW },
+  };
+}
+
+const uniq = (v: number[]) => [...new Set(v)].sort((a, b) => a - b);

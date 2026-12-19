@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAPERS, layoutSheet } from '../src/lib/sheet';
+import { PAPERS, layoutSheet, marginGuides } from '../src/lib/sheet';
 
 const p4x6 = PAPERS.find((p) => p.id === '4x6')!;
 const a4 = PAPERS.find((p) => p.id === 'a4')!;
@@ -32,5 +32,24 @@ describe('searchPresets (Thai)', () => {
     expect(searchPresets('1 นิ้ว').some((p) => p.id === 'th-1in')).toBe(true);
     expect(searchPresets('วีซ่าไทย').map((p) => p.id)).toContain('th-visa');
     expect(searchPresets('พาสปอร์ต').some((p) => p.id === 'us-passport')).toBe(true);
+  });
+});
+
+describe('marginGuides', () => {
+  it('leaves no margin guides beside the empty cells of a part-filled row', () => {
+    const full = layoutSheet(a4, 25.4, 32.5, 300, null);
+    const n = full.cols * (full.rows - 1) + 2; // last row holds only two photos
+    const l = layoutSheet(a4, 25.4, 32.5, 300, n);
+    const g = marginGuides(l);
+    const last = l.cells.slice(-2);
+    // Bottom margin: only the two photos in the last row.
+    expect(g.bottom.at).toEqual([last[0].x, last[0].x + l.photoW, last[1].x, last[1].x + l.photoW]);
+    expect(g.bottom.edge).toBe(last[0].y + l.photoH);
+    // Right margin: the last row has no photo in the right column, so no guide at its height.
+    expect(g.right.at).not.toContain(last[0].y);
+    expect(g.right.at).not.toContain(last[0].y + l.photoH);
+    // Top and left margins still cover every column and row.
+    expect(g.top.at.length).toBe(2 * l.cols);
+    expect(g.left.at).toContain(last[0].y + l.photoH);
   });
 });
