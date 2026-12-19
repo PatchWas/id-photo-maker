@@ -3,6 +3,7 @@ dist
 dist-artifact
 public/mediapipe
 public/birefnet
+public/outfit
 
 # model weights (never commit)
 *.onnx

@@ -85,3 +85,47 @@ else {
   }
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
 }
+
+// AI outfit model (optional feature, "not for official documents"). Our own model, trained with
+// training/outfit/ and published as a release asset of this repository (weights are never
+// committed). Checked against its SHA-256. If it can't be fetched the build goes on and the app
+// simply doesn't list the AI outfits. OUTFIT_MODEL_FILE=/path/outfit.onnx uses a local copy.
+const OUTFIT = {
+  version: 'v1',
+  url: 'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.onnx',
+  sha256: 'afbcc4b145c00253479dcc32d8de91fefd41ac6ffcff5153a5d5173b9fa2b0e0',
+  outfits: ['navy_suit', 'black_suit_tie', 'white_shirt'],
+};
+const oOut = join(root, 'public', 'outfit');
+const oManifest = join(oOut, 'manifest.json');
+let haveOutfit = false;
+try {
+  haveOutfit = JSON.parse(await readFile(oManifest, 'utf8')).dir === OUTFIT.version;
+} catch {}
+if (haveOutfit) console.log('exists  outfit model');
+else {
+  try {
+    let buf;
+    if (process.env.OUTFIT_MODEL_FILE) buf = await readFile(process.env.OUTFIT_MODEL_FILE);
+    else {
+      const res = await fetch(OUTFIT.url);
+      if (!res.ok) throw new Error(`download failed (${res.status}): ${OUTFIT.url}`);
+      buf = Buffer.from(await res.arrayBuffer());
+    }
+    const { createHash } = await import('node:crypto');
+    const hash = createHash('sha256').update(buf).digest('hex');
+    if (hash !== OUTFIT.sha256) throw new Error(`checksum mismatch (${hash})`);
+    await rm(oOut, { recursive: true, force: true });
+    await mkdir(join(oOut, OUTFIT.version), { recursive: true });
+    const parts = [];
+    for (let i = 0; i * PART < buf.length; i++) {
+      const name = `part-${String(i).padStart(3, '0')}.bin`;
+      await writeFile(join(oOut, OUTFIT.version, name), buf.subarray(i * PART, (i + 1) * PART));
+      parts.push(name);
+    }
+    await writeFile(oManifest, JSON.stringify({ dir: OUTFIT.version, parts, bytes: buf.length, outfits: OUTFIT.outfits }, null, 2));
+    console.log('fetched', `outfit model ${(buf.length / 1e6).toFixed(1)} MB in ${parts.length} parts`);
+  } catch (e) {
+    console.warn(`WARNING: AI outfit model not available (${e.message}). The app will list the drawn outfits only.`);
+  }
+}

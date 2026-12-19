@@ -5,6 +5,7 @@ import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels, type Preset 
 import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
 import { touchedCutout } from './lib/touchup';
+import { useAiOutfit } from './lib/useAiOutfit';
 import { preloadTools } from './lib/detect';
 import { preloadMatting } from './lib/birefnet';
 import { BLUR } from './lib/enhance';
@@ -149,6 +150,8 @@ export default function App() {
   }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
   // The user's brush edits ("Edit area") go on top of the model's cut-out.
   const cut = useMemo(() => (baseCut && photo && state.touch ? touchedCutout(baseCut, photo.src, state.touch) : baseCut), [baseCut, photo, state.touch]);
+  // AI outfit (optional): repaints the clothes on this device when one is picked.
+  const aiOutfit = useAiOutfit(state, cut);
 
   /** Preset picked from home or the size list. */
   function pickPreset(p: Preset) {
@@ -223,6 +226,7 @@ export default function App() {
             spec={spec}
             cut={cut}
             baseCut={baseCut}
+            aiOutfit={aiOutfit}
             onBack={back}
             onPickPreset={(p) => setState((s) => applyPreset(s, p))}
             onOpenAll={(custom) => go({ name: 'all', filter: custom ? 'sizes' : 'popular', custom, from: 'editor' })}

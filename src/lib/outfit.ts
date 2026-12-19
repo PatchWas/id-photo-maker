@@ -4,7 +4,12 @@
 //
 // Local units: origin at the base of the neck, 1 unit = head height (crown to chin), y down.
 
-export type OutfitId = 'none' | 'suit' | 'blazer' | 'shirt' | 'polo';
+export type DrawnOutfitId = 'suit' | 'blazer' | 'shirt' | 'polo';
+/** Outfits made by the on-device AI model (src/lib/aiOutfit.ts), in the model's own order. */
+export const AI_OUTFITS = ['ai_navy', 'ai_black', 'ai_white'] as const;
+export type AiOutfitId = (typeof AI_OUTFITS)[number];
+export type OutfitId = 'none' | DrawnOutfitId | AiOutfitId;
+export const isAiOutfit = (id: OutfitId): id is AiOutfitId => (AI_OUTFITS as readonly string[]).includes(id);
 
 export interface OutfitState {
   id: OutfitId;
@@ -30,7 +35,7 @@ const JACKET = 'M-1.6 12L-1.6 0.5C-1.25 0.22-0.8 0.12-0.4 0.02L0 0.66L0.4 0.02C0
 const LAPEL_L = 'M-0.4 0.02L-0.52 0.26L-0.34 0.34L0 0.66Z';
 const LAPEL_R = 'M0.4 0.02L0.52 0.26L0.34 0.34L0 0.66Z';
 
-const PARTS: Record<Exclude<OutfitId, 'none'>, Part[]> = {
+const PARTS: Record<DrawnOutfitId, Part[]> = {
   suit: [
     { d: SHIRT_V, fill: '#FAFBFD' },
     { d: 'M-0.08 0.06L0.08 0.06L0.06 0.22L-0.06 0.22Z', fill: '#2F3E66' },
@@ -71,7 +76,7 @@ export interface OutfitAnchor {
 
 /** Draw the outfit in output pixels. */
 export function drawOutfit(ctx: CanvasRenderingContext2D, a: OutfitAnchor, o: OutfitState) {
-  if (o.id === 'none') return;
+  if (o.id === 'none' || isAiOutfit(o.id)) return;
   const vx = a.chin.x - a.crown.x,
     vy = a.chin.y - a.crown.y;
   const u = Math.hypot(vx, vy);
@@ -83,7 +88,7 @@ export function drawOutfit(ctx: CanvasRenderingContext2D, a: OutfitAnchor, o: Ou
   ctx.translate(0, (0.1 + o.dy) * u);
   ctx.scale(u * o.scale, u * o.scale);
   ctx.lineJoin = 'round';
-  for (const p of PARTS[o.id]) {
+  for (const p of PARTS[o.id as DrawnOutfitId]) {
     const path = new Path2D(p.d);
     if (p.fill !== 'none') {
       ctx.fillStyle = p.fill;
@@ -99,4 +104,5 @@ export function drawOutfit(ctx: CanvasRenderingContext2D, a: OutfitAnchor, o: Ou
 }
 
 /** Vector parts of an outfit (for small previews). */
-export const outfitParts = (id: OutfitId): Part[] => (id === 'none' ? [] : PARTS[id]);
+const AI_LOOK: Record<AiOutfitId, DrawnOutfitId> = { ai_navy: 'blazer', ai_black: 'suit', ai_white: 'shirt' };
+export const outfitParts = (id: OutfitId): Part[] => (id === 'none' ? [] : PARTS[isAiOutfit(id) ? AI_LOOK[id] : id]);

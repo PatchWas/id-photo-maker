@@ -17,6 +17,12 @@ export interface Markers {
   chin: Pt; // bottom of the chin
   /** Head tilt in radians (angle of the line between the eyes). 0 = level. */
   roll: number;
+  /**
+   * Jaw corners from face detection, relative to the chin in head units: x along the eye
+   * line, y down from it, 1 = eyes-to-chin distance. Kept relative so they follow the
+   * markers when the user moves them. Used by the AI outfit. Absent = typical face.
+   */
+  jaw?: { l: Pt; r: Pt };
 }
 
 export interface Framing {

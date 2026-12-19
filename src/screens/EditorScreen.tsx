@@ -6,7 +6,9 @@ import { nudge, zoom, type Spec } from '../lib/geometry';
 import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, presetShortLabel, type Preset } from '../lib/presets';
 import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
-import { OUTFITS, outfitParts, type OutfitId } from '../lib/outfit';
+import { AI_OUTFITS, OUTFITS, isAiOutfit, outfitParts, type OutfitId } from '../lib/outfit';
+import { aiOutfitAvailable } from '../lib/aiOutfit';
+import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import { plainWallMask } from '../lib/upload';
 import { BLUR } from '../lib/enhance';
 import Stage, { useStats } from '../components/Stage';
@@ -27,6 +29,8 @@ interface Props {
   cut: HTMLCanvasElement | null;
   /** The model's cut-out before the user's brush edits. */
   baseCut: HTMLCanvasElement | null;
+  /** The AI outfit run (when an AI outfit is picked). */
+  aiOutfit: AiOutfitRun;
   onBack: () => void;
   onPickPreset: (p: Preset) => void;
   onOpenAll: (custom: boolean) => void;
@@ -49,7 +53,7 @@ const SIZE_IDS = [
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, baseCut, onBack, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, onBack, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -67,6 +71,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, on
   const stats = useStats(state, spec);
   const bg = state.bg.mode === 'replace' && cut && !doNotCrop ? state.bg.color : null;
   const paper = PAPERS.find((x) => x.id === paperId)!;
+  const outfitLayer = doNotCrop ? null : outfitLayerOf(aiOutfit);
 
   // Open the marker editor straight away when the face could not be found.
   useEffect(() => {
@@ -79,9 +84,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, on
     if (!needSingle || !state.framing) return null;
     if (doNotCrop) return photo.full;
     const [c, ctx] = newCanvas(spec.W, spec.H);
-    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfit: state.outfit, sharpen: sharpenAmount(state) });
+    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfit: state.outfit, outfitLayer, sharpen: sharpenAmount(state) });
     return c;
-  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, state.enhance]);
+  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, outfitLayer, state.enhance]);
 
   // Measure the stage area so the photo and its rulers fit.
   const areaRef = useRef<HTMLDivElement>(null);
@@ -167,6 +172,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, on
                   state={state}
                   spec={spec}
                   cut={cut}
+                  outfitLayer={outfitLayer}
                   width={w}
                   flat
                   guides={guides && !doNotCrop && !original}
@@ -233,7 +239,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, on
           ) : tab === 'retouch' ? (
             <RetouchPanel state={state} set={set} editsNo={editsNo} />
           ) : (
-            <OutfitPanel state={state} set={set} editsNo={editsNo} />
+            <OutfitPanel state={state} set={set} editsNo={editsNo} run={aiOutfit} />
           )}
         </div>
         <div className="px-4 pt-2" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
@@ -652,32 +658,73 @@ const OUTFIT_LABEL: Record<OutfitId, () => string> = {
   blazer: () => t.outfitBlazer,
   shirt: () => t.outfitShirt,
   polo: () => t.outfitPolo,
+  ai_navy: () => t.outfitAiNavy,
+  ai_black: () => t.outfitAiBlack,
+  ai_white: () => t.outfitAiWhite,
 };
 
-function OutfitPanel({ state, set, editsNo }: { state: AppState; set: (p: Patch) => void; editsNo: boolean }) {
+function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: Patch) => void; editsNo: boolean; run: AiOutfitRun }) {
   const o = state.outfit;
   const setO = (patch: Partial<AppState['outfit']>) => set((s) => ({ outfit: { ...s.outfit, ...patch } }));
+  // AI outfits are listed only where this site serves the model (not in the artifact build).
+  const [aiOk, setAiOk] = useState(false);
+  useEffect(() => {
+    let live = true;
+    aiOutfitAvailable().then((ok) => live && setAiOk(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const ai = isAiOutfit(o.id);
+  const status =
+    !ai || run.status === 'off'
+      ? null
+      : run.status === 'loading'
+        ? t.outfitAiLoading(Math.round(run.loaded / 1e6), Math.round(run.total / 1e6))
+        : run.status === 'working'
+          ? t.outfitAiWorking
+          : run.status === 'failed'
+            ? t.outfitAiFailed
+            : null;
+  const option = (id: OutfitId) => (
+    <button key={id} role="radio" aria-checked={o.id === id} className="group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs" onClick={() => setO({ id })}>
+      <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
+        <OutfitThumb id={id} />
+      </span>
+      {isAiOutfit(id) && <span className="absolute top-1 right-2 rounded-md bg-brand px-1 text-[10px] font-bold text-brand-ink">AI</span>}
+      <span className="leading-tight">{OUTFIT_LABEL[id]()}</span>
+    </button>
+  );
   return (
     <div className="flex flex-col gap-3">
       <OptionalTag />
       {editsNo && o.id !== 'none' && <Notice tone="danger">{t.outfitNoEdits}</Notice>}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
-        {OUTFITS.map((id) => (
-          <button key={id} role="radio" aria-checked={o.id === id} className="group flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs" onClick={() => setO({ id })}>
-            <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
-              <OutfitThumb id={id} />
-            </span>
-            <span className="leading-tight">{OUTFIT_LABEL[id]()}</span>
-          </button>
-        ))}
-      </div>
-      {o.id !== 'none' && (
+      {status && (
+        <p className={`m-0 text-sm font-semibold ${run.status === 'failed' ? 'text-accent' : 'text-brand'}`} role="status" aria-live="polite">
+          {status}
+        </p>
+      )}
+      {aiOk ? (
+        // AI outfits first (they look far more real), the drawn ones below
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label={t.tabOutfit}>
+          <p className="m-0 text-xs font-semibold text-muted">{t.outfitAiTitle}</p>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto">{(['none', ...AI_OUTFITS] as OutfitId[]).map(option)}</div>
+          <p className="m-0 text-xs font-semibold text-muted">{t.outfitDrawnTitle}</p>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto">{OUTFITS.filter((id) => id !== 'none').map(option)}</div>
+        </div>
+      ) : (
+        <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
+          {OUTFITS.map(option)}
+        </div>
+      )}
+      {o.id !== 'none' && !ai && (
         <>
           <Slider id="of-size" label={t.outfitSize} min={0.8} max={1.3} step={0.02} value={o.scale} onChange={(v) => setO({ scale: v })} />
           <Slider id="of-dy" label={t.outfitHeight} min={-0.3} max={0.3} step={0.01} value={o.dy} onChange={(v) => setO({ dy: v })} />
         </>
       )}
       <p className="m-0 text-xs text-muted">{t.outfitIntro}</p>
+      {aiOk && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
     </div>
   );
 }
