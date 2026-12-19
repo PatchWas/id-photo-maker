@@ -177,6 +177,14 @@ export const Icon = {
       <circle cx="12" cy="12" r="3" />
     </svg>
   ),
+  printer: (p: { className?: string }) => (
+    <svg viewBox="0 0 24 24" className={p.className ?? 'size-5'} aria-hidden="true" {...stroke}>
+      <path d="M7 8.5V3.5h10v5" />
+      <rect x="3.5" y="8.5" width="17" height="8.5" rx="2" />
+      <rect x="7" y="13.5" width="10" height="7" rx="1" />
+      <path d="M17 11.5h.01" />
+    </svg>
+  ),
   guides: (p: { className?: string }) => (
     <svg viewBox="0 0 24 24" className={p.className ?? 'size-4'} aria-hidden="true" {...stroke}>
       <path d="M3 7h18M3 12h18M3 17h18" strokeDasharray="2.5 2.5" />

@@ -6,6 +6,8 @@ import { nudge, zoom, type Spec } from '../lib/geometry';
 import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, presetShortLabel, type Preset } from '../lib/presets';
 import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
+import { printSheet } from '../lib/print';
+import { checkAccess } from '../lib/exportGate';
 import { OUTFITS, isAiOutfit, outfitParts, type OutfitId } from '../lib/outfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
@@ -68,6 +70,8 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const [paperId, setPaperId] = useState('a4');
   const [copies, setCopies] = useState<number | null>(null);
   const [cutGuides, setCutGuides] = useState(true);
+  const [printBusy, setPrintBusy] = useState(false);
+  const [printMsg, setPrintMsg] = useState<string | null>(null);
   const stats = useStats(state, spec);
   const bg = state.bg.mode === 'replace' && cut && !doNotCrop ? state.bg.color : null;
   const paper = PAPERS.find((x) => x.id === paperId)!;
@@ -87,6 +91,27 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
     renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfitLayer, sharpen: sharpenAmount(state) });
     return c;
   }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, outfitLayer, state.enhance]);
+
+  // Print the sheet straight from the browser at the preset's DPI and the paper's real size.
+  const sheetLayout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies), [paper, p, copies]);
+  useEffect(() => setPrintMsg(null), [view, paperId, copies]);
+  async function doPrint() {
+    if (!single) return;
+    setPrintBusy(true);
+    setPrintMsg(null);
+    try {
+      const access = await checkAccess('sheet');
+      if (!access.allowed) return;
+      const [c, ctx] = newCanvas(sheetLayout.sheetW, sheetLayout.sheetH);
+      drawSheet(ctx, sheetLayout, single, cutGuides, p.dpi);
+      const [w, h] = sheetLayout.landscape ? [paper.h_mm, paper.w_mm] : [paper.w_mm, paper.h_mm];
+      await printSheet({ canvas: c, pageWmm: w, pageHmm: h, title: `${p.id}-sheet-${paper.id}` });
+    } catch {
+      setPrintMsg(t.errPrint);
+    } finally {
+      setPrintBusy(false);
+    }
+  }
 
   // Measure the stage area so the photo and its rulers fit.
   const areaRef = useRef<HTMLDivElement>(null);
@@ -243,9 +268,31 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           )}
         </div>
         <div className="px-4 pt-2" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
-          <button className="btn-primary min-h-13 w-full rounded-full text-lg" onClick={() => setSaveOpen(true)}>
-            {view === 'layout' ? t.saveSheet : t.saveDigital}
-          </button>
+          {view === 'layout' ? (
+            <>
+              <p className="m-0 mb-2 text-center text-xs text-muted" role={printMsg ? 'status' : undefined}>
+                {printMsg ?? t.printHint}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  className="btn-ghost min-h-13 shrink-0 gap-2 rounded-full px-6 text-lg"
+                  aria-label={t.printSheetLabel}
+                  disabled={printBusy || !single || !sheetLayout.cells.length}
+                  onClick={doPrint}
+                >
+                  <Icon.printer />
+                  {printBusy ? t.printing : t.printSheet}
+                </button>
+                <button className="btn-primary min-h-13 flex-1 rounded-full text-lg" onClick={() => setSaveOpen(true)}>
+                  {t.saveSheet}
+                </button>
+              </div>
+            </>
+          ) : (
+            <button className="btn-primary min-h-13 w-full rounded-full text-lg" onClick={() => setSaveOpen(true)}>
+              {t.saveDigital}
+            </button>
+          )}
         </div>
       </section>
 
