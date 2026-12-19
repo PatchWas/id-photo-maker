@@ -126,7 +126,9 @@ const FOREHEAD = 10,
   IRIS_R = 468,
   IRIS_L = 473,
   CHEEK_R = 234,
-  CHEEK_L = 454;
+  CHEEK_L = 454,
+  JAW_R = 172, // image left
+  JAW_L = 397;
 
 /** Returns null when the tools could not load at all. */
 export async function detect(canvas: HTMLCanvasElement): Promise<Detection | null> {
@@ -169,7 +171,13 @@ export async function detect(canvas: HTMLCanvasElement): Promise<Detection | nul
   const crown = { x: forehead.x + (crownY - forehead.y) * Math.tan(-roll), y: crownY };
   const pose = raw.face.matrix ? poseFromMatrix(raw.face.matrix) : null;
   const quality = assessFace(pose, raw.face.blend);
-  return { markers: { crown, eyes, chin, roll }, faces: raw.faceCount, mask, quality };
+  // Jaw corners in head units relative to the chin (see Markers.jaw)
+  const ex = { x: Math.cos(roll), y: Math.sin(roll) },
+    ey = { x: -Math.sin(roll), y: Math.cos(roll) };
+  const d = (chin.x - eyes.x) * ey.x + (chin.y - eyes.y) * ey.y;
+  const rel = (p: Pt): Pt => ({ x: ((p.x - chin.x) * ex.x + (p.y - chin.y) * ex.y) / d, y: ((p.x - chin.x) * ey.x + (p.y - chin.y) * ey.y) / d });
+  const jaw = d > 4 ? { l: rel(P(JAW_R)), r: rel(P(JAW_L)) } : undefined;
+  return { markers: { crown, eyes, chin, roll, jaw }, faces: raw.faceCount, mask, quality };
 }
 
 /** Make sure 1 = person: if the face centre reads as background, flip the mask. */

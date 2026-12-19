@@ -19,6 +19,8 @@ export interface RenderInput {
   /** Head markers in source pixels: needed for skin smoothing and outfits. */
   markers?: Markers | null;
   outfit?: OutfitState;
+  /** AI outfit layer at the working photo's size (src/lib/aiOutfit.ts), drawn over the photo. */
+  outfitLayer?: HTMLCanvasElement | null;
   /** Sharpening strength 0..100 (0 = off). */
   sharpen?: number;
 }
@@ -38,6 +40,7 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(replace ? r.cut! : r.src, 0, 0);
+  if (!original && r.outfitLayer) ctx.drawImage(r.outfitLayer, 0, 0);
   ctx.restore();
   if (original) return;
   const head = r.markers ? { crown: toOutput(f, W, H, r.markers.crown), chin: toOutput(f, W, H, r.markers.chin) } : null;

@@ -8,6 +8,8 @@ interface Props {
   state: AppState;
   spec: Spec;
   cut: HTMLCanvasElement | null;
+  /** AI outfit layer (working photo size), if one is on. */
+  outfitLayer?: HTMLCanvasElement | null;
   guides?: boolean;
   original?: boolean;
   interactive?: boolean;
@@ -20,7 +22,7 @@ interface Props {
 }
 
 /** Live preview of the ID photo at its true output pixels, scaled to fit, with optional guides. */
-export default function Stage({ state, spec, cut, guides, original, interactive, onFraming, label, width, flat }: Props) {
+export default function Stage({ state, spec, cut, outfitLayer, guides, original, interactive, onFraming, label, width, flat }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const { W, H } = spec;
@@ -31,10 +33,10 @@ export default function Stage({ state, spec, cut, guides, original, interactive,
     const c = canvas.current;
     if (!c || !photo || !framing) return;
     const id = requestAnimationFrame(() => {
-      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust, markers, outfit: state.outfit, sharpen: sharpenAmount(state) }, original);
+      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, cut, framing, bg, adjust: state.adjust, markers, outfit: state.outfit, outfitLayer, sharpen: sharpenAmount(state) }, original);
     });
     return () => cancelAnimationFrame(id);
-  }, [photo, framing, cut, bg, state.adjust, state.outfit, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [photo, framing, cut, bg, state.adjust, state.outfit, outfitLayer, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Interaction: drag to move, wheel / pinch to zoom, arrow keys to nudge.
   const pointers = useRef(new Map<number, { x: number; y: number }>());

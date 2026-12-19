@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'public', 'mediapipe');
@@ -84,4 +85,86 @@ else {
     console.log('fetched', `birefnet ${variant}`, `${(buf.length / 1e6).toFixed(1)} MB in ${parts.length} parts`);
   }
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+}
+
+// AI outfit model (optional feature, "not for official documents"). Our own model, trained with
+// training/outfit/ and published as a release asset of this repository (weights are never
+// committed). Checked against its SHA-256. If it can't be fetched the build goes on and the app
+// simply doesn't list the AI outfits. OUTFIT_MODEL_FILE=/path/outfit.onnx uses a local copy.
+const OUTFIT = {
+  version: 'v1',
+  // The release asset is outfit.onnx, or outfit.onnx inside outfit.zip (either works).
+  urls: [
+    'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.onnx',
+    'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.zip',
+  ],
+  sha256: 'afbcc4b145c00253479dcc32d8de91fefd41ac6ffcff5153a5d5173b9fa2b0e0',
+  outfits: ['navy_suit', 'black_suit_tie', 'white_shirt'],
+};
+/** Read one file from a zip archive (stored or deflated), using the central directory. */
+function unzipOne(zip, name) {
+  let e = zip.length - 22;
+  while (e >= 0 && zip.readUInt32LE(e) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip file');
+  let p = zip.readUInt32LE(e + 16);
+  for (let i = zip.readUInt16LE(e + 10); i > 0; i--) {
+    if (zip.readUInt32LE(p) !== 0x02014b50) throw new Error('bad zip directory');
+    const method = zip.readUInt16LE(p + 10),
+      csize = zip.readUInt32LE(p + 20),
+      nlen = zip.readUInt16LE(p + 28),
+      xlen = zip.readUInt16LE(p + 30),
+      clen = zip.readUInt16LE(p + 32),
+      local = zip.readUInt32LE(p + 42);
+    const fname = zip.toString('utf8', p + 46, p + 46 + nlen);
+    p += 46 + nlen + xlen + clen;
+    if (fname.split('/').pop().toLowerCase() !== name) continue;
+    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const data = zip.subarray(start, start + csize);
+    if (method === 0) return data;
+    if (method === 8) return inflateRawSync(data);
+    throw new Error(`unsupported zip method ${method}`);
+  }
+  throw new Error(`${name} not found in the zip`);
+}
+const oOut = join(root, 'public', 'outfit');
+const oManifest = join(oOut, 'manifest.json');
+let haveOutfit = false;
+try {
+  haveOutfit = JSON.parse(await readFile(oManifest, 'utf8')).dir === OUTFIT.version;
+} catch {}
+if (haveOutfit) console.log('exists  outfit model');
+else {
+  try {
+    let buf;
+    if (process.env.OUTFIT_MODEL_FILE) buf = await readFile(process.env.OUTFIT_MODEL_FILE);
+    else {
+      const tried = [];
+      for (const url of OUTFIT.urls) {
+        const res = await fetch(url);
+        if (!res.ok) {
+          tried.push(`${res.status} ${url}`);
+          continue;
+        }
+        const data = Buffer.from(await res.arrayBuffer());
+        buf = url.endsWith('.zip') ? unzipOne(data, 'outfit.onnx') : data;
+        break;
+      }
+      if (!buf) throw new Error(`download failed: ${tried.join(', ')}`);
+    }
+    const { createHash } = await import('node:crypto');
+    const hash = createHash('sha256').update(buf).digest('hex');
+    if (hash !== OUTFIT.sha256) throw new Error(`checksum mismatch (${hash})`);
+    await rm(oOut, { recursive: true, force: true });
+    await mkdir(join(oOut, OUTFIT.version), { recursive: true });
+    const parts = [];
+    for (let i = 0; i * PART < buf.length; i++) {
+      const name = `part-${String(i).padStart(3, '0')}.bin`;
+      await writeFile(join(oOut, OUTFIT.version, name), buf.subarray(i * PART, (i + 1) * PART));
+      parts.push(name);
+    }
+    await writeFile(oManifest, JSON.stringify({ dir: OUTFIT.version, parts, bytes: buf.length, outfits: OUTFIT.outfits }, null, 2));
+    console.log('fetched', `outfit model ${(buf.length / 1e6).toFixed(1)} MB in ${parts.length} parts`);
+  } catch (e) {
+    console.warn(`WARNING: AI outfit model not available (${e.message}). The app will list the drawn outfits only.`);
+  }
 }

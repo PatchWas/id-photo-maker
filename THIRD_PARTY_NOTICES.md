@@ -12,11 +12,17 @@ own script or from the URL its project publishes.
 | MediaPipe Tasks Vision (`@mediapipe/tasks-vision`) | Running the face and segmentation models | Apache-2.0 | n/a | https://github.com/google-ai-edge/mediapipe |
 | MediaPipe Face Landmarker (`face_landmarker.task`) | Face landmarks, blendshapes, head pose (guidance only, no recognition) | n/a | Apache-2.0 (Google model cards: BlazeFace short range, Face Mesh V2, Blendshape V2) | https://huggingface.co/litert-community/MediaPipe-FaceLandmarker |
 | BiRefNet-lite (ONNX export `onnx-community/BiRefNet_lite-ONNX`, revision `de15b22`) | Default background removal (WebGPU) | MIT | MIT (model cards of `ZhengPeng7/BiRefNet_lite` and the ONNX export, read 18 Dec 2026) | https://github.com/ZhengPeng7/BiRefNet |
-| ONNX Runtime Web (`onnxruntime-web` 1.31.1) | Running BiRefNet in the browser | MIT | n/a | https://github.com/microsoft/onnxruntime |
+| ONNX Runtime Web (`onnxruntime-web` 1.31.1) | Running BiRefNet and the AI outfit model in the browser | MIT | n/a | https://github.com/microsoft/onnxruntime |
+| AI outfit model v1 (this project's own, release `outfit-model-v1`) | Optional AI outfit change (off by default, not for official documents) | This repository | Our own weights, trained on synthetic images made with FLUX.2 [klein] 4B (Apache-2.0); see training/outfit/README.md | https://github.com/PatchWas/id-photo-maker/releases/tag/outfit-model-v1 |
 | MediaPipe Selfie Segmenter (`selfie_segmenter.tflite`) | Background removal fallback when WebGPU or BiRefNet is unavailable | n/a | Apache-2.0 (Google model card) | https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square |
 | React, React DOM | UI | MIT | n/a | https://github.com/facebook/react |
 
 Build-only tools (not shipped as code): Vite (MIT), Tailwind CSS (MIT), TypeScript (Apache-2.0), Vitest (MIT).
+
+Training only (not shipped, used in `training/outfit/` to make the AI outfit model, read 17-18 Dec 2026):
+FLUX.2 [klein] 4B (`black-forest-labs/FLUX.2-klein-4B`, Apache-2.0; the 9B variant is non-commercial and is not used),
+DINOv2-small (`facebook/dinov2-small`, Apache-2.0), MediaPipe Face Landmarker (Apache-2.0), PyTorch (BSD-3-Clause),
+diffusers and transformers (Apache-2.0).
 
 ## Optional GPU services (`optional-gpu/`, documented only, not built, off by default)
 
