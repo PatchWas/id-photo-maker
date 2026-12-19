@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'public', 'mediapipe');
@@ -92,10 +93,36 @@ else {
 // simply doesn't list the AI outfits. OUTFIT_MODEL_FILE=/path/outfit.onnx uses a local copy.
 const OUTFIT = {
   version: 'v1',
-  url: 'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.onnx',
+  // GitHub's release page doesn't accept .onnx uploads, so the asset is outfit.onnx inside a zip.
+  url: 'https://github.com/PatchWas/id-photo-maker/releases/download/outfit-model-v1/outfit.zip',
   sha256: 'afbcc4b145c00253479dcc32d8de91fefd41ac6ffcff5153a5d5173b9fa2b0e0',
   outfits: ['navy_suit', 'black_suit_tie', 'white_shirt'],
 };
+/** Read one file from a zip archive (stored or deflated), using the central directory. */
+function unzipOne(zip, name) {
+  let e = zip.length - 22;
+  while (e >= 0 && zip.readUInt32LE(e) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip file');
+  let p = zip.readUInt32LE(e + 16);
+  for (let i = zip.readUInt16LE(e + 10); i > 0; i--) {
+    if (zip.readUInt32LE(p) !== 0x02014b50) throw new Error('bad zip directory');
+    const method = zip.readUInt16LE(p + 10),
+      csize = zip.readUInt32LE(p + 20),
+      nlen = zip.readUInt16LE(p + 28),
+      xlen = zip.readUInt16LE(p + 30),
+      clen = zip.readUInt16LE(p + 32),
+      local = zip.readUInt32LE(p + 42);
+    const fname = zip.toString('utf8', p + 46, p + 46 + nlen);
+    p += 46 + nlen + xlen + clen;
+    if (fname.split('/').pop().toLowerCase() !== name) continue;
+    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const data = zip.subarray(start, start + csize);
+    if (method === 0) return data;
+    if (method === 8) return inflateRawSync(data);
+    throw new Error(`unsupported zip method ${method}`);
+  }
+  throw new Error(`${name} not found in the zip`);
+}
 const oOut = join(root, 'public', 'outfit');
 const oManifest = join(oOut, 'manifest.json');
 let haveOutfit = false;
@@ -110,7 +137,7 @@ else {
     else {
       const res = await fetch(OUTFIT.url);
       if (!res.ok) throw new Error(`download failed (${res.status}): ${OUTFIT.url}`);
-      buf = Buffer.from(await res.arrayBuffer());
+      buf = unzipOne(Buffer.from(await res.arrayBuffer()), 'outfit.onnx');
     }
     const { createHash } = await import('node:crypto');
     const hash = createHash('sha256').update(buf).digest('hex');

@@ -22,7 +22,7 @@ then edits the clothes into each outfit. No real people's photos are used. DINOv
 ## Ship a new model
 1. Create a GitHub release on this repository (for example tag `outfit-model-v2`) and attach `outfit.onnx`.
    Never commit the weights.
-2. In `scripts/fetch-models.mjs` update `OUTFIT.version`, `OUTFIT.url` and `OUTFIT.sha256`
+2. In `scripts/fetch-models.mjs` update `OUTFIT.version`, `OUTFIT.url` and `OUTFIT.sha256` of the .onnx
    (`sha256sum outfit.onnx`). A new version folder makes browsers download the new model once.
 3. If the training face placement changes, update `CANON` in `src/lib/outfitModel.ts`
    (eye position and eyes-to-chin distance, measured with MediaPipe on the training images).
