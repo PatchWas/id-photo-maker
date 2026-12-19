@@ -6,11 +6,13 @@ export interface Paper {
   label: string;
   w_mm: number;
   h_mm: number;
+  /** White margin on every side, mm. Matches Word's Normal (1 in) on A4; Word's Narrow (0.5 in) on 4×6 in, where 1 in leaves room for very few photos. */
+  margin_mm: number;
 }
 
 export const PAPERS: Paper[] = [
-  { id: '4x6', label: '4 × 6 in (10 × 15 cm)', w_mm: 101.6, h_mm: 152.4 },
-  { id: 'a4', label: 'A4', w_mm: 210, h_mm: 297 },
+  { id: '4x6', label: '4 × 6 in (10 × 15 cm)', w_mm: 101.6, h_mm: 152.4, margin_mm: 12.7 },
+  { id: 'a4', label: 'A4', w_mm: 210, h_mm: 297, margin_mm: 25.4 },
 ];
 
 export interface Layout {
@@ -22,14 +24,16 @@ export interface Layout {
   cells: { x: number; y: number }[]; // top-left of each photo, px
   photoW: number;
   photoH: number;
+  /** Box of the full grid (every row and column, used or not), px. */
+  grid: { x: number; y: number; w: number; h: number };
 }
 
 /** margin and gap in mm. Picks the orientation that fits the most copies. */
-export function layoutSheet(paper: Paper, photoWmm: number, photoHmm: number, dpi: number, copies: number | null, marginMm = 4, gapMm = 3): Layout {
+export function layoutSheet(paper: Paper, photoWmm: number, photoHmm: number, dpi: number, copies: number | null, marginMm = paper.margin_mm, gapMm = 3): Layout {
   const px = (mm: number) => Math.round((mm * dpi) / 25.4);
   const fit = (pw: number, ph: number) => {
-    const cols = Math.max(0, Math.floor((pw - 2 * marginMm + gapMm) / (photoWmm + gapMm)));
-    const rows = Math.max(0, Math.floor((ph - 2 * marginMm + gapMm) / (photoHmm + gapMm)));
+    const cols = Math.max(0, Math.floor((pw - 2 * marginMm + gapMm) / (photoWmm + gapMm) + 1e-9));
+    const rows = Math.max(0, Math.floor((ph - 2 * marginMm + gapMm) / (photoHmm + gapMm) + 1e-9));
     return { cols, rows };
   };
   const p = fit(paper.w_mm, paper.h_mm);
@@ -52,7 +56,7 @@ export function layoutSheet(paper: Paper, photoWmm: number, photoHmm: number, dp
     if (r >= usedRows) break;
     cells.push({ x: px(x0 + c * (photoWmm + gapMm)), y: px(y0 + r * (photoHmm + gapMm)) });
   }
-  return { landscape, sheetW: px(sw), sheetH: px(sh), cols, rows, cells, photoW: px(photoWmm), photoH: px(photoHmm) };
+  return { landscape, sheetW: px(sw), sheetH: px(sh), cols, rows, cells, photoW: px(photoWmm), photoH: px(photoHmm), grid: { x: px(x0), y: px(y0), w: px(gridW), h: px(gridH) } };
 }
 
 /** Draw a sheet with copies of `photo` and thin cut guides at each photo's corners. */
@@ -87,14 +91,11 @@ export function drawSheet(ctx: CanvasRenderingContext2D, L: Layout, photo: Canva
   // Long guides in the outer margin, lined up with the edges of the photos that face
   // that margin. On a part-filled last row the empty cells get no guides, so nothing
   // points into blank paper.
-  // A margin wider than this is empty paper (unused rows), not a margin: the corner
+  // Rows or columns of the grid left empty are blank paper, not margin: the corner
   // ticks mark the cut there and no long line runs across the blank space.
-  const far = mm(12);
   const g = marginGuides(L);
-  if (g.top.edge > far) g.top.at = [];
-  if (L.sheetH - g.bottom.edge > far) g.bottom.at = [];
-  if (g.left.edge > far) g.left.at = [];
-  if (L.sheetW - g.right.edge > far) g.right.at = [];
+  if (g.bottom.edge < L.grid.y + L.grid.h - 2) g.bottom.at = [];
+  if (g.right.edge < L.grid.x + L.grid.w - 2) g.right.at = [];
   for (const x of g.top.at) {
     ctx.moveTo(x, 0);
     ctx.lineTo(x, Math.max(0, g.top.edge - off - mark));

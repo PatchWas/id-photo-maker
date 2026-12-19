@@ -10,10 +10,10 @@ describe('layoutSheet', () => {
     expect(l.cols * l.rows).toBe(2); // 4" short side only fits one column with margins
     expect(l.sheetW * l.sheetH).toBe(1200 * 1800);
   });
-  it('fits 35x45 mm photos on 4x6 in landscape', () => {
+  it('fits 35x45 mm photos on 4x6 in inside the 0.5 in margins', () => {
     const l = layoutSheet(p4x6, 35, 45, 300, null);
     expect(l.cells.length).toBe(l.cols * l.rows);
-    expect(l.cols * l.rows).toBeGreaterThanOrEqual(6);
+    expect(l.cols * l.rows).toBe(4);
     for (const c of l.cells) {
       expect(c.x).toBeGreaterThanOrEqual(0);
       expect(c.y).toBeGreaterThanOrEqual(0);
@@ -32,6 +32,22 @@ describe('searchPresets (Thai)', () => {
     expect(searchPresets('1 นิ้ว').some((p) => p.id === 'th-1in')).toBe(true);
     expect(searchPresets('วีซ่าไทย').map((p) => p.id)).toContain('th-visa');
     expect(searchPresets('พาสปอร์ต').some((p) => p.id === 'us-passport')).toBe(true);
+  });
+});
+
+describe('paper margins', () => {
+  it('keeps Word Normal 1 in margins on A4', () => {
+    const l = layoutSheet(a4, 25.4, 32.5, 300, null);
+    const inch = 300;
+    for (const c of l.cells) {
+      expect(c.x).toBeGreaterThanOrEqual(inch - 1);
+      expect(c.y).toBeGreaterThanOrEqual(inch - 1);
+      expect(c.x + l.photoW).toBeLessThanOrEqual(l.sheetW - inch + 1);
+      expect(c.y + l.photoH).toBeLessThanOrEqual(l.sheetH - inch + 1);
+    }
+  });
+  it('still fits a 3x4 in photo on 4x6 in when it fills the space exactly', () => {
+    expect(layoutSheet(p4x6, 76.2, 101.6, 300, null).cells.length).toBe(1);
   });
 });
 
