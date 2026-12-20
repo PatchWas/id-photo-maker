@@ -45,3 +45,8 @@ float16 on a scaled-down input and keeps everything else in float32. Tested on C
 
 v2 (19 Dec 2026): 600 pairs, 25.8k steps. Good on colour casts and side shadows; on photos that are
 already well lit it can over-brighten and tint hair reddish, and it can leave blotches on bright clothes.
+
+v3 result (run 20 Dec 2026, shipped as release `relight-model-v3`): 1468 training pairs (484 well lit), warm start
+from v2, 17.4k steps. Held out: well-lit people change by 4.8/255 on average; badly lit ones land 9.6/255 from the
+teacher. Compared with v2 it leaves well-lit real photos nearly alone and no longer tints hair or blotches bright
+clothes, but it lifts hard one-sided sun shadows less.
