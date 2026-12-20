@@ -28,8 +28,19 @@ export async function loadImage(file: Blob): Promise<HTMLImageElement> {
   }
 }
 
-export function toPhoto(source: CanvasImageSource, w: number, h: number, name: string): Photo {
+/**
+ * Largest full-size copy we keep, in pixels. iPhone Safari can't make a canvas over
+ * 16.7 million pixels (a 48 MP photo is 48 million), and big canvases use a lot of memory
+ * on phones. 16 MP is still far more than any ID photo or print sheet needs.
+ */
+const MAX_FULL_PIXELS = 16_000_000;
+
+export function toPhoto(source: CanvasImageSource, sw: number, sh: number, name: string): Photo {
+  const f = Math.min(1, Math.sqrt(MAX_FULL_PIXELS / (sw * sh)));
+  const w = Math.max(1, Math.floor(sw * f));
+  const h = Math.max(1, Math.floor(sh * f));
   const [full, fctx] = newCanvas(w, h);
+  fctx.imageSmoothingQuality = 'high';
   fctx.drawImage(source, 0, 0, w, h);
   const k = Math.min(1, MAX_SIDE / Math.max(w, h));
   const [src, sctx] = newCanvas(Math.round(w * k), Math.round(h * k));
