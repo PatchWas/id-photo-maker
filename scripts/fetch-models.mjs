@@ -188,9 +188,9 @@ else {
 // It is small (7 MB), so it is one part. If it can't be fetched the build goes on and the Retouch
 // tab says Studio light isn't available. RELIGHT_MODEL_FILE=/path/relight.onnx uses a local copy.
 const RELIGHT = {
-  version: 'v2-p2', // model version + prepare_outfit.py version
-  urls: ['https://github.com/PatchWas/id-photo-maker/releases/download/relight-model-v2/relight.onnx'],
-  sha256: '63213712d5d66c25b98a11d115ed65de418988ee3f9a53dbb3af28a185b9b79a',
+  version: 'v3-p2', // model version + prepare_outfit.py version
+  urls: ['https://github.com/PatchWas/id-photo-maker/releases/download/relight-model-v3/relight.onnx'],
+  sha256: '4c50d209bc8b176020e503a850f6c5388155304dfed9f1eedfcf952be275a196',
   input: [256, 320],
 };
 const rOut = join(root, 'public', 'relight');
