@@ -3,6 +3,7 @@
 // load, the app keeps using the MediaPipe person model (and, without that, the plain-wall
 // method). Everything stays on the device: the site serves the model files itself.
 import type { Mask } from './mask';
+import { tooLittleMemory } from './device';
 
 declare const __AI_MODE__: 'local' | 'cdn';
 
@@ -18,20 +19,6 @@ let status: MattingStatus = 'idle';
 let onLoad: ((loaded: number, total: number) => void) | null = null;
 
 export const mattingStatus = () => status;
-
-/**
- * Phones, tablets and low-memory computers can't run this model: it needs about 2 GB of
- * GPU memory at its peak, and iOS closes the whole tab ("A problem repeatedly occurred")
- * when a page uses that much. They keep the MediaPipe person model instead.
- */
-export function tooLittleMemory(): boolean {
-  const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile?: boolean } };
-  const ua = nav.userAgent;
-  // iPadOS reports itself as a Mac; touch points tell them apart.
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1);
-  const mobile = ios || nav.userAgentData?.mobile === true || /Android|Mobi/i.test(ua);
-  return mobile || (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 8);
-}
 
 const supported = () => __AI_MODE__ === 'local' && typeof Worker !== 'undefined' && 'gpu' in navigator && !tooLittleMemory();
 

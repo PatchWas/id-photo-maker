@@ -52,23 +52,30 @@ export function toModel(m: Markers): Affine | null {
 }
 
 /** Most the canvas may grow past the training frame on each side, in model pixels (keeps runs fast). */
-const GROW = { side: 256, below: 320 };
+export const GROW = { side: 256, below: 320 };
+/**
+ * Smaller growth for phones. The model's memory use grows with the canvas (about 2 GB at the
+ * full 1024×960, about 0.75 GB at 704×704), and iOS closes the tab past roughly 1.5 GB.
+ * The training frame already holds the area an ID photo crops to, so the saved photo is
+ * covered; only far edges of the editor preview may keep the old clothes.
+ */
+export const GROW_SMALL = { side: 96, below: 64 };
 
 /**
  * The canvas the model runs on: the training frame (512×640, face in the trained place),
  * widened and lengthened to cover the whole photo, so the old clothes don't show at the
  * sides of a close-up. Sizes are multiples of 16 (the U-Net halves them four times).
  */
-export function modelFrame(m: Markers, srcW: number, srcH: number): { T: Affine; w: number; h: number } | null {
+export function modelFrame(m: Markers, srcW: number, srcH: number, grow = GROW): { T: Affine; w: number; h: number } | null {
   const T0 = toModel(m);
   if (!T0) return null;
   const pts = [apply(T0, { x: 0, y: 0 }), apply(T0, { x: srcW, y: 0 }), apply(T0, { x: 0, y: srcH }), apply(T0, { x: srcW, y: srcH })];
   const minX = Math.min(...pts.map((p) => p.x)),
     maxX = Math.max(...pts.map((p) => p.x)),
     maxY = Math.max(...pts.map((p) => p.y));
-  const x0 = Math.max(-GROW.side, Math.floor(Math.min(0, minX) / 16) * 16);
-  const x1 = Math.min(MODEL_W + GROW.side, Math.ceil(Math.max(MODEL_W, maxX) / 16) * 16);
-  const y1 = Math.min(MODEL_H + GROW.below, Math.ceil(Math.max(MODEL_H, maxY) / 16) * 16);
+  const x0 = Math.max(-grow.side, Math.floor(Math.min(0, minX) / 16) * 16);
+  const x1 = Math.min(MODEL_W + grow.side, Math.ceil(Math.max(MODEL_W, maxX) / 16) * 16);
+  const y1 = Math.min(MODEL_H + grow.below, Math.ceil(Math.max(MODEL_H, maxY) / 16) * 16);
   return { T: { ...T0, e: T0.e - x0 }, w: x1 - x0, h: y1 };
 }
 
