@@ -5,7 +5,8 @@
 // tab says so. Long hair in front of the body is tucked behind the new clothes (src/lib/parsing.ts).
 import type { Markers } from './geometry';
 import { AI_OUTFITS, type AiOutfitId } from './outfit';
-import { apply, invert, jawMask, modelFrame, tuckHair, type Affine } from './outfitModel';
+import { GROW, GROW_SMALL, apply, invert, jawMask, modelFrame, tuckHair, type Affine } from './outfitModel';
+import { tooLittleMemory } from './device';
 import { parse } from './parsing';
 import { newCanvas } from './render';
 
@@ -81,7 +82,7 @@ export interface OutfitJob {
  * download progress the first time.
  */
 export async function makeOutfitLayer(job: OutfitJob, progress?: (loaded: number, total: number) => void): Promise<HTMLCanvasElement | null> {
-  const frame = modelFrame(job.markers, job.photo.width, job.photo.height);
+  const frame = modelFrame(job.markers, job.photo.width, job.photo.height, tooLittleMemory() ? GROW_SMALL : GROW);
   if (!frame) return null;
   const { T, w, h } = frame;
   onProgress = progress ?? null;
