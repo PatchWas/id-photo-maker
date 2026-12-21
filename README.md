@@ -9,9 +9,9 @@ scores and person segmentation: MediaPipe Tasks Vision (`@mediapipe/tasks-vision
 in a Web Worker (`src/lib/detect.worker.ts`; falls back to the main thread if a worker can't start).
 
 The app works fully with no backend. Background removal runs in the browser:
-1. **BiRefNet-lite** (MIT) by default, on the GPU through WebGPU with ONNX Runtime Web, in a Web Worker
-   (`src/lib/birefnet.worker.ts`). The model downloads once on first use (93 MB where the GPU supports
-   half precision, else 182 MB) and the browser caches it. Tested on an Intel Arc laptop GPU: about 4 s for
+1. **BiRefNet-lite** (MIT), fine-tuned by this project on P3M-10k portraits (`training/bg-model`), by default,
+   on the GPU through WebGPU with ONNX Runtime Web, in a Web Worker (`src/lib/birefnet.worker.ts`). The
+   model downloads once (94 MB where the GPU supports half precision, else 182 MB) and the browser caches it. Tested on an Intel Arc laptop GPU: about 4 s for
    the first photo after loading, then about 3 s per photo.
 2. Without WebGPU, or if that model can't load, the **MediaPipe** person model plus the colour-based
    hair edge cleanup.
@@ -25,7 +25,7 @@ several of those are **non-commercial**. All outside components and their licens
 ```bash
 npm install
 pip install -r scripts/requirements.txt   # onnx, used once by fetch-models to adapt BiRefNet for WebGPU (smaller deformable convs, narrower Concat/Split; same output)
-npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~275 MB, in 40 MB parts), the AI outfit model into public/outfit/ (44 MB, `outfit.onnx` (or `outfit.zip`) from this repo's `outfit-model-v1` release; skipped with a warning if missing), and the studio light model into public/relight/ (7 MB, `relight.onnx` from the `relight-model-v3` release; skipped with a warning if missing)
+npm run fetch-models   # MediaPipe WASM + 2 models into public/mediapipe/ (~18 MB), BiRefNet-lite into public/birefnet/ (~276 MB, in 40 MB parts, from this repo's `bg-model-ft-1` release, checked by SHA-256), the AI outfit model into public/outfit/ (44 MB, `outfit.onnx` (or `outfit.zip`) from this repo's `outfit-model-v1` release; skipped with a warning if missing), and the studio light model into public/relight/ (7 MB, `relight.onnx` from the `relight-model-v3` release; skipped with a warning if missing)
 npm run dev            # http://localhost:5173
 npm test               # unit tests: framing math, DPI writer, sheet layout, plain-wall mask
 npm run build          # type-check + production build into dist/

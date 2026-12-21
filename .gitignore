@@ -11,3 +11,4 @@ public/relight/
 *.pth
 *.safetensors
 *.ckpt
+training/bg-model/bg-model-finetune.ipynb

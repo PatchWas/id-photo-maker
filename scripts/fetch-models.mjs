@@ -3,6 +3,7 @@
 // calls a third-party server at runtime. Run once before `npm run build`.
 import { mkdir, copyFile, writeFile, access, readFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,18 +42,22 @@ for (const [name, url] of Object.entries(MODELS)) {
   console.log('fetched', name);
 }
 
-// BiRefNet-lite (MIT, github.com/ZhengPeng7/BiRefNet), ONNX export by onnx-community, pinned to
-// one revision, adapted for WebGPU by scripts/prepare_birefnet.py. Split into parts of at most 40 MB so every file stays well under static-hosting
-// size limits; the worker joins them again.
-const BIREFNET_REV = 'de15b22ba131738a16dff04aab8bdf8dc32e3ac1';
+// BiRefNet-lite (MIT, github.com/ZhengPeng7/BiRefNet), fine-tuned for ID photos on P3M-10k (MIT,
+// Li et al., ACM MM 2021) with the training code in training/bg-model (see THIRD_PARTY_NOTICES.md).
+// The weights live on a GitHub release of this repo, never in git; each file is checked against its
+// SHA-256 (BIREFNET_DIR=/path reads birefnet-ft-fp16.onnx / -fp32.onnx from a local folder instead).
+// scripts/prepare_birefnet.py adapts the graph for WebGPU, and the result is split into
+// parts of at most 40 MB so every file stays well under static-hosting size limits; the worker
+// joins them again.
+const RELEASE = 'https://github.com/PatchWas/id-photo-maker/releases/download/bg-model-ft-1';
 const BIREFNET = {
-  fp16: `https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/${BIREFNET_REV}/onnx/model_fp16.onnx`,
-  fp32: `https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/${BIREFNET_REV}/onnx/model.onnx`,
+  fp16: { url: `${RELEASE}/birefnet-ft-fp16.onnx`, sha256: 'ca756ea867ed283dbba3f88faeecab86ff482688cd4710a193531c5a0361d249' },
+  fp32: { url: `${RELEASE}/birefnet-ft-fp32.onnx`, sha256: 'bd3374c755dc6a2fa86f3fac12b1664a90f8241e062757c260ebd9e365c279bd' },
 };
 const PART = 40 * 1024 * 1024;
 // Bump when prepare_birefnet.py changes: the parts go to a new folder, so browsers never mix
 // cached parts of an older build with a new manifest, and an old local build is redone.
-const PREP = 2;
+const PREP = 3;
 const bOut = join(root, 'public', 'birefnet');
 const manifestPath = join(bOut, 'manifest.json');
 let haveManifest = false;
@@ -63,15 +68,22 @@ if (haveManifest) console.log('exists  birefnet');
 else {
   await rm(bOut, { recursive: true, force: true });
   const manifest = { prep: PREP };
-  for (const [variant, url] of Object.entries(BIREFNET)) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
+  for (const [variant, { url, sha256 }] of Object.entries(BIREFNET)) {
+    let raw0;
+    if (process.env.BIREFNET_DIR) raw0 = await readFile(join(process.env.BIREFNET_DIR, url.split('/').pop()));
+    else {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
+      raw0 = Buffer.from(await res.arrayBuffer());
+    }
+    const got = createHash('sha256').update(raw0).digest('hex');
+    if (got !== sha256) throw new Error(`Checksum mismatch for ${url}: ${got}`);
     // Rewrite the deformable convs (too much memory for a laptop GPU) and the very wide Concat/Split
     // nodes (WebGPU's default limit is 8 storage buffers per shader). Needs Python 3 with
     // `pip install onnx`; the output is the same.
     const raw = join(tmpdir(), `birefnet-${variant}.onnx`);
     const fixed = join(tmpdir(), `birefnet-${variant}-wg.onnx`);
-    await writeFile(raw, Buffer.from(await res.arrayBuffer()));
+    await writeFile(raw, raw0);
     execFileSync(process.env.PYTHON || 'python3', [join(root, 'scripts', 'prepare_birefnet.py'), raw, fixed], { stdio: 'inherit' });
     const buf = await readFile(fixed);
     await rm(raw);
