@@ -38,6 +38,8 @@ def rewrite_deform(m):
     nodes = list(g.node)
     for P in prefixes:
         sub = [n for n in nodes if n.name.startswith(P)]
+        if not any(n.op_type == 'GatherND' for n in sub):
+            continue  # already exported row by row (scripts' own export), nothing to rewrite
         keep = {P + 'offset_conv/Conv', P + 'modulator_conv/Conv'}
         names = {n.name for n in sub}
         byname = {n.name: n for n in sub}
