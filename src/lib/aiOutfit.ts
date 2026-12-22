@@ -2,10 +2,10 @@
 // app (training/outfit/) repaints the clothes below the jaw as a navy suit, a black suit and
 // tie, or a white shirt. It runs in a Web Worker on this device; the photo is never uploaded.
 // Where it can't run (no model on the site, old browser, the artifact build), the Outfit
-// tab says so. Long hair in front of the body is tucked behind the new clothes (src/lib/parsing.ts).
+// tab says so. Long hair in front of the body is stays on top of the new clothes (src/lib/parsing.ts).
 import type { Markers } from './geometry';
 import { AI_OUTFITS, type AiOutfitId } from './outfit';
-import { GROW, GROW_SMALL, apply, invert, jawMask, modelFrame, tuckHair, type Affine } from './outfitModel';
+import { GROW, GROW_SMALL, invert, jawMask, keepMask, modelFrame, type Affine } from './outfitModel';
 import { tooLittleMemory } from './device';
 import { parse } from './parsing';
 import { newCanvas } from './render';
@@ -94,28 +94,19 @@ export async function makeOutfitLayer(job: OutfitJob, progress?: (loaded: number
   mctx.imageSmoothingQuality = 'high';
   mctx.setTransform(T.a, T.b, T.c, T.d, T.e, T.f);
   drawClamped(mctx, job.photo);
-  let rgba: Uint8ClampedArray = mctx.getImageData(0, 0, w, h).data;
+  const rgba = mctx.getImageData(0, 0, w, h).data;
   const mask = jawMask(job.markers, T, w, h);
-  // Long hair in front of the body goes behind the new clothes; the rest of the hair stays on
-  // top, and the clothes stay off the background.
+  // Hair that falls over the clothes stays on top of the new outfit, and the outfit stays off
+  // the background.
   const p = await parse(job.photo);
-  let keep: Float32Array | null = null,
-    force: Float32Array | null = null;
-  if (p) {
-    const mv = (a: Float32Array) => warp(a, p.w, p.h, job.photo, T, w, h);
-    const t = tuckHair(rgba, { hair: mv(p.hair), background: mv(p.background), clothes: mv(p.clothes) }, apply(T, job.markers.chin), w, h);
-    rgba = t.rgba;
-    keep = t.keep;
-    force = t.force;
-  }
+  const keep = p ? keepMask(warp(p.hair, p.w, p.h, job.photo, T, w, h), warp(p.background, p.w, p.h, job.photo, T, w, h), w, h) : null;
 
   const id = nextId++;
   const res = await new Promise<Msg>((ok) => {
     pending.set(id, { ok });
     const transfer: Transferable[] = [rgba.buffer, mask.buffer];
     if (keep) transfer.push(keep.buffer);
-    if (force) transfer.push(force.buffer);
-    worker!.postMessage({ type: 'run', id, rgba, mask, keep, force, w, h, outfit: AI_OUTFITS.indexOf(job.outfit) }, transfer);
+    worker!.postMessage({ type: 'run', id, rgba, mask, keep, w, h, outfit: AI_OUTFITS.indexOf(job.outfit) }, transfer);
   });
   if (res.error) {
     console.warn('AI outfit failed:', res.error);
