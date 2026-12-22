@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AppState } from '../state';
-import { cloudConsent, isAiOutfit } from './outfit';
+import { cloudConsent, isAiOutfit, onDevice } from './outfit';
 import { makeOutfitLayer } from './aiOutfit';
 import { cloudOutfitConfigured, cloudPaused, makeCloudOutfitLayer, type CloudError } from './cloudOutfit';
 import { newCanvas } from './render';
@@ -56,6 +56,11 @@ export function useAiOutfit(state: AppState, cut: HTMLCanvasElement | null): AiO
           return;
         }
         fellBack = r.error;
+      }
+      if (!onDevice(id)) {
+        // only the cloud model knows this outfit
+        setRun({ status: 'failed', fellBack: fellBack ?? 'needsCloud' });
+        return;
       }
       const layer = await makeOutfitLayer({ photo: input, markers, outfit: id }, (loaded, total) => live && setRun({ status: 'loading', loaded, total }));
       if (!live) return;

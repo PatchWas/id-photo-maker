@@ -5,7 +5,7 @@
 // user's own pixels.
 // Off unless the site was built with VITE_CLOUD_OUTFIT_URL.
 import type { Markers } from './geometry';
-import { AI_OUTFITS, type AiOutfitId } from './outfit';
+import type { AnyOutfitId } from './outfit';
 import { GROW, invert, jawMask, keepMask, matchBackground, modelFrame } from './outfitModel';
 import { drawClamped, warp } from './aiOutfit';
 import { parse } from './parsing';
@@ -37,11 +37,12 @@ function pauseUntilReset() {
   }
 }
 
-export type CloudError = 'quota' | 'busy' | 'network' | 'refused' | 'failed';
+/** `needsCloud`: an outfit only the cloud model can make, while the cloud can't be used. */
+export type CloudError = 'needsCloud' | 'quota' | 'busy' | 'network' | 'refused' | 'failed';
 export type CloudResult = { layer: HTMLCanvasElement } | { error: CloudError };
 
 /** Make the outfit layer with the cloud model: a transparent canvas the size of `photo`. */
-export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; markers: Markers; outfit: AiOutfitId }, signal?: AbortSignal): Promise<CloudResult> {
+export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; markers: Markers; outfit: AnyOutfitId }, signal?: AbortSignal): Promise<CloudResult> {
   const frame = modelFrame(job.markers, job.photo.width, job.photo.height, GROW);
   if (!frame || !URL_) return { error: 'failed' };
   const { T, w, h } = frame;
@@ -64,7 +65,7 @@ export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; mark
 
   const form = new FormData();
   form.append('image', blob, 'photo.jpg');
-  form.append('outfit', String(AI_OUTFITS.indexOf(job.outfit)));
+  form.append('outfit', job.outfit);
   form.append('width', String(w));
   form.append('height', String(h));
   if (SITEKEY) {

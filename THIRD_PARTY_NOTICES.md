@@ -58,6 +58,12 @@ BRIA RMBG-1.4, RMBG-2.0 and RMBG-3.0 (CC BY-NC 4.0, gated weights; RMBG-3.0 also
 (non-commercial research only), face-api.js (unmaintained), Face++ (online third-party API), and any
 component whose license could not be confirmed.
 
+## Outfit tile pictures
+
+`src/assets/outfits/*.webp` (the outfit buttons other than navy suit, black suit and white shirt) were made
+for this project on 22 Dec 2026 with FLUX.2 [klein] 4B (`black-forest-labs/FLUX.2-klein-4B`, Apache-2.0)
+from text prompts (clothes on a plain mannequin, no person).
+
 ## Example photos
 
 The example photos on the home screen, the photo examples sheet and the outfit tiles (`src/assets/examples/`) were
