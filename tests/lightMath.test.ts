@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMaps, guidedFilter, resizePlanes } from '../src/lib/lightMath';
+import { applyMaps, guidedFilter, keepBrightness, resizePlanes } from '../src/lib/lightMath';
 
 /** Maps with one gain and bias for every pixel. */
 function flatMaps(w: number, h: number, gain: number, bias: number) {
@@ -59,5 +59,22 @@ describe('applyMaps', () => {
     // v * (1 + 0.5 * (2 - 1)) + 0.5 * 0.1
     const f = (v: number) => Math.min(255, Math.round(((v / 255) * 1.5 + 0.05) * 255));
     expect([...a]).toEqual([f(100), f(50), f(200), 128, f(10), f(20), f(30), 255]);
+  });
+});
+
+describe('keepBrightness', () => {
+  it('brings the average brightness back to the original', () => {
+    const before = new Uint8ClampedArray([100, 100, 100, 255, 50, 50, 50, 255]);
+    const after = new Uint8ClampedArray([150, 150, 150, 255, 100, 100, 100, 255]);
+    keepBrightness(before, after);
+    expect((after[0] + after[4]) / 2).toBeCloseTo(75, 0);
+    // the light still moved: the dark pixel was lifted more than the bright one
+    expect(after[4] / after[0]).toBeCloseTo(100 / 150, 1);
+  });
+  it('only counts the person', () => {
+    const before = new Uint8ClampedArray([100, 100, 100, 255, 200, 200, 200, 0]);
+    const after = new Uint8ClampedArray([120, 120, 120, 255, 200, 200, 200, 0]);
+    keepBrightness(before, after);
+    expect(after[0]).toBe(100);
   });
 });

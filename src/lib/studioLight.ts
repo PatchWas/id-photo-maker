@@ -2,7 +2,7 @@
 // like a studio photo. A small model trained for this app (training/relight/) looks at the whole
 // photo and predicts smooth brightness and colour maps; we apply them only to the person, at the
 // strength the user picks. It runs in a Web Worker on this device; the photo is never uploaded.
-import { applyMaps, grey } from './lightMath';
+import { applyMaps, grey, keepBrightness } from './lightMath';
 import { newCanvas } from './render';
 
 declare const __AI_MODE__: 'local' | 'cdn';
@@ -120,7 +120,8 @@ export async function lightMaps(photo: HTMLCanvasElement, progress?: (loaded: nu
 /**
  * A copy of `img` (same size as the photo the maps were made for) with the light applied at
  * `strength` 0..1. With `person` (0..1 per pixel, img's size) the change fades out on the
- * background, so only the person is relit. Alpha is kept, so a cut-out stays a cut-out.
+ * background, so only the person is relit. The person's average brightness stays as it was.
+ * Alpha is kept, so a cut-out stays a cut-out.
  */
 export function applyLight(img: HTMLCanvasElement, l: LightMaps, strength: number, person?: Float32Array | null): HTMLCanvasElement {
   const { width: w, height: h } = img;
@@ -128,12 +129,15 @@ export function applyLight(img: HTMLCanvasElement, l: LightMaps, strength: numbe
   ctx.drawImage(img, 0, 0);
   if (strength <= 0) return c;
   const data = ctx.getImageData(0, 0, w, h);
-  const before = person ? new Uint8ClampedArray(data.data) : null;
+  const before = new Uint8ClampedArray(data.data);
   applyMaps(data.data, w, h, l.maps, l.gw, l.gh, strength);
-  if (before && person && person.length === w * h) {
+  const mask = person && person.length === w * h ? person : null;
+  // even out the light without making the person brighter or darker overall
+  keepBrightness(before, data.data, mask);
+  if (mask) {
     const p = data.data;
     for (let i = 0; i < w * h; i++) {
-      const a = person[i];
+      const a = mask[i];
       if (a >= 1) continue;
       for (let k = 0; k < 3; k++) {
         const o = i * 4 + k;

@@ -382,7 +382,7 @@ export const en = {
   lightWorking: 'Adjusting the light…',
   lightFailed: 'Studio light could not run on this device.',
   lightUnavailable: 'Studio light is not available in this version of the app.',
-  lightCheck: 'Check the result: it can make a photo that is already well lit too bright.',
+  lightCheck: 'Your overall brightness is kept; only shadows and colour casts are evened out. Check the result before saving.',
   editLight: 'studio light',
 };
 

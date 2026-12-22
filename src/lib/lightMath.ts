@@ -128,3 +128,24 @@ export function applyMaps(rgba: Uint8ClampedArray, w: number, h: number, maps: F
     }
   }
 }
+
+/**
+ * Scale the relit pixels so the person's average brightness matches the photo before relighting:
+ * the light only moves (shadows up, hot spots down) and the photo never gets brighter or darker
+ * overall. `weight` (0..1 per pixel) marks the person; without it the alpha of `before` is used.
+ */
+export function keepBrightness(before: Uint8ClampedArray, after: Uint8ClampedArray, weight?: Float32Array | null) {
+  const n = before.length / 4;
+  let sb = 0,
+    sa = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    const wt = weight ? weight[i] : before[o + 3] / 255;
+    if (wt <= 0) continue;
+    sb += wt * (0.299 * before[o] + 0.587 * before[o + 1] + 0.114 * before[o + 2]);
+    sa += wt * (0.299 * after[o] + 0.587 * after[o + 1] + 0.114 * after[o + 2]);
+  }
+  if (sa <= 0 || sb <= 0) return;
+  const k = Math.min(2, Math.max(0.5, sb / sa));
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) after[i * 4 + c] = Math.round(after[i * 4 + c] * k);
+}
