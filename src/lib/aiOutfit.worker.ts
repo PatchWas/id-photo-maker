@@ -12,7 +12,7 @@ interface Manifest {
 }
 type In =
   | { type: 'init'; base: string }
-  | { type: 'run'; id: number; rgba: Uint8ClampedArray; mask: Float32Array; keep: Float32Array | null; force: Float32Array | null; w: number; h: number; outfit: number };
+  | { type: 'run'; id: number; rgba: Uint8ClampedArray; mask: Float32Array; keep: Float32Array | null; w: number; h: number; outfit: number };
 
 const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 let session: ort.InferenceSession | null = null;
@@ -126,7 +126,7 @@ self.onmessage = async (e: MessageEvent<In>) => {
       ep = 'wasm';
       out = await infer(x, msg.mask, msg.outfit, w, h);
     }
-    const rgba = overlay(out, msg.rgba, msg.mask, w, h, msg.keep, msg.force);
+    const rgba = overlay(out, msg.rgba, msg.mask, w, h, msg.keep);
     post({ type: 'result', id: msg.id, rgba, ep }, [rgba.buffer]);
   } catch (err) {
     post({ type: 'result', id: msg.id, error: String(err) });

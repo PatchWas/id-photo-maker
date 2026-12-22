@@ -1,6 +1,6 @@
 // Hair, background and clothes chances for the AI outfit, from MediaPipe's multi-class selfie
-// segmenter (Apache-2.0). They tell the outfit where long hair falls in front of the body (it
-// is tucked behind the new clothes) and where the background is beside the person. Loaded only
+// segmenter (Apache-2.0). They tell the outfit where hair falls over the clothes (it stays on
+// top of the new outfit) and where the background is beside the person. Loaded only
 // when an AI outfit is picked; runs on this device like the other models.
 import type { ImageSegmenter } from '@mediapipe/tasks-vision';
 

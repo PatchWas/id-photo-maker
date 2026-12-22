@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CANON, MODEL_H, MODEL_W, apply, invert, jawMask, modelFrame, overlay, pushPull, toModel, tuckHair } from '../src/lib/outfitModel';
+import { CANON, MODEL_H, MODEL_W, apply, invert, jawMask, modelFrame, keepMask, overlay, toModel } from '../src/lib/outfitModel';
 import type { Markers } from '../src/lib/geometry';
 
 const tilted: Markers = { crown: { x: 380, y: 150 }, eyes: { x: 400, y: 320 }, chin: { x: 380, y: 560 }, roll: Math.atan2(-20, 240) * -1 };
@@ -84,62 +84,22 @@ describe('modelFrame', () => {
   });
 });
 
-describe('tuckHair', () => {
-  // 512-wide canvas, chin at (256, 400): the shoulder line is about 0.27 head units below the
-  // chin at one unit to the side
-  const w = 512,
-    h = 640,
-    n = w * h,
-    chin = { x: 256, y: 400 };
-  const rgba = new Uint8ClampedArray(n * 4);
-  const hair = new Float32Array(n),
-    background = new Float32Array(n),
-    clothes = new Float32Array(n);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      const lock = x >= 40 && x < 90 && y > 150; // long hair falling down the image's left side
-      if (x < 20) background[i] = 1;
-      else if (lock) hair[i] = y > 560 ? 0.05 : 1; // the segmenter misses the lock's dark ends
-      else if (y > 430) clothes[i] = 1;
-      const button = x >= 300 && x < 310 && y >= 600 && y < 610; // dark, but not joined to hair
-      const c = lock || button ? [40, 30, 20] : y > 430 ? [250, 250, 250] : [200, 200, 200];
-      rgba.set([...c, 255], i * 4);
-    }
-  const { rgba: out, keep, force } = tuckHair(rgba, { hair, background, clothes }, chin, w, h);
-  const at = (x: number, y: number) => y * w + x;
-  it('fills hair below the shoulder line with the clothes colour', () => {
-    expect(out[at(65, 600) * 4]).toBeGreaterThan(200);
-  });
-  it('lets the outfit cover hair below the shoulder line but not above it', () => {
-    expect(keep[at(65, 600)]).toBeGreaterThan(0.95);
-    expect(keep[at(65, 300)]).toBeLessThan(0.05);
-    expect(out[at(65, 300) * 4]).toBe(40); // hair above the line is untouched
-  });
-  it('also tucks dark hair ends the segmenter missed, but not other dark spots', () => {
-    expect(force[at(65, 620)]).toBeGreaterThan(0.95);
-    expect(out[at(65, 620) * 4]).toBeGreaterThan(200);
-    expect(force[at(305, 605)]).toBe(0);
-  });
-  it('keeps the outfit off the background away from the person', () => {
-    expect(keep[at(2, 600)]).toBeLessThan(0.05);
-  });
-});
-
-describe('pushPull', () => {
-  it('fills unknown pixels with the colour of the known ones', () => {
-    const w = 16,
-      h = 16,
+describe('keepMask', () => {
+  it('holds the new clothes back on hair and on background away from the person', () => {
+    const w = 64,
+      h = 32,
       n = w * h;
-    const rgba = new Uint8ClampedArray(n * 4);
-    const wt = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const known = i % w < 8;
-      rgba.set(known ? [100, 150, 200, 255] : [0, 0, 0, 255], i * 4);
-      wt[i] = known ? 1 : 0;
-    }
-    const f = pushPull(rgba, wt, w, h);
-    expect(f[(5 * w + 14) * 3]).toBeCloseTo(100, 0);
-    expect(f[(5 * w + 3) * 3 + 2]).toBeCloseTo(200, 0);
+    const hair = new Float32Array(n),
+      bg = new Float32Array(n);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (x < 16) bg[y * w + x] = 1; // background on the left
+        if (x >= 40 && x < 48) hair[y * w + x] = 1; // a lock of hair
+      }
+    const k = keepMask(hair, bg, w, h);
+    expect(k[16 * w + 2]).toBeLessThan(0.05); // far background
+    expect(k[16 * w + 13]).toBeGreaterThan(0.9); // just beside the person: the jacket may be wider
+    expect(k[16 * w + 30]).toBeGreaterThan(0.95); // clothes
+    expect(k[16 * w + 44]).toBeLessThan(0.05); // hair
   });
 });
