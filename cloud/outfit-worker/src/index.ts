@@ -19,16 +19,43 @@ const MAX_INPUT_BYTES = 1_500_000;
 const MAX_OUTPUT_SIDE = 1024;
 
 const COLLAR = ' The shirt collar is crisp and well pressed, with two sharp symmetrical points that sit neatly around the neck.';
-const OUTFITS = [
-  "Change the person's clothes to a tailored dark navy suit jacket with clean notched lapels over a plain white collared shirt, no tie." + COLLAR,
-  "Change the person's clothes to a tailored black suit jacket with clean notched lapels over a plain white collared shirt with a dark navy tie." + COLLAR,
-  "Change the person's clothes to a plain white collared button-up shirt with no jacket and no tie." + COLLAR,
-];
 // Hair stays as it is: the app keeps the user's own hair on top of the new clothes.
 const KEEP = ' Keep the face, hair, expression, pose, lighting and the background exactly the same.';
 
-export function promptFor(outfit: number): string {
-  return OUTFITS[outfit] + KEEP;
+/**
+ * Each outfit the app offers (src/lib/outfit.ts OUTFIT_CATALOG): the words after "clothes to",
+ * and whether it has a shirt collar (then the prompt asks for a crisp one).
+ */
+export const OUTFITS: Record<string, [string, boolean]> = {
+  w_white_blouse: ["a plain white collared blouse with a neat pointed collar", true],
+  w_black_top: ["a plain black fitted round-neck top", false],
+  w_navy_blazer: ["a tailored navy women's blazer over a plain white collared blouse", true],
+  w_blue_shirt: ["a plain light blue collared button-up shirt", true],
+  w_black_blazer: ["a tailored black women's blazer over a plain black round-neck top", false],
+  w_cream_knit: ["a soft cream round-neck fine-knit sweater", false],
+  ai_navy: ["a tailored dark navy suit jacket with clean notched lapels over a plain white collared shirt, no tie", true],
+  ai_black: ["a tailored black suit jacket with clean notched lapels over a plain white collared shirt with a dark navy tie", true],
+  ai_white: ["a plain white collared button-up shirt with no jacket and no tie", true],
+  m_beige_suit: ["a tailored beige suit jacket with notched lapels over a plain white collared shirt with a dark brown tie", true],
+  m_grey_suit: ["a tailored charcoal grey suit jacket with notched lapels over a plain white collared shirt, no tie", true],
+  m_stripe_tie: ["a tailored dark navy suit jacket with notched lapels over a plain white collared shirt with a navy and white diagonal striped tie", true],
+  m_blue_shirt: ["a plain light blue collared button-up shirt with no jacket and no tie", true],
+  m_black_tee: ["a plain black crew-neck T-shirt", false],
+  k_school_shirt: ["a plain white short-sleeved school uniform shirt", true],
+  k_navy_polo: ["a plain navy blue polo shirt", true],
+  k_school_blazer: ["a navy school blazer over a plain white collared shirt with a red tie", true],
+  k_white_tee: ["a plain white crew-neck T-shirt", false],
+  t_white_raj: ["a white Thai traditional Raj pattern jacket with a short stand-up mandarin collar and five small gold buttons down the front", false],
+  t_navy_raj: ["a dark navy Thai traditional Raj pattern jacket with a short stand-up mandarin collar and five small gold buttons down the front", false],
+  t_cream_silk: ["a cream Thai silk blouse with a short stand-up mandarin collar and small fabric knot buttons", false],
+  t_pink_silk: ["a soft pink Thai silk blouse with a round neck and a subtle woven pattern", false],
+};
+/** Outfit numbers sent by app versions before outfit ids (22 Dec 2026). */
+const LEGACY = ['ai_navy', 'ai_black', 'ai_white'];
+
+export function promptFor(outfit: string): string {
+  const [what, collar] = OUTFITS[outfit];
+  return `Change the person's clothes to ${what}.` + (collar ? COLLAR : '') + KEEP;
 }
 
 function cors(req: Request, env: Env): Record<string, string> {
@@ -79,11 +106,12 @@ export default {
       return fail(400, 'expected a form', h);
     }
     const image = form.get('image');
-    const outfit = Number(form.get('outfit'));
+    const asked = String(form.get('outfit') ?? '');
+    const outfit = /^\d$/.test(asked) ? (LEGACY[Number(asked)] ?? '') : asked;
     const width = Number(form.get('width')),
       height = Number(form.get('height'));
     if (!(image instanceof File) || image.size > MAX_INPUT_BYTES) return fail(400, 'bad image', h);
-    if (!Number.isInteger(outfit) || outfit < 0 || outfit >= OUTFITS.length) return fail(400, 'bad outfit', h);
+    if (!Object.hasOwn(OUTFITS, outfit)) return fail(400, 'bad outfit', h);
     const okSide = (v: number) => Number.isInteger(v) && v >= 256 && v <= MAX_OUTPUT_SIDE && v % 16 === 0;
     if (!okSide(width) || !okSide(height)) return fail(400, 'bad size', h);
     const bytes = new Uint8Array(await image.arrayBuffer());
@@ -103,7 +131,7 @@ export default {
     ai.append('prompt', promptFor(outfit));
     ai.append('width', String(width));
     ai.append('height', String(height));
-    ai.append('seed', String(1000 + outfit));
+    ai.append('seed', String(1000 + Object.keys(OUTFITS).indexOf(outfit)));
     ai.append('input_image_0', new Blob([bytes], { type: image.type || 'image/png' }), 'photo');
     const body = new Response(ai);
     let out: { image?: string };

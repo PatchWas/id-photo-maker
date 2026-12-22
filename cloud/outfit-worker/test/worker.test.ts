@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import worker, { imageSize, promptFor, type Env } from '../src/index';
+import worker, { OUTFITS, imageSize, promptFor, type Env } from '../src/index';
+import { ALL_OUTFITS } from '../../../src/lib/outfit';
 
 // a 4×5 PNG header is enough for the size check
 function png(w: number, h: number) {
@@ -26,13 +27,21 @@ function request(fields: Record<string, string | Blob>, origin = 'https://patchw
   for (const [k, v] of Object.entries(fields)) f.append(k, v);
   return new Request('https://w.example/outfit', { method: 'POST', body: f, headers: { Origin: origin } });
 }
-const ok = () => ({ image: new File([png(400, 500)], 'p.png', { type: 'image/png' }), outfit: '1', width: '768', height: '960' });
+const ok = () => ({ image: new File([png(400, 500)], 'p.png', { type: 'image/png' }), outfit: 'w_navy_blazer', width: '768', height: '960' });
 
 describe('cloud outfit worker', () => {
   it('reads PNG sizes', () => expect(imageSize(png(400, 500))).toEqual({ w: 400, h: 500 }));
   it('uses fixed prompts that keep the face and hair', () => {
-    expect(promptFor(0)).toContain('navy suit');
-    expect(promptFor(2)).toContain('Keep the face, hair,');
+    expect(promptFor('ai_navy')).toContain('navy suit');
+    expect(promptFor('ai_white')).toContain('collar is crisp');
+    expect(promptFor('m_black_tee')).not.toContain('collar is crisp');
+    expect(promptFor('t_white_raj')).toContain('Keep the face, hair,');
+  });
+  it('has a prompt for every outfit the app offers', () => {
+    expect(Object.keys(OUTFITS).sort()).toEqual([...ALL_OUTFITS].sort());
+  });
+  it('still takes the outfit numbers of older app versions', async () => {
+    expect((await worker.fetch(request({ ...ok(), outfit: '2' }), env())).status).toBe(200);
   });
   it('returns the model picture for a good request', async () => {
     const e = env();
@@ -44,7 +53,7 @@ describe('cloud outfit worker', () => {
   it('refuses other sites, big inputs, bad outfits and sizes', async () => {
     expect((await worker.fetch(request(ok(), 'https://evil.example'), env())).status).toBe(403);
     expect((await worker.fetch(request({ ...ok(), image: new File([png(600, 500)], 'p.png') }), env())).status).toBe(400);
-    expect((await worker.fetch(request({ ...ok(), outfit: '7' }), env())).status).toBe(400);
+    expect((await worker.fetch(request({ ...ok(), outfit: 'x_free_text' }), env())).status).toBe(400);
     expect((await worker.fetch(request({ ...ok(), width: '2000' }), env())).status).toBe(400);
   });
   it('says when the daily free allowance is used up', async () => {

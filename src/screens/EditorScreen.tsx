@@ -8,7 +8,7 @@ import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { printSheet } from '../lib/print';
 import { checkAccess } from '../lib/exportGate';
-import { OUTFITS, isAiOutfit, outfitParts, type OutfitId, cloudConsent, setCloudConsent } from '../lib/outfit';
+import { AI_OUTFITS, OUTFIT_CATALOG, OUTFIT_GROUPS, groupOf, isAiOutfit, onDevice, outfitParts, type OutfitGroup, type OutfitId, cloudConsent, setCloudConsent } from '../lib/outfit';
 import { cloudOutfitConfigured, cloudPaused } from '../lib/cloudOutfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
@@ -758,12 +758,7 @@ function SharpenBlock({ state, set, editsNo }: { state: AppState; set: (p: Patch
   );
 }
 
-const OUTFIT_LABEL: Record<OutfitId, () => string> = {
-  none: () => t.outfitNone,
-  ai_navy: () => t.outfitAiNavy,
-  ai_black: () => t.outfitAiBlack,
-  ai_white: () => t.outfitAiWhite,
-};
+const outfitLabel = (id: OutfitId) => (id === 'none' ? t.outfitNone : t.outfitNames[id]);
 
 function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: Patch) => void; editsNo: boolean; run: AiOutfitRun }) {
   const o = state.outfit;
@@ -791,7 +786,15 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
             ? t.outfitCloudWorking
             : t.outfitAiWorking
           : run.status === 'failed'
-            ? t.outfitAiFailed
+            ? run.fellBack === 'needsCloud'
+              ? paused
+                ? t.outfitNeedsCloudPaused
+                : t.outfitNeedsCloud
+              : run.fellBack === 'quota'
+                ? t.outfitNeedsCloudPaused
+                : run.fellBack
+                  ? t.outfitCloudNoAnswer
+                  : t.outfitAiFailed
             : null;
   // made on this device because the cloud couldn't answer: say why, quietly
   const fellBack = run.status === 'done' || run.status === 'failed' ? run.fellBack : undefined;
@@ -811,17 +814,22 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
     setO({ id: asking ?? o.id, cloud: yes });
     setAsking(null);
   };
+  // Groups of outfits (women, men, kids, Thai) where the cloud model can make them; without it,
+  // only the outfits the on-device model knows.
+  const [group, setGroup] = useState<OutfitGroup>(isAiOutfit(o.id) ? groupOf(o.id) : 'women');
+  const shown: OutfitId[] = cloudOk ? ['none', ...OUTFIT_CATALOG[group]] : ['none', ...AI_OUTFITS];
+  const usable = (id: OutfitId) => !isAiOutfit(id) || cloudOn || (onDevice(id) && aiOk);
   const option = (id: OutfitId) => (
-    <button key={id} role="radio" aria-checked={o.id === id} className="group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs" onClick={() => pick(id)}>
+    <button key={id} role="radio" aria-checked={o.id === id} className={`group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs ${usable(id) ? '' : 'opacity-45'}`} onClick={() => pick(id)}>
       <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
         <OutfitThumb id={id} />
       </span>
       {isAiOutfit(id) && <span className="absolute top-1 right-2 rounded-md bg-brand px-1 text-[10px] font-bold text-brand-ink">AI</span>}
-      <span className="leading-tight">{OUTFIT_LABEL[id]()}</span>
+      <span className="leading-tight">{outfitLabel(id)}</span>
     </button>
   );
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <OptionalTag />
       {editsNo && o.id !== 'none' && <Notice tone="danger">{t.outfitNoEdits}</Notice>}
       {status && (
@@ -834,9 +842,24 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
           {fellBack === 'quota' ? t.outfitCloudQuota : t.outfitCloudFellBack}
         </p>
       )}
+      {cloudOk && (
+        <div className="no-scrollbar flex gap-1 overflow-x-auto" role="tablist" aria-label={t.tabOutfit}>
+          {OUTFIT_GROUPS.map((g) => (
+            <button
+              key={g}
+              role="tab"
+              aria-selected={group === g}
+              className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold transition-colors ${group === g ? 'bg-brand text-brand-ink' : 'text-muted ring-1 ring-line hover:text-ink'}`}
+              onClick={() => setGroup(g)}
+            >
+              {t.outfitGroups[g]}
+            </button>
+          ))}
+        </div>
+      )}
       {aiOk || cloudOk ? (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
-          {OUTFITS.map(option)}
+        <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={cloudOk ? t.outfitGroups[group] : t.tabOutfit}>
+          {shown.map(option)}
         </div>
       ) : (
         <p className="m-0 text-sm text-muted">{t.outfitAiUnavailable}</p>
@@ -878,11 +901,10 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
   );
 }
 
-const OUTFIT_PHOTO: Record<Exclude<OutfitId, 'none'>, string> = {
-  ai_navy: PHOTOS.outfitNavy,
-  ai_black: PHOTOS.outfitBlack,
-  ai_white: PHOTOS.outfitWhite,
-};
+// Tile pictures: clothes alone, made with FLUX.2 [klein] 4B (see THIRD_PARTY_NOTICES.md).
+const TILES = import.meta.glob('../assets/outfits/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
+const OUTFIT_PHOTO = (id: Exclude<OutfitId, 'none'>): string | undefined =>
+  id === 'ai_navy' ? PHOTOS.outfitNavy : id === 'ai_black' ? PHOTOS.outfitBlack : id === 'ai_white' ? PHOTOS.outfitWhite : TILES[`../assets/outfits/${id}.webp`];
 
 /** Tile picture for an outfit: the clothes alone (no head or neck). "None" is a dashed outline. */
 function OutfitThumb({ id }: { id: OutfitId }) {
@@ -895,8 +917,9 @@ function OutfitThumb({ id }: { id: OutfitId }) {
       )}
     </svg>
   );
-  if (id === 'none') return drawn;
-  return <Photo src={OUTFIT_PHOTO[id]} className="block size-full" position="center bottom" fallback={drawn} />;
+  const src = id === 'none' ? undefined : OUTFIT_PHOTO(id);
+  if (!src) return drawn;
+  return <Photo src={src} className="block size-full" position="center bottom" fallback={drawn} />;
 }
 
 function OptionalTag() {

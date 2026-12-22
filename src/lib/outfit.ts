@@ -1,12 +1,33 @@
-// Outfit change ("change clothing"). Optional and not for official documents. The new
-// clothes come from the on-device AI model (src/lib/aiOutfit.ts); this file holds the ids
-// and the small vector pictures used on the outfit buttons.
+// Outfit change ("change clothing"). Optional and not for official documents. Outfits are made
+// by the cloud model when the site has one and the user agreed (src/lib/cloudOutfit.ts), or by
+// the on-device AI model (src/lib/aiOutfit.ts), which knows only the first three below. This
+// file holds the ids, their groups and the small vector pictures used as button fallbacks.
 
-/** Outfits made by the on-device AI model, in the model's own order. */
+/** Outfits the on-device AI model can make, in the model's own order. */
 export const AI_OUTFITS = ['ai_navy', 'ai_black', 'ai_white'] as const;
 export type AiOutfitId = (typeof AI_OUTFITS)[number];
-export type OutfitId = 'none' | AiOutfitId;
-export const isAiOutfit = (id: OutfitId): id is AiOutfitId => (AI_OUTFITS as readonly string[]).includes(id);
+
+export const OUTFIT_GROUPS = ['women', 'men', 'kids', 'thai'] as const;
+export type OutfitGroup = (typeof OUTFIT_GROUPS)[number];
+
+/**
+ * Every outfit, by group, in button order. The cloud Worker (cloud/outfit-worker) holds the
+ * prompt for each id; a test checks the two lists match.
+ */
+export const OUTFIT_CATALOG = {
+  women: ['w_white_blouse', 'w_black_top', 'w_navy_blazer', 'w_blue_shirt', 'w_black_blazer', 'w_cream_knit'],
+  men: ['ai_navy', 'ai_black', 'ai_white', 'm_beige_suit', 'm_grey_suit', 'm_stripe_tie', 'm_blue_shirt', 'm_black_tee'],
+  kids: ['k_school_shirt', 'k_navy_polo', 'k_school_blazer', 'k_white_tee'],
+  thai: ['t_white_raj', 't_navy_raj', 't_cream_silk', 't_pink_silk'],
+} as const satisfies Record<OutfitGroup, readonly string[]>;
+export type AnyOutfitId = (typeof OUTFIT_CATALOG)[OutfitGroup][number];
+export type OutfitId = 'none' | AnyOutfitId;
+export const ALL_OUTFITS: AnyOutfitId[] = OUTFIT_GROUPS.flatMap((g) => [...OUTFIT_CATALOG[g]]);
+/** Any AI outfit (anything but "none"). */
+export const isAiOutfit = (id: OutfitId): id is AnyOutfitId => id !== 'none';
+/** Outfits the on-device model can make (the others need the cloud model). */
+export const onDevice = (id: OutfitId): id is AiOutfitId => (AI_OUTFITS as readonly string[]).includes(id);
+export const groupOf = (id: AnyOutfitId): OutfitGroup => OUTFIT_GROUPS.find((g) => (OUTFIT_CATALOG[g] as readonly string[]).includes(id))!;
 
 export interface OutfitState {
   id: OutfitId;
@@ -36,7 +57,6 @@ export function setCloudConsent(yes: boolean) {
 }
 
 export const initialOutfit: OutfitState = { id: 'none', cloud: cloudConsent() !== 'no' };
-export const OUTFITS: OutfitId[] = ['none', ...AI_OUTFITS];
 
 interface Part {
   d: string;
@@ -83,4 +103,4 @@ const PARTS: Record<AiOutfitId, Part[]> = {
 };
 
 /** Vector parts of an outfit, for its button picture. */
-export const outfitParts = (id: OutfitId): Part[] => (id === 'none' ? [] : PARTS[id]);
+export const outfitParts = (id: OutfitId): Part[] => (onDevice(id) ? PARTS[id] : []);
