@@ -8,8 +8,8 @@ import { newCanvas, renderPhoto } from '../lib/render';
 import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { printSheet } from '../lib/print';
 import { checkAccess } from '../lib/exportGate';
-import { OUTFITS, isAiOutfit, outfitParts, type OutfitId } from '../lib/outfit';
-import { cloudConsentGiven, cloudOutfitConfigured, setCloudConsent } from '../lib/cloudOutfit';
+import { OUTFITS, isAiOutfit, outfitParts, type OutfitId, cloudConsent, setCloudConsent } from '../lib/outfit';
+import { cloudOutfitConfigured, cloudPaused } from '../lib/cloudOutfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import { studioLightAvailable } from '../lib/studioLight';
@@ -778,25 +778,41 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
     };
   }, []);
   const ai = isAiOutfit(o.id);
+  const cloudOk = cloudOutfitConfigured();
+  const paused = cloudOk && cloudPaused();
+  const cloudOn = cloudOk && o.cloud && !paused;
   const status =
     !ai || run.status === 'off'
       ? null
       : run.status === 'loading'
         ? t.outfitAiLoading(Math.round(run.loaded / 1e6), Math.round(run.total / 1e6))
         : run.status === 'working'
-          ? o.cloud
+          ? cloudOn && cloudConsent() === 'yes'
             ? t.outfitCloudWorking
             : t.outfitAiWorking
           : run.status === 'failed'
-            ? run.reason
-              ? t.outfitCloudFailed[run.reason]
-              : t.outfitAiFailed
+            ? t.outfitAiFailed
             : null;
-  const cloudOk = cloudOutfitConfigured();
-  const [asking, setAsking] = useState(false);
-  const setCloud = (on: boolean) => (on && !cloudConsentGiven() ? setAsking(true) : setO({ cloud: on }));
+  // made on this device because the cloud couldn't answer: say why, quietly
+  const fellBack = run.status === 'done' || run.status === 'failed' ? run.fellBack : undefined;
+  // Cloud is the first choice, but the photo is sent only after the user agrees once.
+  // `asking` holds the outfit to switch to once they answer.
+  const [asking, setAsking] = useState<OutfitId | null>(null);
+  const pick = (id: OutfitId) => (cloudOn && isAiOutfit(id) && cloudConsent() !== 'yes' ? setAsking(id) : setO({ id }));
+  const setCloud = (on: boolean) => {
+    if (on && cloudConsent() !== 'yes') setAsking(o.id);
+    else {
+      if (!on) setCloudConsent(false);
+      setO({ cloud: on });
+    }
+  };
+  const answer = (yes: boolean) => {
+    setCloudConsent(yes);
+    setO({ id: asking ?? o.id, cloud: yes });
+    setAsking(null);
+  };
   const option = (id: OutfitId) => (
-    <button key={id} role="radio" aria-checked={o.id === id} className="group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs" onClick={() => setO({ id })}>
+    <button key={id} role="radio" aria-checked={o.id === id} className="group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs" onClick={() => pick(id)}>
       <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
         <OutfitThumb id={id} />
       </span>
@@ -813,6 +829,11 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
           {status}
         </p>
       )}
+      {fellBack && run.status === 'done' && (
+        <p className="m-0 text-xs text-muted" role="status">
+          {fellBack === 'quota' ? t.outfitCloudQuota : t.outfitCloudFellBack}
+        </p>
+      )}
       {aiOk || cloudOk ? (
         <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
           {OUTFITS.map(option)}
@@ -826,11 +847,11 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
             {t.outfitCloud}
             <input id="outfit-cloud" type="checkbox" role="switch" className="size-5" checked={o.cloud} onChange={(e) => setCloud(e.target.checked)} />
           </label>
-          <p className="m-0 text-xs text-muted">{t.outfitCloudHint}</p>
+          <p className="m-0 text-xs text-muted">{paused && o.cloud ? t.outfitCloudPaused : t.outfitCloudHint}</p>
         </div>
       )}
-      {aiOk && !o.cloud && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
-      {asking && (
+      {aiOk && !cloudOn && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
+      {asking !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div role="alertdialog" aria-modal="true" aria-labelledby="cloud-title" aria-describedby="cloud-body" className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-bg p-6 shadow-2xl">
             <h2 id="cloud-title" className="m-0 text-lg font-bold">
@@ -840,16 +861,12 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
               {t.outfitCloudConsentBody}
             </p>
             <div className="flex justify-end gap-2">
-              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => setAsking(false)} autoFocus>
+              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => answer(false)} autoFocus>
                 {t.outfitCloudCancel}
               </button>
               <button
                 className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-ink"
-                onClick={() => {
-                  setCloudConsent(true);
-                  setAsking(false);
-                  setO({ cloud: true });
-                }}
+                onClick={() => answer(true)}
               >
                 {t.outfitCloudAgree}
               </button>

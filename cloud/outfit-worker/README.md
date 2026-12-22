@@ -6,8 +6,11 @@ sends a head-and-shoulders copy of the photo (under 512×512, JPEG); the Worker 
 clothes and sends the picture back. The app keeps only the new clothes: the face, the hair and
 the background stay the user's own pixels.
 
-- Off by default. The switch shows only on a site built with `VITE_CLOUD_OUTFIT_URL`, and it asks
-  for consent the first time. The on-device outfit model stays the default.
+- The switch shows only on a site built with `VITE_CLOUD_OUTFIT_URL`. There it is the first
+  choice, but nothing is sent until the user agrees in a dialog (once; "Use this device instead"
+  turns it off). When the day's free allowance is used up (Workers AI error 3036, the Worker answers
+  429 `quota`), the app makes outfits with the on-device model until 00:00 UTC (07:00 in Thailand);
+  any other cloud error also falls back to the on-device model for that outfit.
 - Nothing is stored. The Worker keeps no copy, and Cloudflare lists the model with zero data
   retention (https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/).
 - Prompts are fixed in `src/index.ts`. Callers pick outfit 0, 1 or 2, not free text, so the
@@ -19,8 +22,8 @@ the background stay the user's own pixels.
 
 Workers AI gives 10,000 free "neurons" a day. One outfit at the app's full size (about
 1024×960 out, one input picture) is about 110 neurons, so roughly **90 outfits a day free**.
-On the free Workers plan, requests past the daily allowance fail (the app says the service is
-busy) instead of being charged. On the paid plan the extra is $0.011 per 1,000 neurons, about
+On the free Workers plan, requests past the daily allowance fail instead of being charged, and
+the app switches to the on-device model for the rest of the day. On the paid plan the extra is $0.011 per 1,000 neurons, about
 $0.0012 an outfit. Prices read 22 Dec 2026 from
 https://developers.cloudflare.com/workers-ai/platform/pricing/ — check them again before you
 rely on them.

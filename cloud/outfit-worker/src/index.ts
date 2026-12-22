@@ -110,7 +110,13 @@ export default {
     try {
       out = (await env.AI.run(MODEL, { multipart: { body: body.body, contentType: body.headers.get('content-type')! } } as never)) as { image?: string };
     } catch (e) {
-      return fail(502, `model failed: ${(e as Error).message}`.slice(0, 200), h);
+      const msg = String((e as Error)?.message ?? e);
+      // 3036: the account's daily free allowance (10,000 neurons) is used up; resets 00:00 UTC.
+      // The app then uses its on-device model until the next day.
+      if (/\b3036\b|daily free allocation|neurons/i.test(msg)) return fail(429, 'quota', h);
+      // 3040: Workers AI is out of capacity for a moment.
+      if (/\b3040\b|capacity/i.test(msg)) return fail(503, 'busy', h);
+      return fail(502, `model failed: ${msg}`.slice(0, 200), h);
     }
     if (!out?.image) return fail(502, 'model returned no image', h);
     const bin = Uint8Array.from(atob(out.image), (c) => c.charCodeAt(0));
