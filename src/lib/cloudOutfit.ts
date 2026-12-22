@@ -15,27 +15,29 @@ const URL_ = (import.meta.env.VITE_CLOUD_OUTFIT_URL as string | undefined)?.repl
 const SITEKEY = (import.meta.env.VITE_TURNSTILE_SITEKEY as string | undefined) ?? '';
 /** Biggest side of the picture sent (Workers AI takes inputs under 512×512). */
 const SEND_SIDE = 496;
-const CONSENT_KEY = 'idp.cloudOutfitConsent';
+const PAUSE_KEY = 'idp.cloudOutfitPausedUntil';
 
 /** True when this site was built with a cloud outfit service. */
 export const cloudOutfitConfigured = () => URL_ !== '';
-export const cloudConsentGiven = () => {
+
+/** True while the service's free daily allowance is used up (until 00:00 UTC). */
+export function cloudPaused(): boolean {
   try {
-    return localStorage.getItem(CONSENT_KEY) === '1';
+    return Date.now() < Number(localStorage.getItem(PAUSE_KEY) ?? 0);
   } catch {
     return false;
   }
-};
-export const setCloudConsent = (yes: boolean) => {
+}
+function pauseUntilReset() {
+  const d = new Date();
   try {
-    if (yes) localStorage.setItem(CONSENT_KEY, '1');
-    else localStorage.removeItem(CONSENT_KEY);
+    localStorage.setItem(PAUSE_KEY, String(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)));
   } catch {
-    /* private mode: ask again next time */
+    /* ignore */
   }
-};
+}
 
-export type CloudError = 'busy' | 'network' | 'refused' | 'failed';
+export type CloudError = 'quota' | 'busy' | 'network' | 'refused' | 'failed';
 export type CloudResult = { layer: HTMLCanvasElement } | { error: CloudError };
 
 /** Make the outfit layer with the cloud model: a transparent canvas the size of `photo`. */
@@ -73,12 +75,18 @@ export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; mark
   let res: Response;
   try {
     res = await fetch(URL_ + '/outfit', { method: 'POST', body: form, signal });
-  } catch {
+  } catch (e) {
+    console.warn('Cloud outfit request failed:', e);
     return { error: 'network' };
   }
   if (!res.ok) {
-    console.warn('Cloud outfit failed:', res.status, await res.text().catch(() => ''));
-    return { error: res.status === 429 ? 'busy' : res.status === 403 ? 'refused' : 'failed' };
+    const body = await res.text().catch(() => '');
+    console.warn('Cloud outfit failed:', res.status, body);
+    if (res.status === 429 && body.includes('"quota"')) {
+      pauseUntilReset();
+      return { error: 'quota' };
+    }
+    return { error: res.status === 429 || res.status === 503 ? 'busy' : res.status === 403 ? 'refused' : 'failed' };
   }
   const img = await createImageBitmap(await res.blob());
   const [oc, octx] = newCanvas(w, h);

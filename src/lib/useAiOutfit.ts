@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { AppState } from '../state';
-import { isAiOutfit } from './outfit';
+import { cloudConsent, isAiOutfit } from './outfit';
 import { makeOutfitLayer } from './aiOutfit';
-import { makeCloudOutfitLayer, type CloudError } from './cloudOutfit';
+import { cloudOutfitConfigured, cloudPaused, makeCloudOutfitLayer, type CloudError } from './cloudOutfit';
 import { newCanvas } from './render';
 
 export type AiOutfitRun =
@@ -10,9 +10,9 @@ export type AiOutfitRun =
   | { status: 'loading'; loaded: number; total: number }
   /** `layer` is the previous result for the same outfit, shown until the new one is ready. */
   | { status: 'working'; layer?: HTMLCanvasElement; id?: string }
-  | { status: 'done'; layer: HTMLCanvasElement; id: string }
-  /** `reason` is set when the cloud model was asked. */
-  | { status: 'failed'; reason?: CloudError };
+  /** `fellBack` is why the cloud model wasn't used, when it was tried first. */
+  | { status: 'done'; layer: HTMLCanvasElement; id: string; fellBack?: CloudError }
+  | { status: 'failed'; fellBack?: CloudError };
 
 /**
  * Runs the AI outfit model when an AI outfit is picked, and again when the photo, the head
@@ -45,15 +45,21 @@ export function useAiOutfit(state: AppState, cut: HTMLCanvasElement | null): AiO
         ctx.drawImage(cut, 0, 0);
         input = c;
       }
-      if (cloud) {
+      // The cloud model first (when the site has one and the user agreed); the on-device model
+      // when it can't answer, e.g. once the day's free allowance is used up.
+      let fellBack: CloudError | undefined;
+      if (cloud && cloudOutfitConfigured() && cloudConsent() === 'yes' && !cloudPaused()) {
         const r = await makeCloudOutfitLayer({ photo: input, markers, outfit: id }, abort.signal);
         if (!live) return;
-        setRun('layer' in r ? { status: 'done', layer: r.layer, id: runId } : { status: 'failed', reason: r.error });
-        return;
+        if ('layer' in r) {
+          setRun({ status: 'done', layer: r.layer, id: runId });
+          return;
+        }
+        fellBack = r.error;
       }
       const layer = await makeOutfitLayer({ photo: input, markers, outfit: id }, (loaded, total) => live && setRun({ status: 'loading', loaded, total }));
       if (!live) return;
-      setRun(layer ? { status: 'done', layer, id: runId } : { status: 'failed' });
+      setRun(layer ? { status: 'done', layer, id: runId, fellBack } : { status: 'failed', fellBack });
       // each cloud run is a request to the service, so wait longer for drags to end
     }, cloud ? 1200 : 350);
     return () => {

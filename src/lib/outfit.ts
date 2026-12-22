@@ -10,11 +10,32 @@ export const isAiOutfit = (id: OutfitId): id is AiOutfitId => (AI_OUTFITS as rea
 
 export interface OutfitState {
   id: OutfitId;
-  /** Make the outfit with the bigger cloud model (opt-in; sends the photo to Cloudflare). */
+  /**
+   * Make the outfit with the bigger cloud model when the site has one (sends the photo to
+   * Cloudflare, only after the user agrees once). On by default unless the user said no.
+   */
   cloud: boolean;
 }
 
-export const initialOutfit: OutfitState = { id: 'none', cloud: false };
+const CONSENT_KEY = 'idp.cloudOutfitConsent';
+/** The user's answer to "send your photo to the cloud?": yes, no, or not asked yet. */
+export function cloudConsent(): 'yes' | 'no' | null {
+  try {
+    const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(CONSENT_KEY);
+    return v === '1' ? 'yes' : v === '0' ? 'no' : null;
+  } catch {
+    return null;
+  }
+}
+export function setCloudConsent(yes: boolean) {
+  try {
+    localStorage.setItem(CONSENT_KEY, yes ? '1' : '0');
+  } catch {
+    /* private mode: ask again next time */
+  }
+}
+
+export const initialOutfit: OutfitState = { id: 'none', cloud: cloudConsent() !== 'no' };
 export const OUTFITS: OutfitId[] = ['none', ...AI_OUTFITS];
 
 interface Part {

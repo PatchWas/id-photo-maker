@@ -47,6 +47,12 @@ describe('cloud outfit worker', () => {
     expect((await worker.fetch(request({ ...ok(), outfit: '7' }), env())).status).toBe(400);
     expect((await worker.fetch(request({ ...ok(), width: '2000' }), env())).status).toBe(400);
   });
+  it('says when the daily free allowance is used up', async () => {
+    const quota = env({ AI: { run: async () => { throw new Error('3036: Account limited: you have used up your daily free allocation of 10,000 neurons'); } } as unknown as Ai });
+    const r = await worker.fetch(request(ok()), quota);
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ error: 'quota' });
+  });
   it('honours the rate limit', async () => {
     const r = await worker.fetch(request(ok()), env({ LIMITER: { limit: async () => ({ success: false }) } }));
     expect(r.status).toBe(429);
