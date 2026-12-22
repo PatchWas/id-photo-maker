@@ -1,11 +1,13 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { t, lang as initialLang, setLang, type Lang } from './i18n';
-import { initialState, type AppState, type Photo } from './state';
+import { initialAiEnhance, initialState, type AppState, type Photo } from './state';
 import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels, type Preset } from './lib/presets';
 import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
 import { touchedCutout } from './lib/touchup';
 import { useAiOutfit } from './lib/useAiOutfit';
+import { showEnhanced } from './lib/aiEnhance';
+import { useAiEnhance } from './lib/useAiEnhance';
 import { useStudioLight } from './lib/useStudioLight';
 import { preloadTools } from './lib/detect';
 import { preloadMatting } from './lib/birefnet';
@@ -36,8 +38,10 @@ function refit(s: AppState): Partial<AppState> {
 }
 
 /** Switch preset: edits start off for presets whose authority refuses edited photos. */
-function applyPreset(s: AppState, p: Preset): AppState {
+function applyPreset(prev: AppState, p: Preset): AppState {
   const editsOff = p.digital_edits_allowed === 'no' || isDoNotCrop(p);
+  // back to the uploaded photo first, so everything below works on its size
+  const s = editsOff ? { ...prev, ...showEnhanced(prev, false) } : prev;
   const next: AppState = {
     ...s,
     preset: p,
@@ -153,6 +157,8 @@ export default function App() {
   }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
   // The user's brush edits ("Edit area") go on top of the model's cut-out.
   const cut = useMemo(() => (baseCut && photo && state.touch ? touchedCutout(baseCut, photo.src, state.touch) : baseCut), [baseCut, photo, state.touch]);
+  // AI enhance (optional, cloud): a clearer copy of the photo, when the user asks for it.
+  const aiEnhance = useAiEnhance(state, set, !!preset && preset.digital_edits_allowed !== 'no' && !doNotCrop);
   // AI outfit (optional): repaints the clothes on this device when one is picked.
   const aiOutfit = useAiOutfit(state, cut);
   // Studio light (optional): evens out the light on the person, on this device.
@@ -165,7 +171,7 @@ export default function App() {
       back();
       return;
     }
-    setState((s) => applyPreset({ ...s, photo: null, markers: null, mask: null, touch: null, framing: null, note: null }, p));
+    setState((s) => applyPreset({ ...s, photo: null, markers: null, mask: null, touch: null, framing: null, note: null, aiEnhance: initialAiEnhance }, p));
     setError(null);
     setSheet('upload');
     // start loading the on-device face tools while the user picks a photo
@@ -188,7 +194,7 @@ export default function App() {
       // let the counter reach 100% and keep the popup up long enough to read
       await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
       setState((s) => {
-        const next = { ...s, ...res, touch: null } as AppState;
+        const next = { ...s, ...res, touch: null, aiEnhance: initialAiEnhance } as AppState;
         return { ...next, ...autoSharpen(next), ...refit(next) };
       });
       setProgress(null);
@@ -233,6 +239,7 @@ export default function App() {
             baseCut={baseCut}
             aiOutfit={aiOutfit}
             studioLight={studioLight}
+            aiEnhance={aiEnhance}
             onBack={back}
             onPickPreset={(p) => setState((s) => applyPreset(s, p))}
             onOpenAll={(custom) => go({ name: 'all', filter: custom ? 'sizes' : 'popular', custom, from: 'editor' })}

@@ -33,12 +33,14 @@ FLUX.2 [klein] 4B (Apache-2.0), Qwen-Image-Edit-2511 (`Qwen/Qwen-Image-Edit-2511
 Qwen-Image-Edit-2511 Lightning LoRA (`lightx2v/Qwen-Image-Edit-2511-Lightning`, Apache-2.0), MediaPipe Face Landmarker (Apache-2.0), PyTorch (BSD-3-Clause),
 diffusers, transformers and gguf (Apache-2.0 / MIT).
 
-## Optional cloud service (opt-in, off unless the site is built with `VITE_CLOUD_OUTFIT_URL`)
+## Optional cloud services (opt-in, each off unless the site is built with its address)
 
 | Component | Used for | Where it runs | License | Source |
 |---|---|---|---|---|
 | FLUX.2 [klein] 4B (`@cf/black-forest-labs/flux-2-klein-4b`) | "Better quality (cloud)" outfit change, after the user agrees to send a head-and-shoulders copy of the photo | Cloudflare Workers AI, called by `cloud/outfit-worker` | Apache-2.0 (read 17 Dec 2026; the 9B variant is non-commercial and is not used) | https://huggingface.co/black-forest-labs/FLUX.2-klein-4B, https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/ |
 | Cloudflare Turnstile | Bot check before a cloud outfit request (loaded only when the cloud outfit runs) | Cloudflare | Cloudflare service terms | https://developers.cloudflare.com/turnstile/ |
+| SeedVR2 3B (`ByteDance-Seed/SeedVR2-3B`; the fp16 files from `numz/SeedVR2_comfyUI`) | "AI enhance (cloud)" in Retouch, after the user agrees to send a head-and-shoulders copy of the photo | Hugging Face ZeroGPU Space, `cloud/enhance-space` | Apache-2.0 (read 22 Dec 2026) | https://huggingface.co/ByteDance-Seed/SeedVR2-3B |
+| ComfyUI-SeedVR2_VideoUpscaler (commit `f7362118`) | Inference code for SeedVR2, downloaded by the Space at startup | The same Space | Apache-2.0 (read 22 Dec 2026) | https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler |
 
 ## Optional GPU services (`optional-gpu/`, documented only, not built, off by default)
 

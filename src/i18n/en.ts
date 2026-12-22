@@ -299,8 +299,8 @@ export const en = {
   outfitAiLoading: (mb: number, total: number) => `Downloading the outfit model, first time only (${mb} of ${total} MB)…`,
   outfitAiWorking: 'Changing the outfit… this can take a few seconds.',
   outfitAiFailed: 'The AI outfit could not run on this device.',
-  privacyCloud: 'Your photo stays on this device. The one exception is the optional cloud outfit: only if you turn it on, a copy is sent to Cloudflare to make the outfit.',
-  heroPrivateSubCloud: 'Nothing is uploaded unless you turn on the optional cloud outfit.',
+  privacyCloud: 'Your photo stays on this device. The exceptions are the optional cloud features (AI outfit and AI enhance): a copy is sent only after you agree.',
+  heroPrivateSubCloud: 'Nothing is uploaded unless you agree to use an optional cloud feature.',
   outfitCloud: 'Better quality (cloud)',
   outfitCloudHint: 'Uses a bigger AI model on Cloudflare when available (your photo is sent there after you agree). When the daily free limit is reached, outfits are made on your device instead.',
   outfitCloudConsentTitle: 'Send your photo to the cloud?',
@@ -384,6 +384,22 @@ export const en = {
   lightUnavailable: 'Studio light is not available in this version of the app.',
   lightCheck: 'Check the result: it can make a photo that is already well lit too bright.',
   editLight: 'studio light',
+
+  // AI enhance (optional, cloud)
+  aiEnhanceEnable: 'AI enhance (cloud)',
+  aiEnhanceIntro: 'Makes a soft or low-quality photo clearer with an AI model on Hugging Face. Your photo is sent there only after you agree.',
+  aiEnhanceConsentBody: 'To make it clearer, a head-and-shoulders copy of your photo is sent to our Hugging Face Space, which runs the SeedVR2 model. Our Space does not save it. Hugging Face runs the servers under its own privacy policy. Everything else still runs on this device. The result is not for official documents.',
+  aiEnhanceCancel: 'Do not send',
+  aiEnhanceWorking: 'Enhancing your photo in the cloud… this can take a minute or more.',
+  aiEnhanceCheck: 'Compare with Original: AI guesses fine details such as eyelashes, skin texture and small text.',
+  aiEnhanceNoEdits: 'Not available for this size: it may not accept edited photos.',
+  aiEnhanceErrors: {
+    quota: "Today's free AI enhance time is used up. Try again tomorrow. Sharpen blurry photo still works on your device.",
+    waking: 'The AI enhance service is busy or starting up. Try again in a few minutes. Sharpen blurry photo still works on your device.',
+    network: 'You seem to be offline. Sharpen blurry photo still works on your device.',
+    failed: 'AI enhance did not work this time. Sharpen blurry photo still works on your device.',
+  },
+  editAiEnhance: 'AI enhance',
 };
 
 export type Strings = typeof en;

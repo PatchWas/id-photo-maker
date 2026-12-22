@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { Person, Photo, PHOTOS, ShieldIcon, Verdict, type PersonVariant } from './Art';
 import { cloudOutfitConfigured } from '../lib/cloudOutfit';
+import { aiEnhanceConfigured } from '../lib/aiEnhance';
 
 const BAD: { v: Exclude<PersonVariant, 'good'>; label: () => string }[] = [
   { v: 'covered', label: () => t.exCovered },
@@ -50,7 +51,7 @@ export default function PhotoExamples({ warning }: { warning?: string | null }) 
         <div className="flex flex-col gap-0.5">
           <p className="m-0 font-semibold text-tint-ink">{t.sheetCheckTitle}</p>
           <p className="m-0 text-sm leading-snug text-muted">{t.disclaimer}</p>
-          <p className="m-0 mt-1 flex items-center gap-1.5 text-sm text-muted">{cloudOutfitConfigured() ? t.privacyCloud : t.privacy}</p>
+          <p className="m-0 mt-1 flex items-center gap-1.5 text-sm text-muted">{cloudOutfitConfigured() || aiEnhanceConfigured() ? t.privacyCloud : t.privacy}</p>
         </div>
       </div>
     </div>

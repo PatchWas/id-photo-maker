@@ -11,6 +11,8 @@ export interface Adjust {
 
 export interface RenderInput {
   src: HTMLCanvasElement; // working copy of the photo
+  /** The uploaded photo, for the "Original" view when `src` is the enhanced copy. */
+  uploaded?: HTMLCanvasElement | null;
   cut: HTMLCanvasElement | null; // person on transparent background (when replacing)
   framing: Framing;
   bg: string | null; // replacement colour, or null to keep the original background
@@ -40,7 +42,8 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   const lit = original ? null : r.light;
-  ctx.drawImage(replace ? (lit?.cut ?? r.cut!) : (lit?.src ?? r.src), 0, 0);
+  if (original && r.uploaded) ctx.drawImage(r.uploaded, 0, 0, r.src.width, r.src.height);
+  else ctx.drawImage(replace ? (lit?.cut ?? r.cut!) : (lit?.src ?? r.src), 0, 0);
   if (!original && r.outfitLayer) ctx.drawImage(r.outfitLayer, 0, 0);
   ctx.restore();
   if (original) return;

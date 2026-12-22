@@ -1,0 +1,16 @@
+torch==2.8.0
+torchvision==0.23.0
+safetensors
+numpy<2.4
+tqdm
+psutil
+einops
+omegaconf>=2.3.0
+diffusers>=0.33.1
+peft>=0.17.0
+rotary_embedding_torch>=0.5.3
+opencv-python-headless
+gguf
+matplotlib
+pillow
+huggingface_hub
