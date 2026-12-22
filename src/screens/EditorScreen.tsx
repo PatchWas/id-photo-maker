@@ -52,12 +52,15 @@ const TABS: { id: Tab; label: () => string }[] = [
   { id: 'outfit', label: () => t.tabOutfit },
 ];
 
-// Quick picks under the photo: the common Thai sizes first (same set as the home screen's popular list), then the rest.
+// Quick picks under the photo: the 1, 1.5 and 2-inch sizes first, then the other common Thai sizes, then the rest.
+// Only one 1-inch size here, so people don't have to choose between near-identical ones; the variants stay in "All sizes".
 const SIZE_IDS = [
-  'th-1in', 'th-1in-25x35', 'th-passport-size', 'th-student-card', 'th-a-level', 'th-exam-application',
+  'th-1in', 'th-1_5in', 'th-2in', 'th-passport-size', 'th-student-card', 'th-a-level', 'th-exam-application',
   'th-civil-service-digital', 'th-civil-service-paper', 'th-2in-4x6', 'th-resume',
-  'th-1_5in', 'th-2in', 'generic-35x45', 'th-1in-kmitl', 'th-1in-25x30', 'th-visa', 'us-passport', 'schengen-visa',
+  'generic-35x45', 'th-visa', 'us-passport', 'schengen-visa',
 ];
+/** Tiles that always show the size in cm in their name. */
+const INCH_IDS = ['th-1in', 'th-1_5in', 'th-2in'];
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -525,10 +528,10 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
   useEffect(() => {
     row.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [cur.id]);
-  // Short names on the tiles, but keep the size in the name when two tiles would read the same (e.g. two 1-inch sizes).
+  // Short names on the tiles, but keep the size in the name when two tiles would read the same (e.g. two 2-inch sizes).
   const shortCount = new Map<string, number>();
   for (const p of list) shortCount.set(presetShortLabel(p), (shortCount.get(presetShortLabel(p)) ?? 0) + 1);
-  const tileLabel = (p: Preset) => (shortCount.get(presetShortLabel(p))! > 1 ? presetLabel(p) : presetShortLabel(p));
+  const tileLabel = (p: Preset) => (INCH_IDS.includes(p.id) || shortCount.get(presetShortLabel(p))! > 1 ? presetLabel(p) : presetShortLabel(p));
   const f = state.framing!;
   const step = (cur.width_px || 300) / 60;
   const deg = Math.round(((f.rot * 180) / Math.PI) * 10) / 10;
