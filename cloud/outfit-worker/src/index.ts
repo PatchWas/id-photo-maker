@@ -8,7 +8,7 @@ export interface Env {
   /** Rate limiter binding (per IP), see wrangler.toml. */
   LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** Comma-separated origins allowed to call this Worker, e.g. https://patchwas.github.io */
-  ALLOWED_ORIGINS: string;
+  ALLOWED_ORIGINS?: string;
   /** Cloudflare Turnstile secret (wrangler secret put TURNSTILE_SECRET). Unset = no bot check. */
   TURNSTILE_SECRET?: string;
 }
@@ -33,7 +33,7 @@ export function promptFor(outfit: number): string {
 
 function cors(req: Request, env: Env): Record<string, string> {
   const origin = req.headers.get('Origin') ?? '';
-  const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
+  const allowed = (env.ALLOWED_ORIGINS || 'https://patchwas.github.io').split(',').map((s) => s.trim());
   const ok = allowed.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return ok
     ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' }
