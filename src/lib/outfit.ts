@@ -10,9 +10,11 @@ export const isAiOutfit = (id: OutfitId): id is AiOutfitId => (AI_OUTFITS as rea
 
 export interface OutfitState {
   id: OutfitId;
+  /** Make the outfit with the bigger cloud model (opt-in; sends the photo to Cloudflare). */
+  cloud: boolean;
 }
 
-export const initialOutfit: OutfitState = { id: 'none' };
+export const initialOutfit: OutfitState = { id: 'none', cloud: false };
 export const OUTFITS: OutfitId[] = ['none', ...AI_OUTFITS];
 
 interface Part {

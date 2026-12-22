@@ -1,0 +1,16 @@
+# Cloud AI outfit Worker (opt-in feature of ID Photo Maker). See README.md.
+name = "idp-outfit"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+ALLOWED_ORIGINS = "https://patchwas.github.io"
+
+# 6 photos per minute per IP address
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 6, period = 60 }

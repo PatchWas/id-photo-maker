@@ -121,6 +121,28 @@ export function jawMask(m: Markers, T: Affine, w = MODEL_W, h = MODEL_H): Float3
   return out;
 }
 
+/**
+ * Put back the photo's background where both the photo and the new picture show background,
+ * after moving the new picture's background colour to the photo's (FLUX shifts it a little).
+ * Changes `out` in place; returns how much of the new picture to use there (0..1).
+ */
+export function matchBackground(out: Uint8ClampedArray, input: Uint8ClampedArray, bgIn: Float32Array, bgOut: Float32Array, w: number, h: number): Float32Array {
+  const n = bgIn.length;
+  const diffs: number[][] = [[], [], []];
+  for (let i = 0; i < n; i += 3) if (bgIn[i] > 0.9 && bgOut[i] > 0.9) for (let k = 0; k < 3; k++) diffs[k].push(input[i * 4 + k] - out[i * 4 + k]);
+  const off = diffs.map((d) => (d.length > 200 ? d.sort((a, b) => a - b)[d.length >> 1] : 0));
+  // Background in both, over a wide area only: thin light stripes on a shirt can read as
+  // background, and the old shirt would show through the new one there.
+  const notBoth = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) out[i * 4 + k] = out[i * 4 + k] + off[k] * bgOut[i];
+    notBoth[i] = 1 - Math.min(bgIn[i], bgOut[i]);
+  }
+  const use = maxFilter(notBoth, w, h, Math.round(w / 40));
+  gaussian(use, w, h, 3);
+  return use;
+}
+
 function inside(poly: Pt[], x: number, y: number) {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -228,7 +250,7 @@ export function keepMask(hair: Float32Array, background: Float32Array, w: number
 }
 
 /** Square max filter of radius r (separable). */
-function maxFilter(a: Float32Array, w: number, h: number, r: number): Float32Array {
+export function maxFilter(a: Float32Array, w: number, h: number, r: number): Float32Array {
   const tmp = new Float32Array(a.length),
     out = new Float32Array(a.length);
   for (let y = 0; y < h; y++)

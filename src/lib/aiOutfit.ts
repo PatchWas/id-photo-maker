@@ -123,7 +123,7 @@ export async function makeOutfitLayer(job: OutfitJob, progress?: (loaded: number
 }
 
 /** A 0..1 map at (pw×ph) over the photo, moved into model space (w×h). */
-function warp(data: Float32Array, pw: number, ph: number, photo: HTMLCanvasElement, T: Affine, w: number, h: number): Float32Array {
+export function warp(data: Float32Array, pw: number, ph: number, photo: HTMLCanvasElement, T: Affine, w: number, h: number): Float32Array {
   const [c, ctx] = newCanvas(pw, ph);
   const img = ctx.createImageData(pw, ph);
   for (let i = 0; i < data.length; i++) {
@@ -145,7 +145,7 @@ function warp(data: Float32Array, pw: number, ph: number, photo: HTMLCanvasEleme
 }
 
 /** Draw `img` at (0,0) and stretch its outer rows and columns outwards. */
-function drawClamped(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement) {
+export function drawClamped(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement) {
   const w = img.width,
     h = img.height,
     far = 4 * Math.max(w, h);

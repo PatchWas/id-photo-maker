@@ -9,6 +9,7 @@ import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { printSheet } from '../lib/print';
 import { checkAccess } from '../lib/exportGate';
 import { OUTFITS, isAiOutfit, outfitParts, type OutfitId } from '../lib/outfit';
+import { cloudConsentGiven, cloudOutfitConfigured, setCloudConsent } from '../lib/cloudOutfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import { studioLightAvailable } from '../lib/studioLight';
@@ -783,10 +784,17 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
       : run.status === 'loading'
         ? t.outfitAiLoading(Math.round(run.loaded / 1e6), Math.round(run.total / 1e6))
         : run.status === 'working'
-          ? t.outfitAiWorking
+          ? o.cloud
+            ? t.outfitCloudWorking
+            : t.outfitAiWorking
           : run.status === 'failed'
-            ? t.outfitAiFailed
+            ? run.reason
+              ? t.outfitCloudFailed[run.reason]
+              : t.outfitAiFailed
             : null;
+  const cloudOk = cloudOutfitConfigured();
+  const [asking, setAsking] = useState(false);
+  const setCloud = (on: boolean) => (on && !cloudConsentGiven() ? setAsking(true) : setO({ cloud: on }));
   const option = (id: OutfitId) => (
     <button key={id} role="radio" aria-checked={o.id === id} className="group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs" onClick={() => setO({ id })}>
       <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
@@ -805,14 +813,50 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
           {status}
         </p>
       )}
-      {aiOk ? (
+      {aiOk || cloudOk ? (
         <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t.tabOutfit}>
           {OUTFITS.map(option)}
         </div>
       ) : (
         <p className="m-0 text-sm text-muted">{t.outfitAiUnavailable}</p>
       )}
-      {aiOk && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
+      {cloudOk && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="outfit-cloud" className="flex items-center justify-between gap-3 text-sm font-semibold">
+            {t.outfitCloud}
+            <input id="outfit-cloud" type="checkbox" role="switch" className="size-5" checked={o.cloud} onChange={(e) => setCloud(e.target.checked)} />
+          </label>
+          <p className="m-0 text-xs text-muted">{t.outfitCloudHint}</p>
+        </div>
+      )}
+      {aiOk && !o.cloud && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
+      {asking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="cloud-title" aria-describedby="cloud-body" className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-bg p-6 shadow-2xl">
+            <h2 id="cloud-title" className="m-0 text-lg font-bold">
+              {t.outfitCloudConsentTitle}
+            </h2>
+            <p id="cloud-body" className="m-0 text-sm text-muted">
+              {t.outfitCloudConsentBody}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => setAsking(false)} autoFocus>
+                {t.outfitCloudCancel}
+              </button>
+              <button
+                className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-ink"
+                onClick={() => {
+                  setCloudConsent(true);
+                  setAsking(false);
+                  setO({ cloud: true });
+                }}
+              >
+                {t.outfitCloudAgree}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

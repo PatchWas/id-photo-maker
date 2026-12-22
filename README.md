@@ -47,6 +47,14 @@ The editor's background panel says which method ran.
 it loads MediaPipe from jsDelivr and the models from Google's bucket, and falls back to
 manual markers if the host blocks them.
 
+### Optional cloud outfit
+
+The Outfit tab can offer **Better quality (cloud)**, which runs FLUX.2 [klein] 4B on Cloudflare
+Workers AI through a small Worker in `cloud/outfit-worker/`. It is the one feature that sends a
+photo off the device, so it is off unless the site is built with the `VITE_CLOUD_OUTFIT_URL`
+repository variable, and it asks the user before the first upload. Setup and costs:
+[cloud/outfit-worker/README.md](cloud/outfit-worker/README.md).
+
 ## Light and dark theme
 
 - The round sun/moon button in the home and size-list headers switches theme (moon in light mode, sun in dark mode). Until it is tapped the app follows the OS setting, live; a tap saves the choice in `localStorage` (`idp.theme`).
