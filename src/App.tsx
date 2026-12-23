@@ -33,7 +33,7 @@ function refit(s: AppState): Partial<AppState> {
   if (isDoNotCrop(s.preset)) return { framing: fitWhole(s.photo.src.width, s.photo.src.height, px.w, px.h) };
   const m = s.preset.digital_edits_allowed === 'no' ? { ...s.markers, roll: 0 } : s.markers;
   return {
-    framing: autoFrame(m, { W: px.w, H: px.h, headPct: s.preset.head_height_pct ?? FALLBACK_HEAD_PCT, eyePct: s.preset.eye_line_from_bottom_pct }),
+    framing: autoFrame(m, { W: px.w, H: px.h, headPct: s.preset.head_height_pct ?? FALLBACK_HEAD_PCT, eyePct: s.preset.eye_line_from_bottom_pct }, { w: s.photo.src.width, h: s.photo.src.height }),
   };
 }
 
@@ -203,7 +203,8 @@ export default function App() {
       await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
       setState((s) => {
         const next = { ...s, ...res, touch: null, aiEnhance: initialAiEnhance } as AppState;
-        return { ...next, ...autoSharpen(next), ...refit(next) };
+        const done = { ...next, ...autoSharpen(next), ...refit(next) };
+        return { ...done, note: done.note ?? (ph.trimmed ? t.frameTrimmed : null) };
       });
       setProgress(null);
       setDownload(null);
@@ -224,7 +225,7 @@ export default function App() {
     }
     process(async () => {
       const img = await loadImage(file);
-      return toPhoto(img, img.naturalWidth, img.naturalHeight, file.name);
+      return toPhoto(img, img.naturalWidth, img.naturalHeight, file.name, !doNotCrop);
     });
   }
 

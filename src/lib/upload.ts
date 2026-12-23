@@ -4,6 +4,7 @@ import type { AppState, Photo } from '../state';
 import { detect, preloadTools } from './detect';
 import { edgeMask, type Mask } from './mask';
 import { guessMarkers } from './geometry';
+import { insideFrame } from './photoFrame';
 import { newCanvas } from './render';
 import { t } from '../i18n';
 import { measureFace, suggestAmount } from './enhance';
@@ -35,18 +36,31 @@ export async function loadImage(file: Blob): Promise<HTMLImageElement> {
  */
 const MAX_FULL_PIXELS = 16_000_000;
 
-export function toPhoto(source: CanvasImageSource, sw: number, sh: number, name: string): Photo {
+/** Where the picture sits inside a plain border (screenshot, photo of a screen), in source pixels. */
+function findPicture(source: CanvasImageSource, sw: number, sh: number) {
+  const k = Math.min(1, 500 / Math.max(sw, sh));
+  const [c, ctx] = newCanvas(Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k)));
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, c.width, c.height);
+  const b = insideFrame(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  return b && { x: Math.round(b.x / k), y: Math.round(b.y / k), w: Math.round(b.w / k), h: Math.round(b.h / k) };
+}
+
+/** `trimFrame`: leave out a plain border around the picture (not for "do not crop" presets). */
+export function toPhoto(source: CanvasImageSource, fullW: number, fullH: number, name: string, trimFrame = false): Photo {
+  const box = trimFrame ? findPicture(source, fullW, fullH) : null;
+  const { x, y, w: sw, h: sh } = box ?? { x: 0, y: 0, w: fullW, h: fullH };
   const f = Math.min(1, Math.sqrt(MAX_FULL_PIXELS / (sw * sh)));
   const w = Math.max(1, Math.floor(sw * f));
   const h = Math.max(1, Math.floor(sh * f));
   const [full, fctx] = newCanvas(w, h);
   fctx.imageSmoothingQuality = 'high';
-  fctx.drawImage(source, 0, 0, w, h);
+  fctx.drawImage(source, x, y, sw, sh, 0, 0, w, h);
   const k = Math.min(1, MAX_SIDE / Math.max(w, h));
   const [src, sctx] = newCanvas(Math.round(w * k), Math.round(h * k));
   sctx.imageSmoothingQuality = 'high';
   sctx.drawImage(full, 0, 0, src.width, src.height);
-  return { src, full, name };
+  return { src, full, name, trimmed: !!box };
 }
 
 /** Background mask from the plain wall around the person (used when the AI model is unavailable). */

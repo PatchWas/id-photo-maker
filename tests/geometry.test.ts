@@ -80,3 +80,19 @@ describe('Thai 1-inch default (300x384 px guide)', () => {
     }
   });
 });
+
+describe('autoFrame on a tightly cropped photo', () => {
+  const m: Markers = { crown: { x: 500, y: 100 }, eyes: { x: 500, y: 340 }, chin: { x: 500, y: 600 }, roll: 0 };
+  const spec = { W: 300, H: 384, headPct: [58, 66] as [number, number], eyePct: null };
+  const pct = (w: number) => {
+    const src = { w, h: 2000 };
+    const c = { ...m, crown: { x: w / 2, y: 100 }, eyes: { x: w / 2, y: 340 }, chin: { x: w / 2, y: 600 } };
+    return frameStats(autoFrame(c, spec, src), c, 300, 384, src.w, src.h).headPct;
+  };
+  it('keeps the usual head size when the photo is wide enough', () => expect(pct(1000)).toBeCloseTo(62));
+  it('makes the head just large enough to fill the sides', () => {
+    expect(pct(610)).toBeGreaterThan(62);
+    expect(pct(610)).toBeLessThan(65);
+  });
+  it('never goes past the preset range', () => expect(pct(400)).toBeLessThanOrEqual(66));
+});

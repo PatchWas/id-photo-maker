@@ -97,7 +97,7 @@ export default function Stage({ state, spec, cut, outfitLayer, light, guides, or
   const g = useMemo(() => {
     if (!framing || !markers || !photo) return null;
     const m = state.preset?.digital_edits_allowed === 'no' ? { ...markers, roll: 0 } : markers;
-    const target = autoFrame(m, spec);
+    const target = autoFrame(m, spec, { w: photo.src.width, h: photo.src.height });
     const tc = toOutput(target, W, H, markers.crown).y;
     const tn = toOutput(target, W, H, markers.chin).y;
     const st = frameStats(framing, markers, W, H, photo.src.width, photo.src.height);

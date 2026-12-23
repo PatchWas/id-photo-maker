@@ -55,14 +55,38 @@ export function toSource(f: Framing, W: number, H: number, o: Pt): Pt {
   return add(f.c, rotate(mul(sub(o, { x: W / 2, y: H / 2 }), 1 / f.s), f.rot));
 }
 
-/** Place the head so its size and eye line sit in the middle of the preset's ranges. */
-export function autoFrame(m: Markers, spec: Spec): Framing {
+/**
+ * Place the head so its size and eye line sit in the middle of the preset's ranges. When that
+ * would leave an empty strip beside or below the person (a tightly cropped photo; give its size
+ * as `src`), the head is made larger, up to the top of the preset's range.
+ */
+export function autoFrame(m: Markers, spec: Spec, src?: { w: number; h: number }): Framing {
+  const [lo, hi] = spec.headPct;
+  const middle = place(m, spec, mid(spec.headPct));
+  if (!src) return middle;
+  const top = Math.max(mid([lo, hi]), hi - 0.02 * (hi - lo)); // just inside the range
+  const filled = (f: Framing) =>
+    [0, spec.W].every((x) =>
+      [0.7, 1].every((y) => {
+        const p = toSource(f, spec.W, spec.H, { x, y: spec.H * y });
+        return p.x >= -0.5 && p.x <= src.w + 0.5 && p.y <= src.h + 0.5;
+      }),
+    );
+  for (let k = 0; k < 20; k++) {
+    const f = place(m, spec, mid([lo, hi]) + ((top - mid([lo, hi])) * k) / 20);
+    if (filled(f)) return f;
+  }
+  return place(m, spec, top);
+}
+
+/** Framing with the head at `headPct` percent of the photo's height. */
+function place(m: Markers, spec: Spec, headPct: number): Framing {
   const rot = m.roll;
   const q = (p: Pt) => rotate(sub(p, m.eyes), -rot); // levelled, relative to the eyes
   const qc = q(m.crown);
   const qn = q(m.chin);
   const headSrc = Math.max(1, qn.y - qc.y);
-  const headOut = (mid(spec.headPct) / 100) * spec.H;
+  const headOut = (headPct / 100) * spec.H;
   const s = headOut / headSrc;
 
   // Eye line target: from the preset if it has one, otherwise put the head

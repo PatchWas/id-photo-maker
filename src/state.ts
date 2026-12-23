@@ -14,6 +14,8 @@ export interface Photo {
   /** Full-resolution original (for "do not crop" exports). */
   full: HTMLCanvasElement;
   name: string;
+  /** A plain border around the uploaded picture was left out. */
+  trimmed?: boolean;
 }
 
 export interface BgState {
