@@ -1,6 +1,6 @@
 // The app's own illustrations and icons (plain SVG), plus the realistic example photos.
 // The photos are AI-generated pictures of a fictional person (not a real individual).
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import heroAfter from '../assets/examples/hero-after.webp';
 import heroBefore from '../assets/examples/hero-before.webp';
 import tile1inch from '../assets/examples/tile-1inch.webp';
@@ -111,47 +111,69 @@ export function Verdict({ ok }: { ok: boolean }) {
   );
 }
 
-/** The "before" example photo being edited into the "after" one, for the processing popup: a wand sweeps across it and leaves a new background and outfit. */
-export function EditingPhoto() {
-  const sparkle = 'M0-7C.8-2 2-.8 7 0 2 .8.8 2 0 7-.8 2-2 .8-7 0-2-.8-.8-2 0-7z';
+/** Sparkles thrown by the wand, all landing clear of the face: where each lands (px from the tip), size, colour, delay (s). */
+const SPARKS: [number, number, number, string, number][] = [
+  [-78, -92, 1.1, '#FFC94D', 0.08],
+  [-34, -112, 0.75, '#FF9EC4', 0.02],
+  [26, -104, 1.25, '#FFC94D', 0.1],
+  [48, -58, 0.8, '#8FC1FF', 0],
+  [-98, -34, 0.8, '#8FC1FF', 0.05],
+  [-90, 26, 1.05, '#FFC94D', 0.12],
+  [-40, 46, 0.7, '#FF9EC4', 0.03],
+  [22, -74, 0.6, '#FFFFFF', 0],
+  [-82, -58, 0.55, '#FFFFFF', 0.06],
+];
+
+/** A magic wand for the processing popup: it flicks, and the "before" example photo turns into the "after" one. */
+export function MagicPhoto() {
   return (
-    <div className="relative h-[164px] w-[139px]" aria-hidden="true">
-      <div className="absolute inset-1.5 overflow-hidden rounded-md">
+    <div className="relative mb-2 mr-2 h-[156px] w-[130px]" aria-hidden="true">
+      <div className="absolute inset-0 overflow-hidden rounded-xl shadow-[0_6px_18px_var(--color-shadow-strong)] ring-1 ring-line">
         {/* turned and moved so the eyes sit where they are in the "after" photo */}
         <div className="absolute inset-0 origin-[52%_35.4%] -translate-x-[1.7%] translate-y-[3.2%] rotate-[5.4deg] scale-[1.2]">
           <Photo src={PHOTOS.heroBefore} className="block size-full" fallback={<div className="size-full bg-track" />} />
         </div>
-        <div className="edit-reveal absolute inset-0">
+        {/* spreads out from the tip of the wand */}
+        <div className="magic-reveal absolute inset-0">
           <div className="absolute inset-0 origin-[50.3%_38.6%] scale-[1.2]">
             <Photo src={PHOTOS.heroAfter} className="block size-full" fallback={<div className="size-full bg-tint" />} />
           </div>
         </div>
+        <span className="magic-ring absolute left-[72%] top-[66%] -ml-[140px] -mt-[140px] size-[280px] rounded-full border-[10px] border-white/80 shadow-[0_0_22px_8px_rgb(255_214_110/0.75),inset_0_0_18px_6px_rgb(255_214_110/0.6)]" />
       </div>
-      {/* crop corners */}
-      <svg viewBox="0 0 112 132" className="absolute inset-0 size-full text-brand" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 18V2h16M94 2h16v16M110 114v16H94M18 130H2v-16" />
-      </svg>
-      {/* the edge of the edit, with the wand on it */}
-      <div className="edit-sweep absolute inset-1.5">
-        <span className="absolute inset-y-0 left-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_6px_rgb(0_0_0/0.45)]" />
-        <span className="absolute left-0 top-[78%] flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-brand-ink shadow-md ring-2 ring-white">
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-            <path d="M5 19L14.5 9.5" />
-            <path d="M17 3.5v3M17 10v3M12.2 8.2h0M20 8.2h1.5M19.8 5.2l.8-.8M19.8 11.2l.8.8" strokeWidth="1.8" />
-          </svg>
-        </span>
-      </div>
-      <svg viewBox="0 0 112 132" className="absolute inset-0 size-full overflow-visible" fill="#FFC94D">
-        {[
-          [106, 26, 1.25, 0],
-          [12, 40, 0.85, 0.12],
-          [92, 10, 0.7, 0.24],
-        ].map(([x, y, k, delay]) => (
-          <g key={x} transform={`translate(${x} ${y}) scale(${k})`}>
-            <path d={sparkle} className="edit-sparkle" style={{ animationDelay: `${delay}s` }} />
+      {/* everything here is placed from the tip of the wand */}
+      <div className="absolute left-[72%] top-[66%]">
+        <svg viewBox="0 0 80 80" className="magic-wand absolute -left-[10px] -top-[10px] size-[80px] overflow-visible drop-shadow-[0_3px_4px_rgb(0_0_0/0.35)]">
+          <defs>
+            <linearGradient id="wand-stick" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stopColor="#151B33" />
+              <stop offset="0.55" stopColor="#4A5688" />
+              <stop offset="1" stopColor="#1D2545" />
+            </linearGradient>
+            <linearGradient id="wand-tip" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stopColor="#C9D2E6" />
+              <stop offset="0.5" stopColor="#FFFFFF" />
+              <stop offset="1" stopColor="#D5DCEC" />
+            </linearGradient>
+          </defs>
+          <g transform="translate(10 10) rotate(45)">
+            <rect x="0" y="-4" width="80" height="8" rx="3" fill="url(#wand-stick)" stroke="#8894BD" strokeWidth="0.8" />
+            <rect x="0" y="-4" width="17" height="8" rx="3" fill="url(#wand-tip)" />
+            <rect x="66" y="-4" width="14" height="8" rx="3" fill="url(#wand-tip)" />
           </g>
+        </svg>
+        <span className="magic-glow absolute -left-5 -top-5 size-10 rounded-full bg-[radial-gradient(circle,#fff_0%,rgb(255_221_130/0.9)_30%,transparent_70%)]" />
+        {SPARKS.map(([x, y, k, color, delay]) => (
+          <svg
+            key={`${x} ${y}`}
+            viewBox="-8 -8 16 16"
+            className="magic-spark absolute -left-2.5 -top-2.5 size-5"
+            style={{ '--x': `${x}px`, '--y': `${y}px`, '--k': k, animationDelay: `${delay}s` } as CSSProperties}
+          >
+            <path d="M0-7C.8-2 2-.8 7 0 2 .8.8 2 0 7-.8 2-2 .8-7 0-2-.8-.8-2 0-7z" fill={color} />
+          </svg>
         ))}
-      </svg>
+      </div>
     </div>
   );
 }

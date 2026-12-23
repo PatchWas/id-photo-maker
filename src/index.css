@@ -115,25 +115,45 @@ input[type='range'] { accent-color: var(--color-brand); height: 28px; }
 }
 
 /* Redesign helpers */
-/* Processing popup: a wand sweeps over a portrait and back (without motion it rests halfway) */
-@keyframes edit-reveal {
-  0%, 6% { clip-path: inset(0 100% 0 0); }
-  42%, 64% { clip-path: inset(0 0 0 0); }
-  100% { clip-path: inset(0 100% 0 0); }
+/* Processing popup: the wand winds up, flicks (28%), and the edited photo spreads out from its
+   tip with a ring of light and sparkles. Without motion: the edited photo, wand and sparkles. */
+@keyframes magic-wand {
+  0%, 100% { transform: rotate(4deg); }
+  18% { transform: rotate(26deg) translate(4px, 3px); }
+  27% { transform: rotate(0deg); }
+  33% { transform: rotate(-7deg); }
+  42% { transform: rotate(3deg); }
+  70% { transform: rotate(-2deg) translate(0, 2px); }
 }
-@keyframes edit-sweep {
-  0%, 6% { transform: translateX(0); }
-  42%, 64% { transform: translateX(100%); }
-  100% { transform: translateX(0); }
+@keyframes magic-reveal {
+  0%, 27% { clip-path: circle(0 at 72% 66%); opacity: 1; }
+  52%, 86% { clip-path: circle(125% at 72% 66%); opacity: 1; }
+  99% { clip-path: circle(125% at 72% 66%); opacity: 0; }
+  100% { clip-path: circle(0 at 72% 66%); opacity: 0; }
 }
-@keyframes edit-sparkle {
-  0%, 38% { transform: scale(0) rotate(-45deg); }
-  48% { transform: scale(1) rotate(0deg); }
-  62%, 100% { transform: scale(0) rotate(45deg); }
+@keyframes magic-ring {
+  0%, 27% { transform: scale(0); opacity: 1; }
+  46% { opacity: 0.9; }
+  52%, 100% { transform: scale(1.25); opacity: 0; }
 }
-.edit-reveal { clip-path: inset(0 50% 0 0); animation: edit-reveal 3.4s ease-in-out infinite; }
-.edit-sweep { transform: translateX(50%); animation: edit-sweep 3.4s ease-in-out infinite; }
-.edit-sparkle { animation: edit-sparkle 3.4s ease-in-out infinite; }
+@keyframes magic-glow {
+  0%, 25% { transform: scale(0.2); opacity: 0; }
+  30% { transform: scale(1.7); opacity: 1; }
+  48%, 100% { transform: scale(0.4); opacity: 0; }
+}
+@keyframes magic-spark {
+  0%, 27% { transform: translate(0, 0) scale(0); opacity: 0; }
+  30% { opacity: 1; }
+  44% { transform: translate(var(--x), var(--y)) scale(var(--k)) rotate(90deg); opacity: 1; }
+  54% { transform: translate(var(--x), var(--y)) scale(calc(var(--k) * 0.55)) rotate(90deg); opacity: 0.8; }
+  63% { transform: translate(var(--x), var(--y)) scale(var(--k)) rotate(90deg); opacity: 1; }
+  78%, 100% { transform: translate(var(--x), calc(var(--y) + 8px)) scale(0) rotate(180deg); opacity: 0; }
+}
+.magic-wand { transform-origin: 90% 90%; animation: magic-wand 3.6s ease-in-out infinite; }
+.magic-reveal { animation: magic-reveal 3.6s ease-out infinite; }
+.magic-ring { opacity: 0; animation: magic-ring 3.6s ease-out infinite; }
+.magic-glow { opacity: 0; animation: magic-glow 3.6s ease-in-out infinite; }
+.magic-spark { transform: translate(var(--x), var(--y)) scale(var(--k)); animation: magic-spark 3.6s ease-out infinite; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .hero-bg {
