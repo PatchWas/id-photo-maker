@@ -111,6 +111,28 @@ export function Verdict({ ok }: { ok: boolean }) {
   );
 }
 
+/** Small printer with a photo sliding out, for the popup after an upload. */
+export function Printer() {
+  return (
+    <svg width="112" height="96" viewBox="0 0 112 96" aria-hidden="true" className="overflow-visible">
+      <rect x="22" y="22" width="68" height="18" rx="3" fill="#C9D4E5" />
+      <g className="animate-print">
+        <rect x="32" y="4" width="48" height="52" rx="2" fill="#fff" stroke="#D5DCE8" />
+        <rect x="36" y="8" width="40" height="44" fill="#BFD6F6" />
+        <circle cx="56" cy="24" r="8" fill="#F1C9A8" />
+        <path d="M54 14c-6 0-9 5-8 10 3-4 8-6 15-5 1-3-2-5-7-5z" fill="#3A2A22" />
+        <path d="M40 52c1-10 7-14 16-14s15 4 16 14z" fill="#2B3447" />
+      </g>
+      <rect x="10" y="36" width="92" height="38" rx="9" fill="#8C9BB8" />
+      <rect x="10" y="36" width="92" height="12" rx="6" fill="#A3B0C8" />
+      <rect x="22" y="56" width="50" height="7" rx="3.5" fill="#E9EEF6" />
+      <circle cx="82" cy="59.5" r="3" fill="#9FB0CC" />
+      <circle cx="92" cy="59.5" r="3" fill="#3FBF86" />
+      <rect x="24" y="74" width="64" height="10" rx="2" fill="#6F7E9C" />
+    </svg>
+  );
+}
+
 /** Sparkles thrown by the wand, all landing clear of the face: where each lands (px from the tip), size, colour, delay (s). */
 const SPARKS: [number, number, number, string, number][] = [
   [-78, -92, 1.1, '#FFC94D', 0.08],
@@ -124,7 +146,7 @@ const SPARKS: [number, number, number, string, number][] = [
   [-82, -58, 0.55, '#FFFFFF', 0.06],
 ];
 
-/** A magic wand for the processing popup: it flicks, and the "before" example photo turns into the "after" one. */
+/** A magic wand for the popup during an edit: it flicks, and the "before" example photo turns into the "after" one. */
 export function MagicPhoto() {
   return (
     <div className="relative mb-2 mr-2 h-[156px] w-[130px]" aria-hidden="true">

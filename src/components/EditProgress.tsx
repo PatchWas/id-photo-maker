@@ -15,7 +15,7 @@ const HINT: Record<EditKind, () => string> = {
   light: () => t.lightWorking,
 };
 
-/** The upload's progress popup, for the slow edits in the editor. `succeeded` tells if an edit that just ended worked. */
+/** The progress popup with the magic wand, for the slow edits in the editor. `succeeded` tells if an edit that just ended worked. */
 export default function EditProgress({ job, succeeded, onCancel }: { job: EditJob | null; succeeded: (k: EditKind) => boolean; onCancel: (k: EditKind) => void }) {
   const [phase, setPhase] = useState<'hidden' | 'running' | 'finishing'>('hidden');
   const last = useRef<EditJob | null>(job);
@@ -48,6 +48,7 @@ export default function EditProgress({ job, succeeded, onCancel }: { job: EditJo
   return (
     <ProcessingDialog
       key={shown.kind}
+      art="wand"
       target={target}
       seconds={EDIT_SECONDS[shown.kind]}
       hint={HINT[shown.kind]()}
