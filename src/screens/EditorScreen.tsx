@@ -924,9 +924,10 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
         </div>
       )}
       {aiOk || cloudOk ? (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto" role="radiogroup" aria-label={cloudOk ? t.outfitGroups[group] : t.tabOutfit}>
+        // keyed by group, so switching groups starts again from the first outfit
+        <ScrollRow key={group} className="flex gap-2 scroll-px-11" role="radiogroup" aria-label={cloudOk ? t.outfitGroups[group] : t.tabOutfit}>
           {shown.map(option)}
-        </div>
+        </ScrollRow>
       ) : (
         <p className="m-0 text-sm text-muted">{t.outfitAiUnavailable}</p>
       )}
