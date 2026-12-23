@@ -111,15 +111,20 @@ export function Verdict({ ok }: { ok: boolean }) {
   );
 }
 
-/** A portrait being edited, for the processing popup: a wand sweeps across it and leaves a new background and outfit. */
+/** The "before" example photo being edited into the "after" one, for the processing popup: a wand sweeps across it and leaves a new background and outfit. */
 export function EditingPhoto() {
   const sparkle = 'M0-7C.8-2 2-.8 7 0 2 .8.8 2 0 7-.8 2-2 .8-7 0-2-.8-.8-2 0-7z';
   return (
-    <div className="relative h-[132px] w-[112px]" aria-hidden="true">
+    <div className="relative h-[164px] w-[139px]" aria-hidden="true">
       <div className="absolute inset-1.5 overflow-hidden rounded-md">
-        <Person bg="#CBC3B6" shirt="tee" className="absolute inset-0 size-full" />
+        {/* turned and moved so the eyes sit where they are in the "after" photo */}
+        <div className="absolute inset-0 origin-[52%_35.4%] -translate-x-[1.7%] translate-y-[3.2%] rotate-[5.4deg] scale-[1.2]">
+          <Photo src={PHOTOS.heroBefore} className="block size-full" fallback={<div className="size-full bg-track" />} />
+        </div>
         <div className="edit-reveal absolute inset-0">
-          <Person bg="#5B9BE6" className="absolute inset-0 size-full" />
+          <div className="absolute inset-0 origin-[50.3%_38.6%] scale-[1.2]">
+            <Photo src={PHOTOS.heroAfter} className="block size-full" fallback={<div className="size-full bg-tint" />} />
+          </div>
         </div>
       </div>
       {/* crop corners */}
@@ -129,7 +134,7 @@ export function EditingPhoto() {
       {/* the edge of the edit, with the wand on it */}
       <div className="edit-sweep absolute inset-1.5">
         <span className="absolute inset-y-0 left-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_6px_rgb(0_0_0/0.45)]" />
-        <span className="absolute left-0 top-[68%] flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-brand-ink shadow-md ring-2 ring-white">
+        <span className="absolute left-0 top-[78%] flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-brand-ink shadow-md ring-2 ring-white">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
             <path d="M5 19L14.5 9.5" />
             <path d="M17 3.5v3M17 10v3M12.2 8.2h0M20 8.2h1.5M19.8 5.2l.8-.8M19.8 11.2l.8.8" strokeWidth="1.8" />
