@@ -111,25 +111,43 @@ export function Verdict({ ok }: { ok: boolean }) {
   );
 }
 
-/** Small printer with a photo sliding out, for the processing popup. */
-export function Printer() {
+/** A portrait being edited, for the processing popup: a wand sweeps across it and leaves a new background and outfit. */
+export function EditingPhoto() {
+  const sparkle = 'M0-7C.8-2 2-.8 7 0 2 .8.8 2 0 7-.8 2-2 .8-7 0-2-.8-.8-2 0-7z';
   return (
-    <svg width="112" height="96" viewBox="0 0 112 96" aria-hidden="true" className="overflow-visible">
-      <rect x="22" y="22" width="68" height="18" rx="3" fill="#C9D4E5" />
-      <g className="animate-print">
-        <rect x="32" y="4" width="48" height="52" rx="2" fill="#fff" stroke="#D5DCE8" />
-        <rect x="36" y="8" width="40" height="44" fill="#BFD6F6" />
-        <circle cx="56" cy="24" r="8" fill="#F1C9A8" />
-        <path d="M54 14c-6 0-9 5-8 10 3-4 8-6 15-5 1-3-2-5-7-5z" fill="#3A2A22" />
-        <path d="M40 52c1-10 7-14 16-14s15 4 16 14z" fill="#2B3447" />
-      </g>
-      <rect x="10" y="36" width="92" height="38" rx="9" fill="#8C9BB8" />
-      <rect x="10" y="36" width="92" height="12" rx="6" fill="#A3B0C8" />
-      <rect x="22" y="56" width="50" height="7" rx="3.5" fill="#E9EEF6" />
-      <circle cx="82" cy="59.5" r="3" fill="#9FB0CC" />
-      <circle cx="92" cy="59.5" r="3" fill="#3FBF86" />
-      <rect x="24" y="74" width="64" height="10" rx="2" fill="#6F7E9C" />
-    </svg>
+    <div className="relative h-[132px] w-[112px]" aria-hidden="true">
+      <div className="absolute inset-1.5 overflow-hidden rounded-md">
+        <Person bg="#CBC3B6" shirt="tee" className="absolute inset-0 size-full" />
+        <div className="edit-reveal absolute inset-0">
+          <Person bg="#5B9BE6" className="absolute inset-0 size-full" />
+        </div>
+      </div>
+      {/* crop corners */}
+      <svg viewBox="0 0 112 132" className="absolute inset-0 size-full text-brand" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 18V2h16M94 2h16v16M110 114v16H94M18 130H2v-16" />
+      </svg>
+      {/* the edge of the edit, with the wand on it */}
+      <div className="edit-sweep absolute inset-1.5">
+        <span className="absolute inset-y-0 left-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_6px_rgb(0_0_0/0.45)]" />
+        <span className="absolute left-0 top-[68%] flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-brand-ink shadow-md ring-2 ring-white">
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M5 19L14.5 9.5" />
+            <path d="M17 3.5v3M17 10v3M12.2 8.2h0M20 8.2h1.5M19.8 5.2l.8-.8M19.8 11.2l.8.8" strokeWidth="1.8" />
+          </svg>
+        </span>
+      </div>
+      <svg viewBox="0 0 112 132" className="absolute inset-0 size-full overflow-visible" fill="#FFC94D">
+        {[
+          [106, 26, 1.25, 0],
+          [12, 40, 0.85, 0.12],
+          [92, 10, 0.7, 0.24],
+        ].map(([x, y, k, delay]) => (
+          <g key={x} transform={`translate(${x} ${y}) scale(${k})`}>
+            <path d={sparkle} className="edit-sparkle" style={{ animationDelay: `${delay}s` }} />
+          </g>
+        ))}
+      </svg>
+    </div>
   );
 }
 

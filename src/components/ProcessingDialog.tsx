@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Printer } from './Art';
+import { EditingPhoto } from './Art';
 
 interface Props {
   /** The real stage reached, 0..1. */
@@ -16,7 +16,7 @@ interface Props {
 }
 
 /**
- * "Printing" popup with a % counter. The counter eases towards `target` and creeps slowly
+ * Photo editing popup with a % counter. The counter eases towards `target` and creeps slowly
  * while a stage is running.
  */
 export default function ProcessingDialog({ target, seconds, hint, download = null, downloadHint, onCancel }: Props) {
@@ -63,7 +63,7 @@ export default function ProcessingDialog({ target, seconds, hint, download = nul
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6 backdrop-blur-sm" onKeyDown={onKeyDown}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="proc-title" aria-describedby="proc-hint" className="flex w-full max-w-[300px] flex-col items-center gap-2 rounded-3xl bg-bg px-6 pb-7 pt-8 text-center shadow-2xl">
-        <Printer />
+        <EditingPhoto />
         <p id="proc-title" className="m-0 mt-2 text-lg font-semibold tabular-nums" aria-live="polite">
           {t.processing(pct)}
         </p>

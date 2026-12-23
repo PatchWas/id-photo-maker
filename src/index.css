@@ -115,12 +115,25 @@ input[type='range'] { accent-color: var(--color-brand); height: 28px; }
 }
 
 /* Redesign helpers */
-@keyframes print-out {
-  0% { transform: translateY(30px); }
-  70% { transform: translateY(0); }
-  100% { transform: translateY(0); }
+/* Processing popup: a wand sweeps over a portrait and back (without motion it rests halfway) */
+@keyframes edit-reveal {
+  0%, 6% { clip-path: inset(0 100% 0 0); }
+  42%, 64% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 100% 0 0); }
 }
-.animate-print { animation: print-out 1.6s ease-in-out infinite alternate; }
+@keyframes edit-sweep {
+  0%, 6% { transform: translateX(0); }
+  42%, 64% { transform: translateX(100%); }
+  100% { transform: translateX(0); }
+}
+@keyframes edit-sparkle {
+  0%, 38% { transform: scale(0) rotate(-45deg); }
+  48% { transform: scale(1) rotate(0deg); }
+  62%, 100% { transform: scale(0) rotate(45deg); }
+}
+.edit-reveal { clip-path: inset(0 50% 0 0); animation: edit-reveal 3.4s ease-in-out infinite; }
+.edit-sweep { transform: translateX(50%); animation: edit-sweep 3.4s ease-in-out infinite; }
+.edit-sparkle { animation: edit-sparkle 3.4s ease-in-out infinite; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .hero-bg {
