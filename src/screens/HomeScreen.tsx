@@ -150,7 +150,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
 function Quick({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
     <button className="group flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center text-sm" onClick={onClick}>
-      <span className="frost grid size-13 place-items-center rounded-full text-ink transition-colors group-hover:bg-tint-hover">{icon}</span>
+      <span className="lit frost grid size-13 place-items-center rounded-full text-ink transition-colors group-hover:bg-tint-hover">{icon}</span>
       <span className="leading-tight">{label}</span>
     </button>
   );

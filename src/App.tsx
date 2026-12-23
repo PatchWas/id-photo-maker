@@ -21,6 +21,7 @@ import BottomSheet from './components/BottomSheet';
 import PhotoExamples from './components/PhotoExamples';
 import ProcessingDialog from './components/ProcessingDialog';
 import Camera from './components/Camera';
+import { startGlassTouch } from './lib/glassTouch';
 import { useThemeSync } from './components/ThemeToggle';
 
 export type Patch = Partial<AppState> | ((s: AppState) => Partial<AppState>);
@@ -77,6 +78,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useThemeSync();
+  useEffect(startGlassTouch, []);
 
   const toggleLang = () => {
     const next: Lang = lang === 'th' ? 'en' : 'th';

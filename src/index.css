@@ -60,7 +60,7 @@
   --color-focus: light-dark(#0b3a8c, #a8c8ff);
   --color-accent: light-dark(#d9362b, #ff7a6e);
   --color-ok: light-dark(#0e6a3a, #4cc98a);
-  --color-warn: light-dark(#835000, #f0b34a);
+  --color-warn: light-dark(#7d4c00, #f0b34a);
   /* drop shadows: stronger in dark mode, where a faint shadow disappears */
   --color-shadow: light-dark(rgb(15 23 42 / 0.08), rgb(0 0 0 / 0.45));
   --color-shadow-strong: light-dark(rgb(15 23 42 / 0.16), rgb(0 0 0 / 0.6));
@@ -84,6 +84,11 @@
     inset 0 0 8px light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.05)),
     0 0 0 0.5px light-dark(rgb(30 50 90 / 0.14), rgb(0 0 0 / 0.5));
   --glass-drop: 0 6px 20px light-dark(rgb(25 45 90 / 0.13), rgb(0 0 0 / 0.38));
+  /* light from the pointer: white in the middle, blue around it so it also shows on white glass */
+  --glow-core: light-dark(rgb(255 255 255 / 0.95), rgb(170 200 255 / 0.17));
+  --glow-halo: light-dark(rgb(85 160 255 / 0.3), rgb(125 170 255 / 0.13));
+  --glow-rim: light-dark(rgb(60 140 255 / 0.75), rgb(255 255 255 / 0.9));
+  --glow-out: light-dark(rgb(70 145 255 / 0.28), rgb(110 160 255 / 0.3));
   --spring: cubic-bezier(0.3, 1.35, 0.5, 1);
   --ambient:
     radial-gradient(60vmax 50vmax at 0% 0%, light-dark(rgb(120 175 255 / 0.55), rgb(40 95 215 / 0.42)), transparent 70%),
@@ -118,13 +123,41 @@ label:has(> input[type='checkbox']), label:has(input[type='color']) {
 }
 button, summary, [role='button'] {
   -webkit-tap-highlight-color: transparent;
-  transition-property: background-color, border-color, box-shadow, transform, color, opacity;
-  transition-duration: 150ms;
-  transition-timing-function: ease-in-out;
+  transition: background-color 150ms ease-in-out, border-color 150ms ease-in-out, box-shadow 150ms ease-in-out, color 150ms ease-in-out,
+    opacity 150ms ease-in-out, scale 450ms var(--spring), translate 450ms var(--spring);
 }
-button:not(:disabled, [aria-disabled='true']):active, summary:active { transform: scale(0.98); }
-/* Glass swells a little under a finger */
-button.glass:not(:disabled, [aria-disabled='true']):active { transform: scale(1.06); transition-timing-function: var(--spring); }
+/* While held, a button follows the finger closely; let go, it springs back */
+[data-pressed] { transition-duration: 150ms, 150ms, 150ms, 150ms, 150ms, 120ms, 120ms; }
+
+/*
+ * Lit glass: lib/glassTouch.ts sets --lit (brightness), --gx/--gy (pointer inside the button), --rx/--ry (side it is on)
+ * and the stretch of a pressed button. In the base layer, so a utility such as `absolute` still wins.
+ */
+@layer base {
+  button, summary, label.glass, .lit {
+    position: relative;
+    isolation: isolate;
+  }
+  button, summary { scale: var(--sx, 1) var(--sy, 1); translate: var(--tx, 0) var(--ty, 0); }
+  :is(button:not(:has(> .lit)), summary, label.glass, .lit)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: var(--lit, 0);
+    background: radial-gradient(circle 90px at var(--gx, 50%) var(--gy, 50%), var(--glow-core), var(--glow-halo) 45%, transparent);
+    box-shadow:
+      inset calc(var(--rx, 0) * -2px) calc(var(--ry, 0) * -2px) 2px -0.5px var(--glow-rim),
+      0 0 16px var(--glow-out);
+    transition: opacity 450ms ease-out;
+  }
+  /* .lit: the round or picture part of a button with a caption. Only that part glows, over its picture. */
+  .lit { --glow-core: rgb(255 255 255 / 0.4); }
+  .lit::after { z-index: auto; }
+  [style*='--lit']::after { transition-duration: 120ms; }
+}
 button:disabled, button[aria-disabled='true'] { cursor: not-allowed; opacity: 0.5; transform: none; }
 input, select, button { font: inherit; }
 input { accent-color: var(--color-brand); }
@@ -180,6 +213,11 @@ input { accent-color: var(--color-brand); }
   }
 
   /* Tinted glass: the fill stays solid so its label keeps full contrast */
+  .btn-primary, .chip:is([aria-pressed='true'], [aria-checked='true']), .bg-brand {
+    --glow-core: rgb(255 255 255 / 0.15);
+    --glow-halo: rgb(255 255 255 / 0.07);
+    --glow-rim: rgb(255 255 255 / 0.95);
+  }
   .btn-primary {
     @apply btn bg-brand text-brand-ink hover:bg-brand-hover active:bg-brand-press;
     box-shadow:
@@ -204,10 +242,14 @@ input { accent-color: var(--color-brand); }
     inset: 4px auto 4px 0;
     z-index: -1;
     border-radius: 999px;
-    background: var(--glass-sheen), light-dark(rgb(255 255 255 / 0.82), rgb(95 120 175 / 0.32));
+    background: var(--glass-sheen) light-dark(rgb(255 255 255 / 0.82), rgb(95 120 175 / 0.32));
     box-shadow: var(--glass-rim), 0 2px 8px var(--color-shadow-strong);
-    transition: transform 380ms var(--spring), width 380ms var(--spring);
+    transition: transform 380ms var(--spring), width 380ms var(--spring), scale 380ms var(--spring), background-color 200ms;
   }
+  /* Dragged by a swipe, or held: the pill lifts and turns clearer */
+  .seg-thumb[data-drag] { transition-duration: 90ms, 200ms, 200ms, 200ms; }
+  :active > .seg-thumb { scale: 1.06 1.14; }
+  .seg-thumb[data-drag] { background-color: light-dark(rgb(255 255 255 / 0.6), rgb(150 180 240 / 0.4)); }
   .label { @apply text-sm font-medium text-muted; }
 }
 
@@ -223,9 +265,12 @@ input { accent-color: var(--color-brand); }
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 24'%3E%3Crect width='32' height='24' rx='12' fill='white'/%3E%3C/svg%3E") no-repeat 3px 50% / 32px 24px var(--switch-off);
     --switch-off: light-dark(#7f8aa1, #5d6a86);
     box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.2);
-    transition: background-position 300ms var(--spring), background-color 200ms;
+    transition: background-position 300ms var(--spring), background-color 200ms, box-shadow 200ms;
   }
   input[role='switch']:checked { background-color: var(--color-brand); background-position-x: calc(100% - 3px); }
+  input[role='switch'], input[type='range']::-webkit-slider-thumb { --glow: 0 0 0 5px var(--glow-halo), 0 0 18px var(--glow-out); }
+  @media (hover: hover) { input[role='switch']:hover:not(:disabled) { box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.2), var(--glow); } }
+  input[role='switch']:active:not(:disabled) { box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.2), var(--glow); }
   input[role='switch']:disabled { opacity: 0.5; }
 
   /* --fill: how far along the value is (see rangeFill) */
@@ -255,7 +300,8 @@ input { accent-color: var(--color-brand); }
     box-shadow: 0 0 0 0.5px rgb(20 35 70 / 0.25), 0 3px 10px rgb(20 35 70 / 0.3);
   }
   /* While dragged, the thumb turns to clear glass over the track */
-  input[type='range']:active:not(:disabled)::-webkit-slider-thumb { transform: scale(1.2); background: rgb(255 255 255 / 0.55); }
+  input[type='range']:active:not(:disabled)::-webkit-slider-thumb { transform: scale(1.2); background: rgb(255 255 255 / 0.55); box-shadow: 0 0 0 0.5px rgb(20 35 70 / 0.25), var(--glow); }
+  @media (hover: hover) { input[type='range']:hover:not(:disabled, :active)::-webkit-slider-thumb { box-shadow: 0 0 0 0.5px rgb(20 35 70 / 0.25), var(--glow); } }
 }
 
 /* People who ask their device for less transparency or more contrast get solid surfaces */

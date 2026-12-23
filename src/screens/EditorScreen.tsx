@@ -696,7 +696,7 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
           className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs"
           onClick={() => setBg({ mode: 'keep' })}
         >
-          <span className={`flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line transition-shadow duration-150 ease-in-out ${bg.mode === 'keep' ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`}>
+          <span className={`lit flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line transition-shadow duration-150 ease-in-out ${bg.mode === 'keep' ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`}>
             <svg viewBox="0 0 24 24" className="size-5 text-muted" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
               <circle cx="12" cy="12" r="8" />
               <path d="M6.5 17.5l11-11" />
@@ -708,13 +708,13 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
           const on = bg.mode === 'replace' && bg.color.toUpperCase() === c;
           return (
             <button key={c} role="radio" aria-checked={on} aria-label={c} title={c} className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs text-muted" onClick={() => choose(c)}>
-              <span className={`block size-12 rounded-full border border-line transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
+              <span className={`lit block size-12 rounded-full border border-line transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
               <span aria-hidden="true">{c === p.default_background.toUpperCase() ? '★' : '\u00a0'}</span>
             </button>
           );
         })}
         <label className="group flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-xl text-xs has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-focus">
-          <span className="relative block size-12 overflow-hidden rounded-full border border-line transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+          <span className="lit relative block size-12 overflow-hidden rounded-full border border-line transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
             <input id="bg-custom" type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={bg.color.length === 7 ? bg.color : '#ffffff'} onChange={(e) => choose(e.target.value.toUpperCase())} />
           </span>
           {t.bgCustom}
@@ -977,7 +977,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
   const usable = (id: OutfitId) => !isAiOutfit(id) || cloudOn || (onDevice(id) && aiOk);
   const option = (id: OutfitId) => (
     <button key={id} role="radio" aria-checked={o.id === id} className={`group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs ${usable(id) ? '' : 'opacity-45'}`} onClick={() => pick(id)}>
-      <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
+      <span className={`lit block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
         <OutfitThumb id={id} />
       </span>
       {isAiOutfit(id) && <span className="absolute top-1 right-2 rounded-md bg-brand px-1 text-[10px] font-bold text-brand-ink">AI</span>}
