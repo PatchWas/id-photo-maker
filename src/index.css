@@ -2,6 +2,12 @@
 
 /* Screens at least as wide as they are tall (desktop, tablet or phone in landscape) */
 @custom-variant wide (@media (min-width: 640px) and (min-aspect-ratio: 1/1));
+/* A phone in either orientation: touch screen with a short side under a tablet's. A small PC window doesn't match. */
+@custom-variant phone {
+  @media ((pointer: coarse) and (max-width: 639px)) or ((pointer: coarse) and (max-height: 500px)) {
+    @slot;
+  }
+}
 
 /* `dark:` follows the theme on <html> (set before first paint by index.html), not only the OS setting */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
