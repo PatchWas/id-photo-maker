@@ -1,6 +1,6 @@
 // The app's own illustrations and icons (plain SVG), plus the realistic example photos.
 // The photos are AI-generated pictures of a fictional person (not a real individual).
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import heroAfter from '../assets/examples/hero-after.webp';
 import heroBefore from '../assets/examples/hero-before.webp';
 import tile1inch from '../assets/examples/tile-1inch.webp';
@@ -320,14 +320,42 @@ export const Icon = {
   ),
 };
 
-/** App mark used in the hero. */
+/** App mark in the header: a face framed by camera corners on a glassy blue tile. Same colours in light and dark mode. */
 export function AppMark() {
+  const id = useId();
+  const tile = `${id}-tile`;
+  const rim = `${id}-rim`;
+  const face = `${id}-face`;
   return (
-    <svg width="28" height="28" viewBox="0 0 34 34" aria-hidden="true">
-      <rect x="4" y="2" width="26" height="30" rx="5" fill="var(--color-brand)" />
-      <rect x="7.5" y="5.5" width="19" height="23" rx="2.5" fill="#DCE8FF" />
-      <circle cx="17" cy="14" r="4.6" fill="var(--color-brand)" />
-      <path d="M9 28.5c1.4-5.4 4.6-7.4 8-7.4s6.6 2 8 7.4z" fill="var(--color-brand)" />
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id={tile} x1="5" y1="0" x2="27" y2="32" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#5AB0FF" />
+          <stop offset="0.5" stopColor="#2F6BF0" />
+          <stop offset="1" stopColor="#5A3FE0" />
+        </linearGradient>
+        <linearGradient id={rim} x1="16" y1="0" x2="16" y2="32" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFF" stopOpacity="0.7" />
+          <stop offset="0.4" stopColor="#FFF" stopOpacity="0.06" />
+          <stop offset="1" stopColor="#FFF" stopOpacity="0.25" />
+        </linearGradient>
+        <linearGradient id={face} x1="16" y1="8" x2="16" y2="24" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFF" />
+          <stop offset="1" stopColor="#D6E4FF" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9.5" fill={`url(#${tile})`} />
+      <rect x="0.4" y="0.4" width="31.2" height="31.2" rx="9.1" fill="none" stroke={`url(#${rim})`} strokeWidth="0.8" />
+      <path
+        d="M6 11V9.5a3.5 3.5 0 0 1 3.5-3.5H11M21 6h1.5a3.5 3.5 0 0 1 3.5 3.5V11M26 21v1.5a3.5 3.5 0 0 1-3.5 3.5H21M11 26H9.5a3.5 3.5 0 0 1-3.5-3.5V21"
+        fill="none"
+        stroke="#FFF"
+        strokeOpacity="0.85"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <circle cx="16" cy="12.8" r="3.9" fill={`url(#${face})`} />
+      <path d="M9.4 22.3c.5-3.2 3.2-4.5 6.6-4.5s6.1 1.3 6.6 4.5c.1.6-.3 1-.9 1H10.3c-.6 0-1-.4-.9-1Z" fill={`url(#${face})`} />
     </svg>
   );
 }
