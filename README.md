@@ -50,10 +50,18 @@ manual markers if the host blocks them.
 ### Optional cloud outfit
 
 The Outfit tab can offer **Better quality (cloud)**, which runs FLUX.2 [klein] 4B on Cloudflare
-Workers AI through a small Worker in `cloud/outfit-worker/`. It is the one feature that sends a
+Workers AI through a small Worker in `cloud/outfit-worker/`. It sends a
 photo off the device, so it is off unless the site is built with the `VITE_CLOUD_OUTFIT_URL`
 repository variable, and it asks the user before the first upload. Setup and costs:
 [cloud/outfit-worker/README.md](cloud/outfit-worker/README.md).
+
+### Optional AI enhance
+
+The Retouch tab can offer **AI enhance (cloud)**, which makes a soft photo clearer with SeedVR2 3B
+on a free Hugging Face ZeroGPU Space (`cloud/enhance-space/`). It also sends a photo off the
+device: it shows only when the site is built with the `VITE_CLOUD_ENHANCE_URL` repository
+variable, is off by default, asks before the first upload, and is not offered for sizes that
+refuse edited photos. Setup: [cloud/enhance-space/README.md](cloud/enhance-space/README.md).
 
 ## Light and dark theme
 

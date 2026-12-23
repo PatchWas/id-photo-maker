@@ -35,6 +35,8 @@ jobs:
           # Optional cloud outfit (cloud/outfit-worker/README.md). Unset = feature hidden.
           VITE_CLOUD_OUTFIT_URL: ${{ vars.VITE_CLOUD_OUTFIT_URL }}
           VITE_TURNSTILE_SITEKEY: ${{ vars.VITE_TURNSTILE_SITEKEY }}
+          # Optional AI enhance (cloud/enhance-space/README.md). Unset = feature hidden.
+          VITE_CLOUD_ENHANCE_URL: ${{ vars.VITE_CLOUD_ENHANCE_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

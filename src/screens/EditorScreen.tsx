@@ -16,6 +16,8 @@ import { studioLightAvailable } from '../lib/studioLight';
 import type { LitImages, StudioLightRun } from '../lib/useStudioLight';
 import { plainWallMask } from '../lib/upload';
 import { BLUR } from '../lib/enhance';
+import { aiEnhanceConfigured, enhanceConsent, giveEnhanceConsent } from '../lib/aiEnhance';
+import type { AiEnhanceRun } from '../lib/useAiEnhance';
 import Stage, { useStats } from '../components/Stage';
 import ScrollRow from '../components/ScrollRow';
 import MarkerEditor from '../components/MarkerEditor';
@@ -39,6 +41,8 @@ interface Props {
   aiOutfit: AiOutfitRun;
   /** Studio light run and the relit images (when it is on). */
   studioLight: { run: StudioLightRun; lit: LitImages };
+  /** AI enhance run (cloud, optional). */
+  aiEnhance: AiEnhanceRun;
   onBack: () => void;
   onPickPreset: (p: Preset) => void;
   onOpenAll: (custom: boolean) => void;
@@ -64,7 +68,7 @@ const INCH_IDS = ['th-1in', 'th-1_5in', 'th-2in'];
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, onBack, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, aiEnhance, onBack, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -273,7 +277,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           ) : tab === 'background' ? (
             <BackgroundPanel state={state} set={set} />
           ) : tab === 'retouch' ? (
-            <RetouchPanel state={state} set={set} editsNo={editsNo} light={studioLight.run} />
+            <RetouchPanel state={state} set={set} editsNo={editsNo} light={studioLight.run} aiEnhance={aiEnhance} />
           ) : (
             <OutfitPanel state={state} set={set} editsNo={editsNo} run={aiOutfit} />
           )}
@@ -661,7 +665,7 @@ function EdgePanel({ state, set }: { state: AppState; set: (p: Patch) => void })
   );
 }
 
-function RetouchPanel({ state, set, editsNo, light }: { state: AppState; set: (p: Patch) => void; editsNo: boolean; light: StudioLightRun }) {
+function RetouchPanel({ state, set, editsNo, light, aiEnhance }: { state: AppState; set: (p: Patch) => void; editsNo: boolean; light: StudioLightRun; aiEnhance: AiEnhanceRun }) {
   const a = state.adjust;
   const setA = (patch: Partial<AppState['adjust']>) => set((s) => ({ adjust: { ...s.adjust, ...patch } }));
   return (
@@ -670,6 +674,12 @@ function RetouchPanel({ state, set, editsNo, light }: { state: AppState; set: (p
       <hr className="m-0 border-line" />
       <OptionalTag />
       {editsNo && <Notice tone="danger">{t.bgEditWarning}</Notice>}
+      {aiEnhanceConfigured() && (
+        <>
+          <AiEnhanceBlock state={state} editsNo={editsNo} run={aiEnhance} />
+          <hr className="m-0 border-line" />
+        </>
+      )}
       <StudioLightBlock state={state} set={set} run={light} />
       <hr className="m-0 border-line" />
       <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
@@ -685,6 +695,59 @@ function RetouchPanel({ state, set, editsNo, light }: { state: AppState; set: (p
       <button className="btn-ghost min-h-10 rounded-full" onClick={() => setA({ enabled: false, brightness: 0, contrast: 0, smooth: 0 })}>
         {t.reset}
       </button>
+    </div>
+  );
+}
+
+/** AI enhance: a clearer copy of the photo from the Hugging Face Space. Off by default; asks before the first upload. */
+function AiEnhanceBlock({ state, editsNo, run }: { state: AppState; editsNo: boolean; run: AiEnhanceRun }) {
+  const [asking, setAsking] = useState(false);
+  const { on } = state.aiEnhance;
+  const working = run.status === 'working';
+  const failed = typeof run.status === 'object' ? run.status.error : null;
+  const change = (next: boolean) => (next && !state.aiEnhance.result && !enhanceConsent() ? setAsking(true) : run.toggle(next));
+  const status = editsNo ? t.aiEnhanceNoEdits : working ? t.aiEnhanceWorking : failed ? t.aiEnhanceErrors[failed] : on ? t.aiEnhanceCheck : null;
+  return (
+    <div className="flex flex-col gap-3">
+      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+        <span className="flex flex-col">
+          {t.aiEnhanceEnable}
+          <span className="text-xs font-normal text-muted">{t.aiEnhanceIntro}</span>
+        </span>
+        <input id="ai-enhance-on" type="checkbox" role="switch" className="size-5" checked={on || working} disabled={editsNo} onChange={(e) => change(e.target.checked)} />
+      </label>
+      {status && (
+        <p className={`m-0 text-sm ${failed && !editsNo ? 'text-warn' : 'text-muted'}`} role="status">
+          {status}
+        </p>
+      )}
+      {asking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="enhance-title" aria-describedby="enhance-body" className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-bg p-6 shadow-2xl">
+            <h2 id="enhance-title" className="m-0 text-lg font-bold">
+              {t.outfitCloudConsentTitle}
+            </h2>
+            <p id="enhance-body" className="m-0 text-sm text-muted">
+              {t.aiEnhanceConsentBody}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => setAsking(false)} autoFocus>
+                {t.aiEnhanceCancel}
+              </button>
+              <button
+                className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-ink"
+                onClick={() => {
+                  giveEnhanceConsent();
+                  setAsking(false);
+                  run.toggle(true);
+                }}
+              >
+                {t.outfitCloudAgree}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

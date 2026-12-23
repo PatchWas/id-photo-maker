@@ -3,6 +3,7 @@ import type { Framing, Markers } from './lib/geometry';
 import type { Mask } from './lib/mask';
 import type { Adjust } from './lib/render';
 import type { FaceQuality } from './lib/faceQuality';
+import type { Enhanced } from './lib/aiEnhance';
 import { initialOutfit, type OutfitState } from './lib/outfit';
 
 export type AiStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
@@ -37,6 +38,14 @@ export interface LightState {
   strength: number; // 0..100
 }
 
+export interface AiEnhanceState {
+  /** The enhanced photo is shown (it is then `photo.src`). */
+  on: boolean;
+  result: Enhanced | null;
+  /** The uploaded working photo and its sharpening, to go back to. */
+  base: { src: HTMLCanvasElement; score: number | null; sharpen: boolean } | null;
+}
+
 export interface AppState {
   preset: Preset | null;
   photo: Photo | null;
@@ -50,6 +59,8 @@ export interface AppState {
   touch: Float32Array | null;
   adjust: Adjust;
   enhance: EnhanceState;
+  /** AI enhance (optional, cloud, not for official documents). */
+  aiEnhance: AiEnhanceState;
   outfit: OutfitState;
   /** Studio light (optional, not for official documents): evens out the light on the person. */
   light: LightState;
@@ -60,6 +71,8 @@ export interface AppState {
 }
 
 export const initialAdjust: Adjust = { enabled: false, brightness: 0, contrast: 0, smooth: 0 };
+
+export const initialAiEnhance: AiEnhanceState = { on: false, result: null, base: null };
 
 export const initialState: AppState = {
   preset: null,
@@ -72,6 +85,7 @@ export const initialState: AppState = {
   touch: null,
   adjust: initialAdjust,
   enhance: { on: false, amount: 0, score: null },
+  aiEnhance: initialAiEnhance,
   outfit: initialOutfit,
   light: { on: false, strength: 60 },
   ai: 'idle',

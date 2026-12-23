@@ -6,6 +6,7 @@ import { AppMark, HeroArt, Icon, Person, Photo, PHOTOS } from '../components/Art
 import Notice from '../components/Notice';
 import ThemeToggle from '../components/ThemeToggle';
 import { cloudOutfitConfigured } from '../lib/cloudOutfit';
+import { aiEnhanceConfigured } from '../lib/aiEnhance';
 
 export type { AllFilter };
 
@@ -135,7 +136,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
           <Notice>{t.disclaimer}</Notice>
         </div>
         <p className="m-0 flex items-center justify-center gap-2 text-center text-sm text-muted wide:col-span-2">
-          <Icon.lock /> {cloudOutfitConfigured() ? t.privacyCloud : t.privacy}
+          <Icon.lock /> {cloudOutfitConfigured() || aiEnhanceConfigured() ? t.privacyCloud : t.privacy}
         </p>
       </main>
     </div>
@@ -155,7 +156,7 @@ function Quick({ icon, label, onClick }: { icon: React.ReactNode; label: string;
 function Hero() {
   const [i, setI] = useState(0);
   const paused = useRef(false);
-  const slides = cloudOutfitConfigured() ? t.heroSlides.map((sl, i) => (i === 1 ? { ...sl, sub: t.heroPrivateSubCloud } : sl)) : t.heroSlides;
+  const slides = cloudOutfitConfigured() || aiEnhanceConfigured() ? t.heroSlides.map((sl, i) => (i === 1 ? { ...sl, sub: t.heroPrivateSubCloud } : sl)) : t.heroSlides;
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const id = setInterval(() => !paused.current && setI((n) => (n + 1) % slides.length), 5000);
