@@ -45,6 +45,8 @@ export const th: Strings = {
   takePhoto: 'ถ่ายรูป',
   cameraUnavailable: 'ใช้กล้องในหน้านี้ไม่ได้ บนมือถือ กด “เลือกรูป” แล้วเลือกถ่ายรูปด้วยกล้องได้',
   capture: 'ถ่าย',
+  switchCamera: 'สลับกล้องหน้า/กล้องหลัง',
+  switchCameraFailed: 'เปิดกล้องอีกตัวไม่ได้ จึงกลับมาใช้กล้องเดิม',
   cancel: 'ยกเลิก',
   tipsTitle: 'เพื่อผลลัพธ์ที่ดีที่สุด',
   tips: [

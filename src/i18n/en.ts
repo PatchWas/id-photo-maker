@@ -47,6 +47,8 @@ export const en = {
   cameraUnavailable:
     'The live camera is not available here. On a phone, "Choose a photo" lets you take one with your camera.',
   capture: 'Capture',
+  switchCamera: 'Switch between front and rear camera',
+  switchCameraFailed: 'The other camera could not be opened, so we went back to this one.',
   cancel: 'Cancel',
   tipsTitle: 'For the best result',
   tips: [
