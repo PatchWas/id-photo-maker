@@ -9,7 +9,7 @@ const tones: Record<Tone, string> = {
 
 export default function Notice({ tone = 'info', children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
   return (
-    <div role={tone === 'info' ? 'note' : 'alert'} className={`rounded-xl border px-4 py-3 text-[15px] leading-snug ${tones[tone]}`}>
+    <div role={tone === 'info' ? 'note' : 'alert'} className={`rounded-2xl border px-4 py-3 text-[15px] leading-snug ${tones[tone]}`}>
       {title && <p className="m-0 mb-1 font-semibold">{title}</p>}
       <div className="m-0">{children}</div>
     </div>

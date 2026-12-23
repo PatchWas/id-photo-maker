@@ -31,7 +31,7 @@ interface Drag {
 const Slide = memo(function Slide({ slide, at }: { slide: HeroSlide; at: number }) {
   return (
     <div
-      className="absolute inset-0 grid grid-cols-[1.1fr_1fr] items-center gap-2 px-4 pb-12 wide:grid-cols-[1.4fr_1fr] wide:gap-10 wide:px-8 wide:pb-8"
+      className="absolute inset-0 grid grid-cols-[1.1fr_1fr] items-center gap-2 px-4 pb-8 wide:grid-cols-[1.4fr_1fr] wide:gap-10 wide:px-8 wide:pb-8"
       style={{ transform: `translateX(${at * 100}%)` }}
     >
       <div className="flex flex-col gap-1.5">
@@ -105,7 +105,7 @@ export default function HeroCarousel({ slides }: { slides: readonly HeroSlide[] 
 
   return (
     <div
-      className={`relative -mx-4 h-60 touch-pan-y select-none overflow-x-clip wide:-mx-8 wide:h-72 [@media(max-height:560px)]:h-52 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+      className={`relative -mx-4 h-56 touch-pan-y select-none overflow-x-clip wide:-mx-8 wide:h-72 [@media(max-height:560px)]:h-52 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
       role="group"
       aria-roledescription="carousel"
       aria-label={t.heroLabel}
@@ -138,7 +138,7 @@ export default function HeroCarousel({ slides }: { slides: readonly HeroSlide[] 
           <Slide key={pos + n} at={pos + n} slide={slides[wrapIndex(pos + n, count)]} />
         ))}
       </div>
-      <div className="absolute bottom-7 left-1/2 flex -translate-x-1/2 gap-1.5 wide:bottom-9">
+      <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 gap-1.5 wide:bottom-2">
         {slides.map((_, n) => (
           <button key={n} className="group flex h-6 items-center rounded-full px-0.5" aria-label={t.heroDot(n + 1)} aria-current={n === current} onClick={() => setPos((p) => p + n - wrapIndex(p, count))}>
             <span className={`block h-1.5 rounded-full transition-all ${n === current ? 'w-5 bg-tint-ink' : 'w-1.5 bg-tint-ink/35 group-hover:bg-tint-ink/70'}`} />

@@ -71,26 +71,26 @@ export default function BottomSheet({ open, onClose, title, hideTitle, children,
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center">
-      <div className={`absolute inset-0 bg-black/45 transition-opacity duration-250 ${shown ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} aria-hidden="true" />
+    <div className="fixed inset-0 z-40 flex items-end justify-center overflow-hidden p-2">
+      <div className={`absolute inset-0 bg-black/30 transition-opacity duration-250 ${shown ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-[28px] bg-bg shadow-2xl outline-none transition-transform duration-250 ease-out"
-        style={{ transform: shown ? `translateY(${drag}px)` : 'translateY(100%)', transitionDuration: drag ? '0ms' : undefined }}
+        className="glass-thick flex max-h-[92dvh] w-full max-w-xl flex-col rounded-[36px] outline-none transition-transform duration-250 ease-out"
+        style={{ transform: shown ? `translateY(${drag}px)` : 'translateY(calc(100% + 60px))', transitionDuration: drag ? '0ms' : undefined }}
       >
         <div className="flex cursor-grab touch-none justify-center pb-1 pt-3 active:cursor-grabbing" {...handle}>
           <button className="flex h-8 w-16 items-center justify-center rounded-full hover:bg-panel" onClick={onClose} aria-label={`${t.close} (${t.dragToClose})`}>
             <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true">
-              <path d="M3 3l14 6 14-6" fill="none" stroke="var(--color-line)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M3 3l14 6 14-6" fill="none" stroke="var(--color-muted)" opacity="0.6" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         </div>
         <h2 className={hideTitle ? 'sr-only' : 'm-0 px-6 pb-3 text-center text-xl font-semibold'}>{title}</h2>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-1 [mask-image:linear-gradient(black_calc(100%-24px),transparent)]">{children}</div>
         {footer && <div className="px-5 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>{footer}</div>}
       </div>
     </div>

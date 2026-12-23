@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 import { sharpenAmount, type AppState } from '../state';
+import { lens } from '../lib/liquidGlass';
+import { rangeFill } from '../lib/rangeFill';
+import GlassThumb from '../components/GlassThumb';
 import type { Patch } from '../App';
 import { nudge, zoom, type Spec } from '../lib/geometry';
 import { FALLBACK_HEAD_PCT, PRESETS, isDoNotCrop, presetLabel, presetNotes, presetShortLabel, type Preset } from '../lib/presets';
@@ -192,21 +196,22 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const editsNo = p.digital_edits_allowed === 'no';
 
   return (
-    <div className="flex h-dvh w-full flex-col bg-panel wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,440px)] wide:grid-rows-[auto_minmax(0,1fr)]">
+    <div className="flex h-dvh w-full flex-col wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,440px)] wide:grid-rows-[auto_minmax(0,1fr)]">
       {/* Top bar */}
       <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] wide:col-span-2 wide:flex-row wide:flex-wrap wide:items-center wide:gap-3 wide:pb-1">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 wide:order-1 wide:basis-full [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:basis-auto [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:gap-3">
-          <button className="inline-flex size-11 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint" onClick={onBack} aria-label={t.back}>
+          <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" onClick={onBack} aria-label={t.back}>
             <Icon.back />
           </button>
-          <div className="flex rounded-full bg-track p-1" role="radiogroup" aria-label={t.modeLabel}>
+          <div className="seg" role="radiogroup" aria-label={t.modeLabel}>
+            <GlassThumb index={view === 'photo' ? 0 : 1} />
             {(['photo', 'layout'] as const).map((v) => (
               <button
                 key={v}
                 role="radio"
                 aria-checked={view === v}
                 disabled={v === 'layout' && doNotCrop}
-                className={`min-h-9 rounded-full px-4 text-sm disabled:opacity-40 ${view === v ? 'bg-bg font-semibold text-brand shadow-sm' : 'text-muted hover:bg-bg/60 hover:text-ink'}`}
+                className={`min-h-9 whitespace-nowrap rounded-full px-3 text-sm disabled:opacity-40 min-[420px]:px-4 ${view === v ? 'font-semibold text-tint-ink' : 'text-muted hover:text-ink'}`}
                 onClick={() => setView(v)}
               >
                 {v === 'photo' ? t.modePhoto : t.modeLayout}
@@ -214,7 +219,8 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
             ))}
           </div>
           <button
-            className={`justify-self-end rounded-full px-4 py-2 text-sm font-medium shadow-sm select-none ${original ? 'bg-ink text-bg' : 'bg-bg hover:bg-tint'}`}
+            ref={lens}
+            className={`glass min-h-11 justify-self-end rounded-full px-4 text-sm font-medium select-none ${original ? 'text-tint-ink' : ''}`}
             aria-pressed={original}
             title={t.compareHint}
             onPointerDown={() => setOriginal(true)}
@@ -228,7 +234,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           </button>
         </div>
         {/* Spec bar */}
-        <button className="flex items-center gap-2 rounded-2xl bg-tint/70 px-4 py-2.5 text-left hover:bg-tint wide:order-2 wide:min-w-0 wide:flex-1" onClick={() => setSpecOpen(true)}>
+        <button className="flex items-center gap-2 frost rounded-3xl px-4 py-2.5 text-left wide:order-2 wide:min-w-0 wide:flex-1" onClick={() => setSpecOpen(true)}>
           <span className="flex flex-1 flex-col">
             <span className="flex items-center gap-1.5 font-semibold text-tint-ink">
               <ShieldIcon className="size-4 shrink-0" />
@@ -287,7 +293,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
         {view === 'photo' ? (
           <div className="flex flex-col items-center gap-1 pt-2">
             <div className="relative z-10 flex flex-wrap justify-center gap-1.5 min-[390px]:gap-2">
-              <button className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full bg-bg px-2.5 text-sm min-[390px]:gap-1.5 min-[390px]:px-3 shadow-sm hover:bg-tint" aria-haspopup="dialog" onClick={() => setPreviewOpen(true)}>
+              <button ref={lens} className="glass inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-sm min-[390px]:gap-1.5 min-[390px]:px-3" aria-haspopup="dialog" onClick={() => setPreviewOpen(true)}>
                 <Icon.eye />
                 {t.resultOpen}
               </button>
@@ -314,8 +320,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
       </div>
 
       {/* Bottom panel. On phones the print layout keeps only print and save: the photo is edited in the single photo view. */}
-      <section className={`flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_var(--color-shadow)] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden wide:rounded-[28px] ${view === 'layout' ? 'phone:wide:self-end' : ''}`} aria-label={t.editorTabs}>
-        <div role="tablist" className={`grid grid-cols-4 px-2 pt-2 ${view === 'layout' ? 'phone:hidden' : ''}`}>
+      <section className={`flex flex-col glass-thick mx-2 mb-2 rounded-[32px] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden ${view === 'layout' ? 'phone:wide:self-end' : ''}`} aria-label={t.editorTabs}>
+        <div role="tablist" className={`seg mx-3 mt-3 ${view === 'layout' ? 'phone:hidden' : ''}`}>
+          <GlassThumb index={TABS.findIndex((x) => x.id === tab)} />
           {TABS.map((x) => (
             <button
               key={x.id}
@@ -323,15 +330,14 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
               id={`tab-${x.id}`}
               aria-selected={tab === x.id}
               aria-controls="editor-panel"
-              className={`relative min-h-12 text-[15px] rounded-xl ${tab === x.id ? 'font-semibold text-ink' : 'text-muted hover:bg-panel hover:text-ink'}`}
+              className={`min-h-10 whitespace-nowrap rounded-full text-sm ${tab === x.id ? 'font-semibold text-tint-ink' : 'text-muted hover:text-ink'}`}
               onClick={() => setTab(x.id)}
             >
               {x.label()}
-              {tab === x.id && <span className="absolute bottom-1 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-brand" />}
             </button>
           ))}
         </div>
-        <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1 ${view === 'layout' ? 'phone:hidden' : ''}`}>
+        <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`h-[190px] overflow-y-auto [@media(max-height:700px)]:h-[150px] px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1 ${view === 'layout' ? 'phone:hidden' : ''}`}>
           {doNotCrop && tab !== 'size' ? (
             <Notice tone="warn">{t.doNotCrop}</Notice>
           ) : tab === 'size' ? (
@@ -344,7 +350,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
             <OutfitPanel state={state} set={set} editsNo={editsNo} run={aiOutfit} />
           )}
         </div>
-        <div className={`px-4 pt-2 ${view === 'layout' ? 'phone:pt-4' : ''}`} style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+        <div className={`px-4 pt-2 ${view === 'layout' ? 'phone:pt-4' : ''}`} style={{ paddingBottom: '14px' }}>
           {view === 'layout' ? (
             <>
               <p className="m-0 mb-2 text-center text-xs text-muted" role={printMsg ? 'status' : undefined}>
@@ -413,7 +419,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
         />
       )}
       {markersOpen && (
-        <div role="dialog" aria-modal="true" aria-label={t.markersTitle} className="fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-bg p-4">
+        <div role="dialog" aria-modal="true" aria-label={t.markersTitle} className="fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto ambient p-4">
           <h2 className="m-0 text-xl font-semibold">{t.markersTitle}</h2>
           <p className="m-0 text-muted">{t.markersHelp}</p>
           <div className="mx-auto w-full max-w-xl">
@@ -449,10 +455,13 @@ function PhotoWithRulers({ box, spec, p, children }: { box: { w: number; h: numb
   return (
     <div className="grid" style={{ gridTemplateColumns: `${RULER}px ${w}px ${RULER}px`, gridTemplateRows: `${h}px ${RULER}px` }}>
       <div className="relative mr-1.5 flex items-center justify-center" aria-hidden="true">
-        <span className="absolute inset-y-0 right-1 w-px bg-muted/40" />
+        <span className="absolute inset-y-0 right-1 flex w-px flex-col justify-between">
+          <span className="h-[calc(50%-58px)] bg-muted/40" />
+          <span className="h-[calc(50%-58px)] bg-muted/40" />
+        </span>
         <span className="absolute right-0 top-0 h-px w-2 bg-muted/40" />
         <span className="absolute bottom-0 right-0 h-px w-2 bg-muted/40" />
-        <span className="relative whitespace-nowrap bg-panel py-1 text-[11px] text-muted [writing-mode:vertical-rl] rotate-180">
+        <span className="relative whitespace-nowrap py-1 text-[11px] text-muted [writing-mode:vertical-rl] rotate-180">
           {mm(p.height_mm)}mm / {spec.H}px
         </span>
       </div>
@@ -460,10 +469,13 @@ function PhotoWithRulers({ box, spec, p, children }: { box: { w: number; h: numb
       <span />
       <span />
       <div className="relative mt-1.5 flex justify-center" aria-hidden="true">
-        <span className="absolute inset-x-0 top-1 h-px bg-muted/40" />
+        <span className="absolute inset-x-0 top-1 flex h-px justify-between">
+          <span className="w-[calc(50%-56px)] bg-muted/40" />
+          <span className="w-[calc(50%-56px)] bg-muted/40" />
+        </span>
         <span className="absolute left-0 top-0 h-2 w-px bg-muted/40" />
         <span className="absolute right-0 top-0 h-2 w-px bg-muted/40" />
-        <span className="relative bg-panel px-1 text-[11px] leading-none text-muted">
+        <span className="relative whitespace-nowrap px-1 text-[11px] leading-none text-muted">
           {mm(p.width_mm)}mm / {spec.W}px
         </span>
       </div>
@@ -506,20 +518,21 @@ function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void
   const n = props.copies ?? max;
   const setN = (v: number) => props.setCopies(Math.max(1, Math.min(max, v)) === max ? null : Math.max(1, Math.min(max, v)));
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-2 text-sm">
-      <div className="flex rounded-full bg-track p-1" role="radiogroup" aria-label={t.paper}>
+    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2 pt-2 min-[420px]:gap-x-3 text-sm">
+      <div className="seg" role="radiogroup" aria-label={t.paper}>
+        <GlassThumb index={PAPERS.findIndex((x) => x.id === props.paperId)} />
         {PAPERS.map((x) => (
-          <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-3 ${props.paperId === x.id ? 'bg-bg font-semibold shadow-sm' : 'text-muted hover:bg-bg/60 hover:text-ink'}`} onClick={() => props.setPaperId(x.id)}>
+          <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-2 min-[420px]:px-3 ${props.paperId === x.id ? 'font-semibold text-tint-ink' : 'text-muted hover:text-ink'}`} onClick={() => props.setPaperId(x.id)}>
             {x.id === 'a4' ? 'A4' : '4×6"'}
           </button>
         ))}
       </div>
       <div className="flex items-center gap-1" role="group" aria-label={t.copies}>
-        <button className="size-9 rounded-full bg-bg text-lg shadow-sm hover:bg-tint" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
+        <button className="frost size-9 rounded-full text-lg" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
           −
         </button>
         <CopiesInput n={n} max={max} onCommit={setN} />
-        <button className="size-9 rounded-full bg-bg text-lg shadow-sm hover:bg-tint" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
+        <button className="frost size-9 rounded-full text-lg" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
           +
         </button>
       </div>
@@ -563,7 +576,7 @@ function CopiesInput({ n, max, onCommit }: { n: number; max: number; onCommit: (
         value={draft ?? String(n)}
         aria-label={t.copiesInput(max)}
         title={t.copiesRange(max)}
-        className="h-9 w-14 rounded-lg border border-line bg-bg text-center text-base [appearance:textfield] focus-visible:outline-2 focus-visible:outline-brand focus:border-brand [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-9 w-14 rounded-lg border border-line bg-panel text-center text-base [appearance:textfield] focus-visible:outline-2 focus-visible:outline-brand focus:border-brand [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
         onBlur={commit}
@@ -588,7 +601,7 @@ function CopiesInput({ n, max, onCommit }: { n: number; max: number; onCommit: (
 
 function Pill({ pressed, onClick, icon, children }: { pressed: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
   return (
-    <button className={`inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-sm shadow-sm min-[390px]:gap-1.5 min-[390px]:px-3 ${pressed ? 'bg-brand text-brand-ink hover:bg-brand-hover' : 'bg-bg hover:bg-tint'}`} aria-pressed={pressed} onClick={onClick}>
+    <button className={`inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-sm min-[390px]:gap-1.5 min-[390px]:px-3 ${pressed ? 'bg-brand text-brand-ink hover:bg-brand-hover' : 'glass'}`} aria-pressed={pressed} onClick={onClick}>
       {icon}
       {children}
     </button>
@@ -618,10 +631,10 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
       {/* On desktop, Custom/All sit in one row above the tiles so the tile row gets the panel's full width. */}
       <div className="flex gap-2 wide:flex-col">
         <div className="flex shrink-0 flex-col gap-2 wide:flex-row">
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint wide:flex-1" onClick={() => onOpenAll(true)}>
+          <button className="flex min-h-11 items-center gap-1.5 rounded-2xl frost px-3 text-sm wide:flex-1" onClick={() => onOpenAll(true)}>
             <Icon.custom className="size-4" /> {t.quickCustom}
           </button>
-          <button className="flex min-h-11 items-center gap-1.5 rounded-xl bg-panel px-3 text-sm hover:bg-tint wide:flex-1" onClick={() => onOpenAll(false)}>
+          <button className="flex min-h-11 items-center gap-1.5 rounded-2xl frost px-3 text-sm wide:flex-1" onClick={() => onOpenAll(false)}>
             <Icon.grid className="size-4" /> {t.seeAll}
           </button>
         </div>
@@ -633,7 +646,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
                 key={p.id}
                 role="radio"
                 aria-checked={on}
-                className={`flex w-32 shrink-0 snap-start flex-col items-center justify-center rounded-xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line hover:border-brand/40 hover:bg-tint'}`}
+                className={`flex w-32 shrink-0 snap-start flex-col items-center justify-center rounded-2xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line bg-panel hover:border-brand/40 hover:bg-tint'}`}
                 onClick={() => !on && onPickPreset(p)}
               >
                 <span className="line-clamp-3 text-sm font-semibold leading-snug" title={presetLabel(p)}>{tileLabel(p)}</span>
@@ -651,10 +664,10 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
             <MiniBtn label={t.zoomIn} onClick={() => set({ framing: zoom(f, 1.03) })}>+</MiniBtn>
             <MiniBtn label={t.moveUp} onClick={() => set({ framing: nudge(f, 0, -step) })}>↑</MiniBtn>
             <MiniBtn label={t.moveDown} onClick={() => set({ framing: nudge(f, 0, step) })}>↓</MiniBtn>
-            <button className="min-h-9 rounded-full bg-panel px-3 text-sm hover:bg-tint" onClick={() => set((s) => refit(s))}>
+            <button className="min-h-9 rounded-full frost px-3 text-sm" onClick={() => set((s) => refit(s))}>
               {t.autoFit}
             </button>
-            <button className="min-h-9 rounded-full bg-panel px-3 text-sm hover:bg-tint" onClick={onMarkers}>
+            <button className="min-h-9 rounded-full frost px-3 text-sm" onClick={onMarkers}>
               {t.markersEdit}
             </button>
           </div>
@@ -683,7 +696,7 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
           className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs"
           onClick={() => setBg({ mode: 'keep' })}
         >
-          <span className={`flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line transition-shadow duration-150 ease-in-out ${bg.mode === 'keep' ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`}>
+          <span className={`lit flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line transition-shadow duration-150 ease-in-out ${bg.mode === 'keep' ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`}>
             <svg viewBox="0 0 24 24" className="size-5 text-muted" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
               <circle cx="12" cy="12" r="8" />
               <path d="M6.5 17.5l11-11" />
@@ -695,13 +708,13 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
           const on = bg.mode === 'replace' && bg.color.toUpperCase() === c;
           return (
             <button key={c} role="radio" aria-checked={on} aria-label={c} title={c} className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs text-muted" onClick={() => choose(c)}>
-              <span className={`block size-12 rounded-full border border-line transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
+              <span className={`lit block size-12 rounded-full border border-line transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
               <span aria-hidden="true">{c === p.default_background.toUpperCase() ? '★' : '\u00a0'}</span>
             </button>
           );
         })}
         <label className="group flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-xl text-xs has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-focus">
-          <span className="relative block size-12 overflow-hidden rounded-full border border-line transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+          <span className="lit relative block size-12 overflow-hidden rounded-full border border-line transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
             <input id="bg-custom" type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={bg.color.length === 7 ? bg.color : '#ffffff'} onChange={(e) => choose(e.target.value.toUpperCase())} />
           </span>
           {t.bgCustom}
@@ -761,7 +774,7 @@ function RetouchPanel({ state, set, editsNo, light, aiEnhance }: { state: AppSta
           {t.adjustEnable}
           <span className="text-xs font-normal text-muted">{t.retouchIntro}</span>
         </span>
-        <input id="adjust-on" type="checkbox" role="switch" className="size-5" checked={a.enabled} onChange={(e) => setA({ enabled: e.target.checked })} />
+        <input id="adjust-on" type="checkbox" role="switch" checked={a.enabled} onChange={(e) => setA({ enabled: e.target.checked })} />
       </label>
       <Slider id="adj-s" label={t.smoothSkin} min={0} max={100} step={5} value={a.smooth} disabled={!a.enabled} onChange={(v) => setA({ smooth: v })} />
       <Slider id="adj-b" label={t.brightness} min={-50} max={50} step={1} value={a.brightness} disabled={!a.enabled} onChange={(v) => setA({ brightness: v })} />
@@ -788,40 +801,43 @@ function AiEnhanceBlock({ state, editsNo, run }: { state: AppState; editsNo: boo
           {t.aiEnhanceEnable}
           <span className="text-xs font-normal text-muted">{t.aiEnhanceIntro}</span>
         </span>
-        <input id="ai-enhance-on" type="checkbox" role="switch" className="size-5" checked={on || working} disabled={editsNo} onChange={(e) => change(e.target.checked)} />
+        <input id="ai-enhance-on" type="checkbox" role="switch" checked={on || working} disabled={editsNo} onChange={(e) => change(e.target.checked)} />
       </label>
       {status && (
         <p className={`m-0 text-sm ${failed && !editsNo ? 'text-warn' : 'text-muted'}`} role="status">
           {status}
         </p>
       )}
-      {asking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="enhance-title" aria-describedby="enhance-body" className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-bg p-6 shadow-2xl">
-            <h2 id="enhance-title" className="m-0 text-lg font-bold">
-              {t.outfitCloudConsentTitle}
-            </h2>
-            <p id="enhance-body" className="m-0 text-sm text-muted">
-              {t.aiEnhanceConsentBody}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => setAsking(false)} autoFocus>
-                {t.aiEnhanceCancel}
-              </button>
-              <button
-                className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-ink"
-                onClick={() => {
-                  giveEnhanceConsent();
-                  setAsking(false);
-                  run.toggle(true);
-                }}
-              >
-                {t.outfitCloudAgree}
-              </button>
+      {/* On <body>: inside the glass panel it would open under the buttons on the photo */}
+      {asking &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
+            <div role="alertdialog" aria-modal="true" aria-labelledby="enhance-title" aria-describedby="enhance-body" className="flex w-full max-w-sm flex-col gap-3 glass-thick rounded-[36px] p-6">
+              <h2 id="enhance-title" className="m-0 text-lg font-bold">
+                {t.outfitCloudConsentTitle}
+              </h2>
+              <p id="enhance-body" className="m-0 text-sm text-muted">
+                {t.aiEnhanceConsentBody}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button className="btn-ghost rounded-full text-sm" onClick={() => setAsking(false)} autoFocus>
+                  {t.aiEnhanceCancel}
+                </button>
+                <button
+                  className="btn-primary rounded-full text-sm"
+                  onClick={() => {
+                    giveEnhanceConsent();
+                    setAsking(false);
+                    run.toggle(true);
+                  }}
+                >
+                  {t.outfitCloudAgree}
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -862,7 +878,7 @@ function StudioLightBlock({ state, set, run }: { state: AppState; set: (p: Patch
           {t.lightEnable}
           <span className="text-xs font-normal text-muted">{t.lightIntro}</span>
         </span>
-        <input id="light-on" type="checkbox" role="switch" className="size-5" checked={l.on} onChange={(e) => setL({ on: e.target.checked })} />
+        <input id="light-on" type="checkbox" role="switch" checked={l.on} onChange={(e) => setL({ on: e.target.checked })} />
       </label>
       {status && (
         <p className={`m-0 text-sm ${run.status === 'failed' ? 'text-warn' : 'text-muted'}`} role="status">
@@ -887,7 +903,7 @@ function SharpenBlock({ state, set, editsNo }: { state: AppState; set: (p: Patch
           {t.sharpenEnable}
           <span className="text-xs font-normal text-muted">{t.sharpenIntro}</span>
         </span>
-        <input id="sharpen-on" type="checkbox" role="switch" className="size-5" checked={e.on} onChange={(ev) => setE({ on: ev.target.checked })} />
+        <input id="sharpen-on" type="checkbox" role="switch" checked={e.on} onChange={(ev) => setE({ on: ev.target.checked })} />
       </label>
       <p className={`m-0 text-sm ${b != null && b >= BLUR.soft ? 'text-warn' : 'text-muted'}`} role="status">
         {status}
@@ -961,7 +977,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
   const usable = (id: OutfitId) => !isAiOutfit(id) || cloudOn || (onDevice(id) && aiOk);
   const option = (id: OutfitId) => (
     <button key={id} role="radio" aria-checked={o.id === id} className={`group relative flex w-20 shrink-0 flex-col items-center gap-1 rounded-xl text-xs ${usable(id) ? '' : 'opacity-45'}`} onClick={() => pick(id)}>
-      <span className={`block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
+      <span className={`lit block size-16 overflow-hidden rounded-xl bg-panel transition-shadow duration-150 ease-in-out ${o.id === id ? 'ring-3 ring-brand' : 'ring-1 ring-line group-hover:ring-2 group-hover:ring-brand/40'}`}>
         <OutfitThumb id={id} />
       </span>
       {isAiOutfit(id) && <span className="absolute top-1 right-2 rounded-md bg-brand px-1 text-[10px] font-bold text-brand-ink">AI</span>}
@@ -1009,40 +1025,43 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
         <div className="flex flex-col gap-1">
           <label htmlFor="outfit-cloud" className="flex items-center justify-between gap-3 text-sm font-semibold">
             {t.outfitCloud}
-            <input id="outfit-cloud" type="checkbox" role="switch" className="size-5" checked={o.cloud} onChange={(e) => setCloud(e.target.checked)} />
+            <input id="outfit-cloud" type="checkbox" role="switch" checked={o.cloud} onChange={(e) => setCloud(e.target.checked)} />
           </label>
           <p className="m-0 text-xs text-muted">{paused && o.cloud ? t.outfitCloudPaused : t.outfitCloudHint}</p>
         </div>
       )}
       {aiOk && !cloudOn && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
-      {asking !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(null)}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="cloud-title" aria-describedby="cloud-body" className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-bg p-6 shadow-2xl">
-            {/* a mistaken tap: close without answering, so the outfit and the cloud choice stay as they were */}
-            <button className="-mt-2 -ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-full pr-4 pl-2 text-sm font-semibold hover:bg-tint" onClick={() => setAsking(null)} autoFocus>
-              <Icon.back className="size-5" />
-              {t.back}
-            </button>
-            <h2 id="cloud-title" className="m-0 text-lg font-bold">
-              {t.outfitCloudConsentTitle}
-            </h2>
-            <p id="cloud-body" className="m-0 text-sm text-muted">
-              {t.outfitCloudConsentBody}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => answer(false)}>
-                {t.outfitCloudCancel}
+      {/* On <body>: inside the glass panel it would open under the buttons on the photo */}
+      {asking !== null &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(null)}>
+            <div role="alertdialog" aria-modal="true" aria-labelledby="cloud-title" aria-describedby="cloud-body" className="flex w-full max-w-sm flex-col gap-3 glass-thick rounded-[36px] p-6">
+              {/* a mistaken tap: close without answering, so the outfit and the cloud choice stay as they were */}
+              <button className="-mt-2 -ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-full pr-4 pl-2 text-sm font-semibold hover:bg-tint" onClick={() => setAsking(null)} autoFocus>
+                <Icon.back className="size-5" />
+                {t.back}
               </button>
-              <button
-                className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-ink"
-                onClick={() => answer(true)}
-              >
-                {t.outfitCloudAgree}
-              </button>
+              <h2 id="cloud-title" className="m-0 text-lg font-bold">
+                {t.outfitCloudConsentTitle}
+              </h2>
+              <p id="cloud-body" className="m-0 text-sm text-muted">
+                {t.outfitCloudConsentBody}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button className="btn-ghost rounded-full text-sm" onClick={() => answer(false)}>
+                  {t.outfitCloudCancel}
+                </button>
+                <button
+                  className="btn-primary rounded-full text-sm"
+                  onClick={() => answer(true)}
+                >
+                  {t.outfitCloudAgree}
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -1082,7 +1101,7 @@ function RoundBtn({ label, show, onClick, children }: { label: string; show: boo
     ((el.nextElementSibling ?? el.previousElementSibling) as HTMLElement | null)?.focus();
   }, [show]);
   return (
-    <button ref={ref} className={`inline-flex size-10 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint ${show ? '' : 'invisible'}`} aria-label={label} title={label} onClick={onClick}>
+    <button ref={ref} className={`glass inline-flex size-10 items-center justify-center rounded-full ${show ? '' : 'invisible'}`} aria-label={label} title={label} onClick={onClick}>
       {children}
     </button>
   );
@@ -1090,7 +1109,7 @@ function RoundBtn({ label, show, onClick, children }: { label: string; show: boo
 
 function MiniBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button className="size-9 rounded-full bg-panel text-base hover:bg-tint" aria-label={label} title={label} onClick={onClick}>
+    <button className="frost size-9 rounded-full text-base" aria-label={label} title={label} onClick={onClick}>
       {children}
     </button>
   );
@@ -1102,7 +1121,7 @@ function Slider(props: { id: string; label: string; min: number; max: number; st
       <label htmlFor={props.id} className={`flex justify-between text-sm font-medium ${props.disabled ? 'opacity-50' : ''}`}>
         {props.label} <span className="font-normal tabular-nums text-muted">{props.value}{props.unit ?? ''}</span>
       </label>
-      <input id={props.id} type="range" min={props.min} max={props.max} step={props.step} value={props.value} disabled={props.disabled} onChange={(e) => props.onChange(+e.target.value)} />
+      <input id={props.id} type="range" style={rangeFill(props.value, props.min, props.max)} min={props.min} max={props.max} step={props.step} value={props.value} disabled={props.disabled} onChange={(e) => props.onChange(+e.target.value)} />
       {props.help && <p className="m-0 text-xs text-muted">{props.help}</p>}
     </div>
   );

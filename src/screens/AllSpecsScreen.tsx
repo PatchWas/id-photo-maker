@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
+import { lens } from '../lib/liquidGlass';
 import ThemeToggle from '../components/ThemeToggle';
 import { DEFAULT_DPI, makeCustomPreset, presetLabel, searchPresets, type Preset } from '../lib/presets';
 import { Badges } from '../components/PresetMeta';
@@ -42,34 +43,36 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
   const customOk = cwMm >= 10 && chMm >= 10 && cwMm <= 200 && chMm <= 200 && dpiN >= 72 && dpiN <= 1200;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col wide:max-w-6xl">
-      <header className="sticky top-0 z-20 flex flex-col gap-3 bg-bg/95 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur">
-        <div className="flex items-center gap-2">
-          <button className="inline-flex size-11 items-center justify-center rounded-full bg-panel hover:bg-tint" onClick={onBack} aria-label={t.back}>
-            <Icon.back />
-          </button>
-          <h1 className="m-0 flex-1 text-center text-lg font-semibold">{t.allSpecsTitle}</h1>
-          <ThemeToggle className="size-11 bg-panel hover:bg-tint" />
-        </div>
-        <label className="flex min-h-11 items-center gap-2 rounded-full bg-panel px-4">
-          <Icon.search />
-          <span className="sr-only">{t.presetSearch}</span>
-          <input ref={search} id="preset-search" type="search" className="min-h-11 flex-1 bg-transparent outline-none" value={q} placeholder={t.presetSearchPlaceholder} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto" role="group" aria-label={t.filterLabel}>
-          {CATEGORIES.map((f) => (
-            <button key={f.id} className="chip shrink-0" aria-pressed={!q.trim() && filter === f.id} onClick={() => setFilter(f.id)}>
-              {f.label()}
+    <div className="flex min-h-dvh w-full flex-col">
+      <header className="scroll-edge sticky top-0 z-20 px-4 pt-[max(12px,env(safe-area-inset-top))]">
+        <div className="mx-auto flex max-w-3xl flex-col gap-3 wide:max-w-[70rem]">
+          <div className="flex items-center gap-2">
+            <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" onClick={onBack} aria-label={t.back}>
+              <Icon.back />
             </button>
-          ))}
+            <h1 className="m-0 flex-1 text-center text-lg font-semibold">{t.allSpecsTitle}</h1>
+            <ThemeToggle className="size-11" />
+          </div>
+          <label ref={lens} className="glass flex min-h-12 items-center gap-2 rounded-full px-4">
+            <Icon.search />
+            <span className="sr-only">{t.presetSearch}</span>
+            <input ref={search} id="preset-search" type="search" className="min-h-11 flex-1 bg-transparent outline-none" value={q} placeholder={t.presetSearchPlaceholder} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-3 pt-1" role="group" aria-label={t.filterLabel}>
+            {CATEGORIES.map((f) => (
+              <button key={f.id} className="chip shrink-0" aria-pressed={!q.trim() && filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.label()}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
-      <main className="flex flex-col gap-4 px-4 pb-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-10 wide:max-w-6xl">
         <ul className="m-0 flex list-none flex-col gap-2 p-0 wide:grid wide:grid-cols-2 xl:grid-cols-3" aria-label={t.presetsLabel}>
           {list.map((p) => (
             <li key={p.id}>
-              <button className="flex h-full w-full items-center gap-3 rounded-2xl bg-panel px-4 py-3 text-left hover:bg-tint" onClick={() => onPick(p)}>
+              <button className="flex h-full w-full items-center gap-3 frost rounded-3xl px-4 py-3 text-left" onClick={() => onPick(p)}>
                 <span className="flex flex-1 flex-col gap-0.5">
                   <span className="font-semibold leading-snug">{presetLabel(p)}</span>
                   <span className="text-sm text-muted">
@@ -90,7 +93,7 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
           {!list.length && <li className="text-muted">{t.noResults}</li>}
         </ul>
 
-        <details ref={custom} className="rounded-2xl bg-panel p-4" open={openCustom}>
+        <details ref={custom} className="frost scroll-mt-52 rounded-3xl p-4" open={openCustom}>
           <summary className="min-h-11 cursor-pointer content-center font-semibold">{t.customSize}</summary>
           <form
             className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4"
