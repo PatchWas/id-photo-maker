@@ -999,7 +999,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
         </p>
       )}
       {cloudOk && (
-        <div className="no-scrollbar flex gap-1 overflow-x-auto" role="tablist" aria-label={t.tabOutfit}>
+        <div className="no-scrollbar -m-1 flex gap-1 overflow-x-auto p-1" role="tablist" aria-label={t.tabOutfit}>
           {OUTFIT_GROUPS.map((g) => (
             <button
               key={g}
