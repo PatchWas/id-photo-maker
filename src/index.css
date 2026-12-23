@@ -132,14 +132,18 @@ input[type='range'] { accent-color: var(--color-brand); height: 28px; }
   42% { transform: rotate(3deg); }
   70% { transform: rotate(-2deg) translate(0, 2px); }
 }
+/* The circle shrinks back only while the photo is fully transparent, with time to spare on both
+   sides. Browsers may run opacity and clip-path on different threads (Safari does), so changing
+   both in one frame lets the full edited photo flash when the loop restarts. */
 @keyframes magic-reveal {
-  0%, 27% { clip-path: circle(0 at 72% 66%); opacity: 1; }
-  52%, 86% { clip-path: circle(125% at 72% 66%); opacity: 1; }
-  99% { clip-path: circle(125% at 72% 66%); opacity: 0; }
-  100% { clip-path: circle(0 at 72% 66%); opacity: 0; }
+  0%, 12% { clip-path: circle(0 at 72% 66%); opacity: 0; }
+  16%, 27% { clip-path: circle(0 at 72% 66%); opacity: 1; }
+  52%, 84% { clip-path: circle(125% at 72% 66%); opacity: 1; }
+  95%, 100% { clip-path: circle(125% at 72% 66%); opacity: 0; }
 }
 @keyframes magic-ring {
-  0%, 27% { transform: scale(0); opacity: 1; }
+  0%, 26% { transform: scale(0); opacity: 0; }
+  28% { opacity: 1; }
   46% { opacity: 0.9; }
   52%, 100% { transform: scale(1.25); opacity: 0; }
 }
