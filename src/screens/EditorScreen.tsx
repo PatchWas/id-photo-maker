@@ -26,6 +26,7 @@ import AreaBrush from '../components/AreaBrush';
 import BottomSheet from '../components/BottomSheet';
 import EditProgress from '../components/EditProgress';
 import ExportSheet from '../components/ExportSheet';
+import ResultPreview from '../components/ResultPreview';
 import Notice from '../components/Notice';
 import { Badges, OfficialLink, specLine } from '../components/PresetMeta';
 import { Icon, Photo, PHOTOS, ShieldIcon } from '../components/Art';
@@ -82,6 +83,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const [markersOpen, setMarkersOpen] = useState(false);
   const [specOpen, setSpecOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [paperId, setPaperId] = useState('a4');
   const [copies, setCopies] = useState<number | null>(null);
   const [cutGuides, setCutGuides] = useState(true);
@@ -112,7 +114,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The finished photo at its true pixel size (only built when needed).
-  const needSingle = view === 'layout' || saveOpen;
+  const needSingle = view === 'layout' || saveOpen || previewOpen;
   const single = useMemo(() => {
     if (!needSingle || !state.framing) return null;
     if (doNotCrop) return photo.full;
@@ -242,25 +244,29 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           )}
         </div>
         {view === 'photo' ? (
-          !doNotCrop && (
-            <div className="flex flex-col items-center gap-1 pt-2">
-              <div className="flex gap-2">
+          <div className="flex flex-col items-center gap-1 pt-2">
+            <div className="relative z-10 flex flex-wrap justify-center gap-1.5 min-[390px]:gap-2">
+              <button className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full bg-bg px-2.5 text-sm min-[390px]:gap-1.5 min-[390px]:px-3 shadow-sm hover:bg-tint" aria-haspopup="dialog" onClick={() => setPreviewOpen(true)}>
+                <Icon.eye />
+                {t.resultOpen}
+              </button>
+              {!doNotCrop && (
                 <Pill pressed={guides} onClick={() => setGuides(!guides)} icon={<Icon.guides />}>
                   {t.guides}
                 </Pill>
-                {bg && baseCut && (
-                  <Pill pressed={!!state.touch} onClick={() => setArea(true)} icon={<Icon.hand />}>
-                    {t.tabArea}
-                  </Pill>
-                )}
-              </div>
-              {stats && (
-                <p className={`m-0 text-xs ${headOk ? 'text-ok' : 'text-warn'}`}>
-                  {t.headStatus(`${r1(stats.headPct)}%`, `${head[0]}–${head[1]}%${p.head_height_pct ? '' : ` ${t.appDefault}`}`)}
-                </p>
+              )}
+              {!doNotCrop && bg && baseCut && (
+                <Pill pressed={!!state.touch} onClick={() => setArea(true)} icon={<Icon.hand />}>
+                  {t.tabArea}
+                </Pill>
               )}
             </div>
-          )
+            {!doNotCrop && stats && (
+              <p className={`m-0 text-xs ${headOk ? 'text-ok' : 'text-warn'}`}>
+                {t.headStatus(`${r1(stats.headPct)}%`, `${head[0]}–${head[1]}%${p.head_height_pct ? '' : ` ${t.appDefault}`}`)}
+              </p>
+            )}
+          </div>
         ) : (
           <LayoutOptions paperId={paperId} setPaperId={setPaperId} copies={copies} setCopies={setCopies} cutGuides={cutGuides} setCutGuides={setCutGuides} p={p} />
         )}
@@ -340,6 +346,17 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
         </div>
       </BottomSheet>
       <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} />
+      {previewOpen && (
+        <ResultPreview
+          single={single}
+          size={`${sizeLine(p)} · ${pxLine(p)}`}
+          onClose={() => setPreviewOpen(false)}
+          onSave={() => {
+            setPreviewOpen(false);
+            setSaveOpen(true);
+          }}
+        />
+      )}
       <EditProgress job={job} succeeded={editSucceeded} onCancel={cancelEdit} />
       {area && bg && baseCut && (
         <AreaBrush
@@ -530,7 +547,7 @@ function CopiesInput({ n, max, onCommit }: { n: number; max: number; onCommit: (
 
 function Pill({ pressed, onClick, icon, children }: { pressed: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
   return (
-    <button className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm shadow-sm ${pressed ? 'bg-brand text-brand-ink hover:bg-brand-hover' : 'bg-bg hover:bg-tint'}`} aria-pressed={pressed} onClick={onClick}>
+    <button className={`inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-sm shadow-sm min-[390px]:gap-1.5 min-[390px]:px-3 ${pressed ? 'bg-brand text-brand-ink hover:bg-brand-hover' : 'bg-bg hover:bg-tint'}`} aria-pressed={pressed} onClick={onClick}>
       {icon}
       {children}
     </button>
