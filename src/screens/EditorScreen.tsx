@@ -975,8 +975,13 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
       )}
       {aiOk && !cloudOn && <p className="m-0 text-xs text-muted">{t.outfitAiIntro}</p>}
       {asking !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(null)}>
           <div role="alertdialog" aria-modal="true" aria-labelledby="cloud-title" aria-describedby="cloud-body" className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-bg p-6 shadow-2xl">
+            {/* a mistaken tap: close without answering, so the outfit and the cloud choice stay as they were */}
+            <button className="-mt-2 -ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-full pr-4 pl-2 text-sm font-semibold hover:bg-tint" onClick={() => setAsking(null)} autoFocus>
+              <Icon.back className="size-5" />
+              {t.back}
+            </button>
             <h2 id="cloud-title" className="m-0 text-lg font-bold">
               {t.outfitCloudConsentTitle}
             </h2>
@@ -984,7 +989,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
               {t.outfitCloudConsentBody}
             </p>
             <div className="flex justify-end gap-2">
-              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => answer(false)} autoFocus>
+              <button className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-line" onClick={() => answer(false)}>
                 {t.outfitCloudCancel}
               </button>
               <button
