@@ -267,6 +267,7 @@ export const en = {
   areaEdited: 'Edited by hand',
   undo: 'Undo',
   redo: 'Redo',
+  undoGroup: 'Undo and redo',
   editorTabs: 'Editing tools',
   guides: 'Guides',
   resultOpen: 'Preview',

@@ -18,6 +18,7 @@ import { plainWallMask } from '../lib/upload';
 import { BLUR } from '../lib/enhance';
 import { aiEnhanceConfigured, enhanceConsent, giveEnhanceConsent } from '../lib/aiEnhance';
 import type { AiEnhanceRun } from '../lib/useAiEnhance';
+import type { EditHistory } from '../lib/useHistory';
 import { editJob, type EditKind } from '../lib/editJob';
 import Stage, { useStats } from '../components/Stage';
 import ScrollRow from '../components/ScrollRow';
@@ -46,6 +47,8 @@ interface Props {
   studioLight: { run: StudioLightRun; lit: LitImages };
   /** AI enhance run (cloud, optional). */
   aiEnhance: AiEnhanceRun;
+  /** Undo / redo. */
+  edits: EditHistory;
   onBack: () => void;
   onPickPreset: (p: Preset) => void;
   onOpenAll: (custom: boolean) => void;
@@ -71,7 +74,7 @@ const INCH_IDS = ['th-1in', 'th-1_5in', 'th-2in'];
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, aiEnhance, onBack, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, aiEnhance, edits, onBack, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -104,9 +107,35 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const editSucceeded = (k: EditKind) => !markersOpen && (k === 'enhance' ? state.aiEnhance.on : k === 'light' ? studioLight.run.status === 'done' : aiOutfit.status === 'done');
   const cancelEdit = (k: EditKind) => {
     if (k === 'enhance') aiEnhance.toggle(false);
-    else if (k === 'light') set((s) => ({ light: { ...s.light, on: false } }));
-    else set((s) => ({ outfit: { ...s.outfit, id: 'none' } }));
+    else if (k === 'light') edits.amend((s) => ({ light: { ...s.light, on: false } }));
+    else edits.amend((s) => ({ outfit: { ...s.outfit, id: 'none' } }));
   };
+
+  // The marker editor is one undo step, however many markers are moved in it.
+  const { hold } = edits;
+  useEffect(() => {
+    if (!markersOpen) return;
+    hold(true);
+    return () => hold(false);
+  }, [markersOpen, hold]);
+
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes. Dialogs come first (the brush has its own undo).
+  const keys = useRef(edits);
+  keys.current = edits;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      if ((e.target as HTMLElement).matches('input[type="number"], input[type="text"], input[type="search"], textarea')) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      if (k === 'y' || e.shiftKey) keys.current.redo();
+      else keys.current.undo();
+    };
+    addEventListener('keydown', down);
+    return () => removeEventListener('keydown', down);
+  }, []);
 
   // Open the marker editor straight away when the face could not be found.
   useEffect(() => {
@@ -154,6 +183,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Room for the undo buttons on the left, and the same on the right to stay centred.
+  const besideUndo = { w: box.w - 80, h: box.h };
 
   const head = p.head_height_pct ?? FALLBACK_HEAD_PCT;
   const headOk = stats && stats.headPct >= head[0] && stats.headPct <= head[1];
@@ -219,10 +251,19 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
       </header>
 
       {/* Stage area */}
-      <div className="flex min-h-0 flex-1 flex-col items-center px-3 py-2 wide:px-6">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center px-3 py-2 wide:px-6">
+        {/* Beside the photo, so undo is in reach from every tab. The print layout on phones has no edits to undo. */}
+        <div role="group" aria-label={t.undoGroup} className={`absolute left-3 top-2 z-10 flex flex-col gap-2 wide:left-6 ${view === 'layout' ? 'phone:hidden' : ''}`}>
+          <RoundBtn label={t.undo} disabled={!edits.canUndo} onClick={edits.undo}>
+            <Icon.undo />
+          </RoundBtn>
+          <RoundBtn label={t.redo} disabled={!edits.canRedo} onClick={edits.redo}>
+            <Icon.redo />
+          </RoundBtn>
+        </div>
         <div ref={areaRef} className="flex min-h-0 w-full flex-1 items-center justify-center">
           {view === 'photo' ? (
-            <PhotoWithRulers box={box} spec={spec} p={p}>
+            <PhotoWithRulers box={besideUndo} spec={spec} p={p}>
               {(w) => (
                 <Stage
                   state={state}
@@ -240,7 +281,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
               )}
             </PhotoWithRulers>
           ) : (
-            <SheetPreview single={single} paper={paper} p={p} copies={copies} cutGuides={cutGuides} box={box} />
+            <SheetPreview single={single} paper={paper} p={p} copies={copies} cutGuides={cutGuides} box={box.w > 600 ? besideUndo : box} />
           )}
         </div>
         {view === 'photo' ? (
@@ -1024,6 +1065,14 @@ function OutfitThumb({ id }: { id: OutfitId }) {
 
 function OptionalTag() {
   return <p className="m-0 self-start rounded-full bg-warn/12 px-3 py-1 text-xs font-semibold text-warn">{t.optionalNotOfficial}</p>;
+}
+
+function RoundBtn({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button className="inline-flex size-10 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint disabled:opacity-40 disabled:hover:bg-bg" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
 }
 
 function MiniBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {

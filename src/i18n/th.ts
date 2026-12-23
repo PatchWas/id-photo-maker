@@ -255,6 +255,7 @@ export const th: Strings = {
   areaEdited: 'แก้ไขด้วยมือแล้ว',
   undo: 'ย้อนกลับ',
   redo: 'ทำซ้ำ',
+  undoGroup: 'ย้อนกลับและทำซ้ำ',
   editorTabs: 'เครื่องมือแก้ไข',
   guides: 'เส้นช่วย',
   resultOpen: 'ดูตัวอย่าง',

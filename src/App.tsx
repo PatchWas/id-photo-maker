@@ -9,6 +9,7 @@ import { dressedOf, useAiOutfit } from './lib/useAiOutfit';
 import { showEnhanced } from './lib/aiEnhance';
 import { useAiEnhance } from './lib/useAiEnhance';
 import { useStudioLight } from './lib/useStudioLight';
+import { useHistory } from './lib/useHistory';
 import { preloadTools } from './lib/detect';
 import { preloadMatting } from './lib/birefnet';
 import { BLUR } from './lib/enhance';
@@ -83,6 +84,8 @@ export default function App() {
     setLangState(next);
   };
   const set = useCallback((p: Patch) => setState((s) => ({ ...s, ...(typeof p === 'function' ? p(s) : p) })), []);
+
+  const edits = useHistory(state, set);
 
   // Start loading the on-device models (face tools + background cut-out) as soon as the site
   // opens, so they are ready by the time a photo is picked. Waits for the page to finish
@@ -249,6 +252,7 @@ export default function App() {
             aiOutfit={aiOutfit}
             studioLight={studioLight}
             aiEnhance={aiEnhance}
+            edits={edits}
             onBack={back}
             onPickPreset={(p) => setState((s) => applyPreset(s, p))}
             onOpenAll={(custom) => go({ name: 'all', filter: custom ? 'sizes' : 'popular', custom, from: 'editor' })}
