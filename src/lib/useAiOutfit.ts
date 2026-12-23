@@ -4,25 +4,42 @@ import { cloudConsent, isAiOutfit, onDevice } from './outfit';
 import { makeOutfitLayer } from './aiOutfit';
 import { cloudOutfitConfigured, cloudPaused, makeCloudOutfitLayer, type CloudError } from './cloudOutfit';
 import { newCanvas } from './render';
+import { personMask } from './upload';
+import type { Mask } from './mask';
+
+/** The photo with the new outfit on, still on its own background. */
+export interface Dressed {
+  /** The new clothes on a transparent canvas, to draw over `src`. */
+  layer: HTMLCanvasElement;
+  /** `src` with the clothes drawn on it. */
+  photo: HTMLCanvasElement;
+  /** Person mask of `photo`: the outline of the new clothes, for a new background. */
+  mask: Mask;
+  /** The photo it was made from. */
+  src: HTMLCanvasElement;
+}
 
 export type AiOutfitRun =
   | { status: 'off' }
   | { status: 'loading'; loaded: number; total: number }
-  /** `layer` is the previous result for the same outfit, shown until the new one is ready. */
-  | { status: 'working'; layer?: HTMLCanvasElement; id?: string }
+  /** `dressed` is the previous result for the same outfit, shown until the new one is ready. */
+  | { status: 'working'; dressed?: Dressed; id?: string }
   /** `fellBack` is why the cloud model wasn't used, when it was tried first. */
-  | { status: 'done'; layer: HTMLCanvasElement; id: string; fellBack?: CloudError }
+  | { status: 'done'; dressed: Dressed; id: string; fellBack?: CloudError }
   | { status: 'failed'; fellBack?: CloudError };
 
 /**
- * Runs the AI outfit model when an AI outfit is picked, and again when the photo, the head
- * markers or the background change (not when the photo is only moved or zoomed).
+ * Runs the AI outfit model when an AI outfit is picked, and again when the photo or the head
+ * markers change (not when the photo is only moved or zoomed).
+ *
+ * The outfit goes on the photo as it was taken, and the background is replaced afterwards: the
+ * model's picture always holds a rim of background around the clothes, so clothes made on one
+ * background can't be laid over another. It also means a new background colour needs no new run.
  */
-export function useAiOutfit(state: AppState, cut: HTMLCanvasElement | null): AiOutfitRun {
-  const { photo, markers } = state;
+export function useAiOutfit(state: AppState): AiOutfitRun {
+  const { photo, markers, mask } = state;
   const id = state.outfit.id;
   const cloud = state.outfit.cloud;
-  const bg = state.bg.mode === 'replace' && cut ? state.bg.color : null;
   const [run, setRun] = useState<AiOutfitRun>({ status: 'off' });
 
   useEffect(() => {
@@ -34,25 +51,25 @@ export function useAiOutfit(state: AppState, cut: HTMLCanvasElement | null): AiO
     const abort = new AbortController();
     const runId = (cloud ? 'cloud:' : '') + id;
     // keep the last result for this outfit on screen meanwhile
-    setRun((r) => ((r.status === 'done' || r.status === 'working') && r.id === runId ? { status: 'working', layer: r.layer, id: runId } : { status: 'working' }));
+    setRun((r) => ((r.status === 'done' || r.status === 'working') && r.id === runId && r.dressed?.src === photo.src ? { status: 'working', dressed: r.dressed, id: runId } : { status: 'working' }));
     // wait for slider drags (edge softness, markers) to settle before a multi-second run
     const timer = setTimeout(async () => {
-      let input = photo.src;
-      if (bg && cut) {
-        const [c, ctx] = newCanvas(photo.src.width, photo.src.height);
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.drawImage(cut, 0, 0);
-        input = c;
-      }
+      const src = photo.src;
+      const finish = async (layer: HTMLCanvasElement, fellBack?: CloudError) => {
+        const [c, ctx] = newCanvas(src.width, src.height);
+        ctx.drawImage(src, 0, 0);
+        ctx.drawImage(layer, 0, 0);
+        const m = await personMask(c, mask, state.bg.tolerance);
+        if (live) setRun({ status: 'done', dressed: { layer, photo: c, mask: m, src }, id: runId, fellBack });
+      };
       // The cloud model first (when the site has one and the user agreed); the on-device model
       // when it can't answer, e.g. once the day's free allowance is used up.
       let fellBack: CloudError | undefined;
       if (cloud && cloudOutfitConfigured() && cloudConsent() === 'yes' && !cloudPaused()) {
-        const r = await makeCloudOutfitLayer({ photo: input, markers, outfit: id }, abort.signal);
+        const r = await makeCloudOutfitLayer({ photo: src, markers, outfit: id }, abort.signal);
         if (!live) return;
         if ('layer' in r) {
-          setRun({ status: 'done', layer: r.layer, id: runId });
+          await finish(r.layer);
           return;
         }
         fellBack = r.error;
@@ -62,9 +79,10 @@ export function useAiOutfit(state: AppState, cut: HTMLCanvasElement | null): AiO
         setRun({ status: 'failed', fellBack: fellBack ?? 'needsCloud' });
         return;
       }
-      const layer = await makeOutfitLayer({ photo: input, markers, outfit: id }, (loaded, total) => live && setRun({ status: 'loading', loaded, total }));
+      const layer = await makeOutfitLayer({ photo: src, markers, outfit: id }, (loaded, total) => live && setRun({ status: 'loading', loaded, total }));
       if (!live) return;
-      setRun(layer ? { status: 'done', layer, id: runId, fellBack } : { status: 'failed', fellBack });
+      if (layer) await finish(layer, fellBack);
+      else setRun({ status: 'failed', fellBack });
       // each cloud run is a request to the service, so wait longer for drags to end
     }, cloud ? 1200 : 350);
     return () => {
@@ -72,10 +90,11 @@ export function useAiOutfit(state: AppState, cut: HTMLCanvasElement | null): AiO
       abort.abort();
       clearTimeout(timer);
     };
-  }, [photo, markers, id, cloud, bg, cut]);
+    // `mask` only says which mask method to use, and `bg.tolerance` is applied again in App
+  }, [photo, markers, id, cloud]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return run;
 }
 
-/** The layer to draw now, if any. */
-export const outfitLayerOf = (r: AiOutfitRun) => (r.status === 'done' || r.status === 'working' ? (r.layer ?? null) : null);
+/** The outfit to show now, if any. */
+export const dressedOf = (r: AiOutfitRun): Dressed | null => (r.status === 'done' || r.status === 'working' ? (r.dressed ?? null) : null);

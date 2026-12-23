@@ -5,14 +5,14 @@ import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels, type Preset 
 import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
 import { touchedCutout } from './lib/touchup';
-import { useAiOutfit } from './lib/useAiOutfit';
+import { dressedOf, useAiOutfit } from './lib/useAiOutfit';
 import { showEnhanced } from './lib/aiEnhance';
 import { useAiEnhance } from './lib/useAiEnhance';
 import { useStudioLight } from './lib/useStudioLight';
 import { preloadTools } from './lib/detect';
 import { preloadMatting } from './lib/birefnet';
 import { BLUR } from './lib/enhance';
-import { analyse, isImageFile, loadImage, toPhoto } from './lib/upload';
+import { analyse, isImageFile, loadImage, plainWallMask, toPhoto } from './lib/upload';
 import HomeScreen, { type AllFilter } from './screens/HomeScreen';
 import AllSpecsScreen from './screens/AllSpecsScreen';
 import EditorScreen from './screens/EditorScreen';
@@ -135,6 +135,10 @@ export default function App() {
     [preset, out.w, out.h],
   );
 
+  // AI outfit (optional): repaints the clothes of the photo when one is picked.
+  const aiOutfit = useAiOutfit(state);
+  const dressed = dressedOf(aiOutfit);
+
   // Person cut-out for background replacement (recomputed when edge settings change).
   const bgSettings = useDeferredValue(state.bg);
   // Top of the head (from the head markers), rounded so dragging a marker a little doesn't
@@ -146,23 +150,27 @@ export default function App() {
     const r = (v: number) => Math.round(v / q) * q;
     return [r(m.crown.x), r(m.crown.y), r(m.eyes.y), r(Math.hypot(m.chin.x - m.crown.x, m.chin.y - m.crown.y))].join(',');
   })();
+  // With an outfit on, the photo wearing it is cut out, along the outline of the new clothes.
+  const cutSrc = dressed?.photo ?? photo?.src ?? null;
+  const cutMask = useMemo(
+    () => (dressed?.mask.method === 'edge' ? plainWallMask(dressed.photo, bgSettings.tolerance) : (dressed?.mask ?? state.mask)),
+    [dressed, state.mask, bgSettings.tolerance],
+  );
   const baseCut = useMemo(() => {
-    if (!photo || !state.mask || bgSettings.mode !== 'replace' || doNotCrop) return null;
-    const a = refineMask(state.mask, photo.src.width, photo.src.height, bgSettings.softness, bgSettings.tighten);
+    if (!cutSrc || !cutMask || bgSettings.mode !== 'replace' || doNotCrop) return null;
+    const a = refineMask(cutMask, cutSrc.width, cutSrc.height, bgSettings.softness, bgSettings.tighten);
     const [cx, top, eyesY, u] = headKey ? headKey.split(',').map(Number) : [];
     // BiRefNet's matte is detailed already: it only needs the wall colour taken out of its
     // see-through hair. The colour-based hair cleanup is for the other methods.
-    const hq = state.mask.method === 'birefnet';
-    return cutout(photo.src, a, hq ? 0 : bgSettings.hair / 100, headKey ? { cx, top, eyesY, u } : null, hq);
-  }, [photo, state.mask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
+    const hq = cutMask.method === 'birefnet';
+    return cutout(cutSrc, a, hq ? 0 : bgSettings.hair / 100, headKey ? { cx, top, eyesY, u } : null, hq);
+  }, [cutSrc, cutMask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
   // The user's brush edits ("Edit area") go on top of the model's cut-out.
-  const cut = useMemo(() => (baseCut && photo && state.touch ? touchedCutout(baseCut, photo.src, state.touch) : baseCut), [baseCut, photo, state.touch]);
+  const cut = useMemo(() => (baseCut && cutSrc && state.touch ? touchedCutout(baseCut, cutSrc, state.touch) : baseCut), [baseCut, cutSrc, state.touch]);
   // AI enhance (optional, cloud): a clearer copy of the photo, when the user asks for it.
   const aiEnhance = useAiEnhance(state, set, !!preset && preset.digital_edits_allowed !== 'no' && !doNotCrop);
-  // AI outfit (optional): repaints the clothes on this device when one is picked.
-  const aiOutfit = useAiOutfit(state, cut);
   // Studio light (optional): evens out the light on the person, on this device.
-  const studioLight = useStudioLight(state, cut);
+  const studioLight = useStudioLight(state, cut, dressed?.layer ?? null);
 
   /** Preset picked from home or the size list. */
   function pickPreset(p: Preset) {

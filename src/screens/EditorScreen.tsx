@@ -11,7 +11,7 @@ import { checkAccess } from '../lib/exportGate';
 import { AI_OUTFITS, OUTFIT_CATALOG, OUTFIT_GROUPS, groupOf, isAiOutfit, onDevice, outfitParts, type OutfitGroup, type OutfitId, cloudConsent, setCloudConsent } from '../lib/outfit';
 import { cloudOutfitConfigured, cloudPaused } from '../lib/cloudOutfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
-import { outfitLayerOf, type AiOutfitRun } from '../lib/useAiOutfit';
+import { dressedOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import { studioLightAvailable } from '../lib/studioLight';
 import type { LitImages, StudioLightRun } from '../lib/useStudioLight';
 import { plainWallMask } from '../lib/upload';
@@ -88,7 +88,8 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const stats = useStats(state, spec);
   const bg = state.bg.mode === 'replace' && cut && !doNotCrop ? state.bg.color : null;
   const paper = PAPERS.find((x) => x.id === paperId)!;
-  const outfitLayer = doNotCrop ? null : outfitLayerOf(aiOutfit);
+  const dressed = doNotCrop ? null : dressedOf(aiOutfit);
+  const outfitLayer = dressed?.layer ?? null;
   const light = doNotCrop ? null : studioLight.lit;
 
   // Open the marker editor straight away when the face could not be found.
@@ -327,7 +328,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
       <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} />
       {area && bg && baseCut && (
         <AreaBrush
-          src={photo.src}
+          src={dressed?.photo ?? photo.src}
           base={baseCut}
           touch={state.touch}
           bgColor={bg}
