@@ -34,7 +34,9 @@ export default function BottomSheet({ open, onClose, title, hideTitle, children,
   }, [open]);
 
   useEffect(() => {
-    if (shown) panel.current?.focus();
+    // The panel is still below the screen here: without preventScroll the browser scrolls the overlay to it,
+    // and the sheet flies in from the top instead of sliding up.
+    if (shown) panel.current?.focus({ preventScroll: true });
   }, [shown]);
 
   useEffect(() => {
@@ -71,7 +73,7 @@ export default function BottomSheet({ open, onClose, title, hideTitle, children,
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center overflow-hidden p-2">
+    <div className="fixed inset-0 z-40 flex items-end justify-center overflow-clip p-2">
       <div className={`absolute inset-0 bg-black/30 transition-opacity duration-250 ${shown ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}
