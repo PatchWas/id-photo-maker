@@ -312,3 +312,29 @@ describe('estimateForeground: see-through hair on a white wall', () => {
     expect(out[(30 * W + 100) * 4 + 3]).toBe(0);
   });
 });
+
+describe('cleanEdges: a patterned top in the colour of the hair', () => {
+  // Dark hair and a dark top with light dots, on a light wall. The dots are almost the colour of
+  // the wall and the top is the colour of the hair, so it looks like wall seen between strands.
+  const W = 300, H = 400;
+  const head = { cx: 150, top: 20, eyesY: 80, u: 120 }; // chin at y = 140
+  const px = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  const top = (x: number, y: number) => y > 210 && x > 40 && x < 260;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const hair = Math.abs(x - 150) < 50 && y >= 20 && y <= 210;
+      const dot = top(x, y) && x % 6 < 3 && y % 6 < 5;
+      const c = dot ? [205, 206, 208] : hair || top(x, y) ? [35, 32, 30] : [215, 216, 218];
+      px.set([...c, 255], i * 4);
+      mask[i] = hair || top(x, y) ? 1 : 0;
+    }
+
+  it('keeps the top solid', () => {
+    const out = cleanEdges(px, W, H, mask, 1, head);
+    let low = 255;
+    for (let y = 230; y < 390; y++) for (let x = 48; x < 252; x++) low = Math.min(low, out[(y * W + x) * 4 + 3]);
+    expect(low).toBeGreaterThan(250);
+  });
+});

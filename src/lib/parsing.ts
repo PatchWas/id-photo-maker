@@ -3,6 +3,8 @@
 // top of the new outfit) and where the background is beside the person. Loaded only
 // when an AI outfit is picked; runs on this device like the other models.
 import type { ImageSegmenter } from '@mediapipe/tasks-vision';
+import { addSameColourHair, brighten } from './hairOnClothes';
+import { newCanvas } from './render';
 
 declare const __AI_MODE__: 'local' | 'cdn';
 
@@ -41,6 +43,35 @@ function load(): Promise<ImageSegmenter | null> {
       return null;
     }
   })());
+}
+
+/** Biggest side for the extra looks at hair on clothes. The model itself works at 256×256. */
+const LOOK_SIDE = 512;
+/** Brightening for the extra looks (gamma; smaller is brighter). */
+const LOOKS = [0.4, 0.25];
+
+/**
+ * Like `parse`, but also finds hair that lies on clothes of its own colour (black hair on a black
+ * top), which the segmenter tends to call clothes. In a brightened copy the shine of the hair
+ * and the edge of the cloth stand out, so it looks again at brightened copies of the photo.
+ */
+export async function parseWithHair(canvas: HTMLCanvasElement): Promise<Parsing | null> {
+  const base = await parse(canvas);
+  if (!base) return null;
+  const k = Math.min(1, LOOK_SIDE / Math.max(canvas.width, canvas.height));
+  const w = Math.max(1, Math.round(canvas.width * k)),
+    h = Math.max(1, Math.round(canvas.height * k));
+  const [c, ctx] = newCanvas(w, h);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h);
+  const looks: Parsing[] = [];
+  for (const gamma of LOOKS) {
+    ctx.putImageData(new ImageData(brighten(px.data, gamma), w, h), 0, 0);
+    const p = await parse(c);
+    if (p) looks.push(p);
+  }
+  return { ...base, hair: addSameColourHair(base, looks, { data: px.data, w, h }) };
 }
 
 /** Hair, background and clothes chances (0..1) at the segmenter's output size, or null if it can't run. */
