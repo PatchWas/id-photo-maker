@@ -254,10 +254,10 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
       <div className="relative flex min-h-0 flex-1 flex-col items-center px-3 py-2 wide:px-6">
         {/* Beside the photo, so undo is in reach from every tab. The print layout on phones has no edits to undo. */}
         <div role="group" aria-label={t.undoGroup} className={`absolute left-3 top-2 z-10 flex flex-col gap-2 wide:left-6 ${view === 'layout' ? 'phone:hidden' : ''}`}>
-          <RoundBtn label={t.undo} disabled={!edits.canUndo} onClick={edits.undo}>
+          <RoundBtn label={t.undo} show={edits.canUndo} onClick={edits.undo}>
             <Icon.undo />
           </RoundBtn>
-          <RoundBtn label={t.redo} disabled={!edits.canRedo} onClick={edits.redo}>
+          <RoundBtn label={t.redo} show={edits.canRedo} onClick={edits.redo}>
             <Icon.redo />
           </RoundBtn>
         </div>
@@ -1067,9 +1067,17 @@ function OptionalTag() {
   return <p className="m-0 self-start rounded-full bg-warn/12 px-3 py-1 text-xs font-semibold text-warn">{t.optionalNotOfficial}</p>;
 }
 
-function RoundBtn({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
+/** Shown only while it can do something. It keeps its place when hidden, so redo never slides under a finger tapping undo. */
+function RoundBtn({ label, show, onClick, children }: { label: string; show: boolean; onClick: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  // Keyboard users: when the focused button goes away, move to the other one.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (show || !el || document.activeElement !== el) return;
+    ((el.nextElementSibling ?? el.previousElementSibling) as HTMLElement | null)?.focus();
+  }, [show]);
   return (
-    <button className="inline-flex size-10 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint disabled:opacity-40 disabled:hover:bg-bg" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button ref={ref} className={`inline-flex size-10 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint ${show ? '' : 'invisible'}`} aria-label={label} title={label} onClick={onClick}>
       {children}
     </button>
   );
