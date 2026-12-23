@@ -13,13 +13,13 @@ export interface RenderInput {
   src: HTMLCanvasElement; // working copy of the photo
   /** The uploaded photo, for the "Original" view when `src` is the enhanced copy. */
   uploaded?: HTMLCanvasElement | null;
-  cut: HTMLCanvasElement | null; // person on transparent background (when replacing)
+  cut: HTMLCanvasElement | null; // person on transparent background (when replacing), with the AI outfit on, if any
   framing: Framing;
   bg: string | null; // replacement colour, or null to keep the original background
   adjust: Adjust;
   /** Head markers in source pixels: needed for skin smoothing. */
   markers?: Markers | null;
-  /** AI outfit layer at the working photo's size (src/lib/aiOutfit.ts), drawn over the photo. */
+  /** AI outfit layer at the working photo's size (src/lib/aiOutfit.ts), drawn over the photo when the original background is kept. */
   outfitLayer?: HTMLCanvasElement | null;
   /** Sharpening strength 0..100 (0 = off). */
   sharpen?: number;
@@ -44,7 +44,7 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   const lit = original ? null : r.light;
   if (original && r.uploaded) ctx.drawImage(r.uploaded, 0, 0, r.src.width, r.src.height);
   else ctx.drawImage(replace ? (lit?.cut ?? r.cut!) : (lit?.src ?? r.src), 0, 0);
-  if (!original && r.outfitLayer) ctx.drawImage(r.outfitLayer, 0, 0);
+  if (!original && !replace && r.outfitLayer) ctx.drawImage(r.outfitLayer, 0, 0);
   ctx.restore();
   if (original) return;
   const head = r.markers ? { crown: toOutput(f, W, H, r.markers.crown), chin: toOutput(f, W, H, r.markers.chin) } : null;

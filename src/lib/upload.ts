@@ -2,7 +2,7 @@
 // and the background. Everything runs on the device.
 import type { AppState, Photo } from '../state';
 import { detect, preloadTools } from './detect';
-import { edgeMask } from './mask';
+import { edgeMask, type Mask } from './mask';
 import { guessMarkers } from './geometry';
 import { newCanvas } from './render';
 import { t } from '../i18n';
@@ -55,6 +55,18 @@ export function plainWallMask(src: HTMLCanvasElement, tolerance: number) {
   const [c, ctx] = newCanvas(Math.round(src.width * k), Math.round(src.height * k));
   ctx.drawImage(src, 0, 0, c.width, c.height);
   return edgeMask(ctx.getImageData(0, 0, c.width, c.height), tolerance);
+}
+
+/**
+ * Person mask for a photo that wears a new outfit, made with the same method as the mask of the
+ * photo itself (`like`), so both cut-outs look alike. The new clothes have their own outline, so
+ * the first mask doesn't fit them.
+ */
+export async function personMask(src: HTMLCanvasElement, like: Mask | null, tolerance: number): Promise<Mask> {
+  const hq = like?.method === 'birefnet' ? await matte(src) : null;
+  if (hq) return hq;
+  const soft = like?.method === 'edge' ? null : (await detect(src))?.mask;
+  return soft ?? plainWallMask(src, tolerance);
 }
 
 /** Find the face and the background. `progress` gets stage targets between 0 and 1. */

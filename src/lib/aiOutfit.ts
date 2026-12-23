@@ -70,7 +70,7 @@ function start(): Promise<boolean> {
 }
 
 export interface OutfitJob {
-  /** The photo as it will be shown: the working copy, or the cut-out on its new background. */
+  /** The working copy of the photo, on its own background. */
   photo: HTMLCanvasElement;
   markers: Markers;
   outfit: AiOutfitId;
