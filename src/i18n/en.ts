@@ -371,6 +371,7 @@ export const en = {
   sharpFixed: 'Your photo looked a little blurry, so it was sharpened.',
   sharpVery: 'Your photo is very blurry. Sharpening helps a little, but a new photo in good light will look much better.',
   sharpUnknown: 'Blur could not be checked because no face was found.',
+  frameTrimmed: 'Your picture had a plain border around it, so we trimmed it off.',
   blurSharpened: 'Your photo looked a little blurry, so we sharpened it. You can change this in the Retouch tab.',
   blurVery: 'Your photo is very blurry. We sharpened it, but please retake it in good light, holding the camera steady.',
   blurRetakeNoEdits: 'Your photo looks blurry. This document may not accept edited photos, so please retake it in good light, holding the camera steady.',
