@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../i18n';
 import { PRESETS, presetLabel, type Preset } from '../lib/presets';
 import { CATEGORIES, type AllFilter } from '../lib/categories';
-import { AppMark, HeroArt, Icon, Person, Photo, PHOTOS } from '../components/Art';
+import { AppMark, Icon, Person, Photo, PHOTOS } from '../components/Art';
+import HeroCarousel from '../components/HeroCarousel';
 import Notice from '../components/Notice';
 import ThemeToggle from '../components/ThemeToggle';
 import { cloudOutfitConfigured } from '../lib/cloudOutfit';
@@ -57,7 +58,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
             <ThemeToggle className="size-10 bg-bg/70 backdrop-blur hover:bg-tint-hover hover:text-tint-ink" />
           </div>
         </div>
-        <Hero />
+        <HeroCarousel slides={heroSlides()} />
         </div>
       </header>
 
@@ -152,40 +153,6 @@ function Quick({ icon, label, onClick }: { icon: React.ReactNode; label: string;
   );
 }
 
-/** Auto-advancing banner with dots (pauses for reduced motion and on hover/focus). */
-function Hero() {
-  const [i, setI] = useState(0);
-  const paused = useRef(false);
-  const slides = cloudOutfitConfigured() || aiEnhanceConfigured() ? t.heroSlides.map((sl, i) => (i === 1 ? { ...sl, sub: t.heroPrivateSubCloud } : sl)) : t.heroSlides;
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const id = setInterval(() => !paused.current && setI((n) => (n + 1) % slides.length), 5000);
-    return () => clearInterval(id);
-  }, [slides.length]);
-  const s = slides[i];
-  return (
-    <div
-      className="relative grid h-52 grid-cols-[1.1fr_1fr] items-center gap-2 pb-8 sm:h-60 wide:h-72 [@media(max-height:560px)]:h-52 wide:grid-cols-[1.4fr_1fr] wide:gap-10"
-      aria-roledescription="carousel"
-      aria-label={t.heroLabel}
-      onMouseEnter={() => (paused.current = true)}
-      onMouseLeave={() => (paused.current = false)}
-      onFocus={() => (paused.current = true)}
-      onBlur={() => (paused.current = false)}
-    >
-      <div className="flex flex-col gap-1.5" aria-live="polite">
-        <span className="font-display text-sm font-semibold italic text-warn">{s.kicker}</span>
-        <p className="m-0 font-display text-[26px] font-bold leading-tight text-tint-ink sm:text-3xl wide:text-5xl [@media(max-height:560px)]:text-3xl">{s.title}</p>
-        <p className="m-0 border-l-2 border-tint-ink/40 pl-2 text-sm text-muted wide:text-base">{s.sub}</p>
-      </div>
-      <HeroArt />
-      <div className="absolute bottom-9 left-1/2 flex -translate-x-1/2 gap-1.5">
-        {slides.map((_, n) => (
-          <button key={n} className="group flex h-6 items-center rounded-full px-0.5" aria-label={t.heroDot(n + 1)} aria-current={n === i} onClick={() => setI(n)}>
-            <span className={`block h-1.5 rounded-full transition-all ${n === i ? 'w-5 bg-tint-ink' : 'w-1.5 bg-tint-ink/35 group-hover:bg-tint-ink/70'}`} />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
+/** Banner slides; the privacy one is reworded when this build has optional cloud features. */
+const heroSlides = () =>
+  cloudOutfitConfigured() || aiEnhanceConfigured() ? t.heroSlides.map((sl, i) => (i === 1 ? { ...sl, sub: t.heroPrivateSubCloud } : sl)) : t.heroSlides;
