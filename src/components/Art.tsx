@@ -233,6 +233,18 @@ export const Icon = {
       <path d="M15 5l-7 7 7 7" />
     </svg>
   ),
+  undo: (p: { className?: string }) => (
+    <svg viewBox="0 0 24 24" className={p.className ?? 'size-5'} aria-hidden="true" {...stroke}>
+      <path d="M9 14L4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </svg>
+  ),
+  redo: (p: { className?: string }) => (
+    <svg viewBox="0 0 24 24" className={p.className ?? 'size-5'} aria-hidden="true" {...stroke}>
+      <path d="M15 14l5-5-5-5" />
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </svg>
+  ),
   chevron: (p: { className?: string }) => (
     <svg viewBox="0 0 24 24" className={p.className ?? 'size-5'} aria-hidden="true" {...stroke}>
       <path d="M9 5l7 7-7 7" />

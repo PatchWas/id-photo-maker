@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppState } from '../state';
 import { cloudConsent, isAiOutfit, onDevice } from './outfit';
 import { makeOutfitLayer } from './aiOutfit';
@@ -6,6 +6,8 @@ import { cloudOutfitConfigured, cloudPaused, makeCloudOutfitLayer, type CloudErr
 import { newCanvas } from './render';
 import { personMask } from './upload';
 import type { Mask } from './mask';
+import type { Markers } from './geometry';
+import { tooLittleMemory } from './device';
 
 /** The photo with the new outfit on, still on its own background. */
 export interface Dressed {
@@ -28,6 +30,14 @@ export type AiOutfitRun =
   | { status: 'done'; dressed: Dressed; id: string; fellBack?: CloudError }
   | { status: 'failed'; fellBack?: CloudError };
 
+/** A finished outfit, kept so that undo, redo and picking it again are instant and use no cloud quota. */
+interface Kept {
+  by: 'cloud' | 'device';
+  id: string;
+  markers: Markers;
+  dressed: Dressed;
+}
+
 /**
  * Runs the AI outfit model when an AI outfit is picked, and again when the photo or the head
  * markers change (not when the photo is only moved or zoomed).
@@ -41,8 +51,12 @@ export function useAiOutfit(state: AppState): AiOutfitRun {
   const id = state.outfit.id;
   const cloud = state.outfit.cloud;
   const [run, setRun] = useState<AiOutfitRun>({ status: 'off' });
+  // The last few outfits for this photo, newest last (each is two photo-sized pictures).
+  const kept = useRef<{ full: HTMLCanvasElement | null; list: Kept[] }>({ full: null, list: [] });
+  const full = photo?.full ?? null;
 
   useEffect(() => {
+    if (kept.current.full !== full) kept.current = { full, list: [] };
     if (!photo || !markers || !isAiOutfit(id)) {
       setRun({ status: 'off' });
       return;
@@ -50,17 +64,26 @@ export function useAiOutfit(state: AppState): AiOutfitRun {
     let live = true;
     const abort = new AbortController();
     const runId = (cloud ? 'cloud:' : '') + id;
+    const useCloud = cloud && cloudOutfitConfigured() && cloudConsent() === 'yes' && !cloudPaused();
+    const hit = kept.current.list.find((k) => k.by === (useCloud ? 'cloud' : 'device') && k.id === id && k.markers === markers && k.dressed.src === photo.src);
+    if (hit) {
+      setRun({ status: 'done', dressed: hit.dressed, id: runId });
+      return;
+    }
     // keep the last result for this outfit on screen meanwhile
     setRun((r) => ((r.status === 'done' || r.status === 'working') && r.id === runId && r.dressed?.src === photo.src ? { status: 'working', dressed: r.dressed, id: runId } : { status: 'working' }));
     // wait for slider drags (edge softness, markers) to settle before a multi-second run
     const timer = setTimeout(async () => {
       const src = photo.src;
-      const finish = async (layer: HTMLCanvasElement, fellBack?: CloudError) => {
+      const finish = async (layer: HTMLCanvasElement, by: Kept['by'], fellBack?: CloudError) => {
         const [c, ctx] = newCanvas(src.width, src.height);
         ctx.drawImage(src, 0, 0);
         ctx.drawImage(layer, 0, 0);
         const m = await personMask(c, mask, state.bg.tolerance);
-        if (live) setRun({ status: 'done', dressed: { layer, photo: c, mask: m, src }, id: runId, fellBack });
+        if (!live) return;
+        const dressed: Dressed = { layer, photo: c, mask: m, src };
+        kept.current.list = [...kept.current.list, { by, id, markers, dressed }].slice(tooLittleMemory() ? -2 : -4);
+        setRun({ status: 'done', dressed, id: runId, fellBack });
       };
       // The cloud model first (when the site has one and the user agreed); the on-device model
       // when it can't answer, e.g. once the day's free allowance is used up.
@@ -69,7 +92,7 @@ export function useAiOutfit(state: AppState): AiOutfitRun {
         const r = await makeCloudOutfitLayer({ photo: src, markers, outfit: id }, abort.signal);
         if (!live) return;
         if ('layer' in r) {
-          await finish(r.layer);
+          await finish(r.layer, 'cloud');
           return;
         }
         fellBack = r.error;
@@ -81,7 +104,7 @@ export function useAiOutfit(state: AppState): AiOutfitRun {
       }
       const layer = await makeOutfitLayer({ photo: src, markers, outfit: id }, (loaded, total) => live && setRun({ status: 'loading', loaded, total }));
       if (!live) return;
-      if (layer) await finish(layer, fellBack);
+      if (layer) await finish(layer, 'device', fellBack);
       else setRun({ status: 'failed', fellBack });
       // each cloud run is a request to the service, so wait longer for drags to end
     }, cloud ? 1200 : 350);
