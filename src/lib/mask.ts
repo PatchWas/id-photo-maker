@@ -432,7 +432,9 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
     // The head itself is left alone: the top of the head (above the eyes, over the face width)
     // is dense hair with a scalp parting that can be close to the wall colour, and the face and
     // ears (down to the chin, a little wider than the face) have shadows that can be too.
-    // Loose strands beside the neck and over the shoulders are still cleaned.
+    // Loose strands beside the neck are still cleaned, down to about the shoulders. Lower down
+    // the clothes are behind the hair, not the wall, and a top in the colour of the hair can't be
+    // told from hair here: its folds and pattern would be cut out as wall between strands.
     if (head && gz > 0) {
       const x = i % W,
         y = (i / W) | 0;
@@ -440,7 +442,8 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
       const chinY = head.top + head.u;
       const topOfHead = Math.max(smooth(0.8, 1, dx), smooth(head.eyesY - head.u * 0.05, head.eyesY + head.u * 0.05, y));
       const faceAndEars = Math.max(smooth(1.2, 1.4, dx), smooth(chinY - head.u * 0.05, chinY + head.u * 0.05, y));
-      gz *= Math.min(topOfHead, faceAndEars);
+      const aboveShoulders = smooth(chinY + head.u * 0.4, chinY + head.u * 0.25, y);
+      gz *= Math.min(topOfHead, faceAndEars) * aboveShoulders;
     }
     if (gz > 0) {
       const h0 = Fh[0][i] - Bw[0][i],

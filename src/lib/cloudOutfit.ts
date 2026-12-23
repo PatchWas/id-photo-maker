@@ -8,7 +8,7 @@ import type { Markers } from './geometry';
 import type { AnyOutfitId } from './outfit';
 import { GROW, invert, jawMask, keepMask, matchBackground, modelFrame } from './outfitModel';
 import { drawClamped, warp } from './aiOutfit';
-import { parse } from './parsing';
+import { parse, parseWithHair } from './parsing';
 import { newCanvas } from './render';
 
 const URL_ = (import.meta.env.VITE_CLOUD_OUTFIT_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
@@ -52,7 +52,7 @@ export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; mark
   drawClamped(mctx, job.photo);
   const input = mctx.getImageData(0, 0, w, h).data;
 
-  const p = await parse(job.photo);
+  const p = await parseWithHair(job.photo);
   const hair = p ? warp(p.hair, p.w, p.h, job.photo, T, w, h) : null;
   const bgIn = p ? warp(p.background, p.w, p.h, job.photo, T, w, h) : null;
 
