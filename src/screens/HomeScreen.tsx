@@ -36,16 +36,18 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
 
   return (
     <div className="flex min-h-dvh w-full flex-col">
-      {/* Floating bar: the page scrolls under the glass */}
+      {/* Floating bar: the page scrolls under the glass. Below 640px the search and language buttons show only their icons. */}
       <header className="pointer-events-none sticky top-0 z-20 px-4 pt-[max(8px,env(safe-area-inset-top))] wide:px-8">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 py-2 *:pointer-events-auto wide:max-w-7xl 2xl:max-w-[1600px]">
-          <h1 ref={lens} className="glass m-0 flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full pl-2.5 pr-4 text-[17px] font-bold">
-            <AppMark />
-            {t.appName}
+          <h1 ref={lens} className="glass m-0 flex min-h-11 items-center gap-2 rounded-full px-3 text-[15px] font-bold min-[400px]:pl-2.5 min-[400px]:pr-4 min-[400px]:text-[17px]">
+            <span className="hidden shrink-0 min-[350px]:flex">
+              <AppMark />
+            </span>
+            <span className="truncate leading-normal">{t.appName}</span>
           </h1>
-          <div className="flex items-center gap-2">
-            <button ref={lens} className="glass inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm text-ink hover:text-tint-ink" onClick={() => onOpenAll('all', { search: true })}>
-              <Icon.search /> <span className="sr-only whitespace-nowrap min-[440px]:not-sr-only">{t.searchOpen}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button ref={lens} className="glass inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm text-ink hover:text-tint-ink" onClick={() => onOpenAll('all', { search: true })} aria-label={t.searchOpen} title={t.searchOpen}>
+              <Icon.search /> <span className="hidden whitespace-nowrap sm:inline">{t.searchOpen}</span>
             </button>
             <button
               ref={lens}
@@ -54,7 +56,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
               aria-label={t.switchLanguageLabel}
               title={t.switchLanguageLabel}
             >
-              <Icon.globe /> <span className="hidden min-[400px]:inline">{t.switchLanguage}</span>
+              <Icon.globe /> <span className="hidden whitespace-nowrap sm:inline">{t.switchLanguage}</span>
             </button>
             <ThemeToggle className="size-11 hover:text-tint-ink" />
           </div>
