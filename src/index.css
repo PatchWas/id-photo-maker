@@ -115,7 +115,14 @@ input[type='range'] { accent-color: var(--color-brand); height: 28px; }
 }
 
 /* Redesign helpers */
-/* Processing popup: the wand winds up, flicks (28%), and the edited photo spreads out from its
+/* Upload popup: a photo slides out of the printer */
+@keyframes print-out {
+  0% { transform: translateY(30px); }
+  70% { transform: translateY(0); }
+  100% { transform: translateY(0); }
+}
+.animate-print { animation: print-out 1.6s ease-in-out infinite alternate; }
+/* Edit popup: the wand winds up, flicks (28%), and the edited photo spreads out from its
    tip with a ring of light and sparkles. Without motion: the edited photo, wand and sparkles. */
 @keyframes magic-wand {
   0%, 100% { transform: rotate(4deg); }
