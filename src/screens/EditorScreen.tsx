@@ -266,9 +266,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
         )}
       </div>
 
-      {/* Bottom panel */}
-      <section className="flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_var(--color-shadow)] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden wide:rounded-[28px]" aria-label={t.editorTabs}>
-        <div role="tablist" className="grid grid-cols-4 px-2 pt-2">
+      {/* Bottom panel. On phones the print layout keeps only print and save: the photo is edited in the single photo view. */}
+      <section className={`flex flex-col rounded-t-[28px] bg-bg shadow-[0_-6px_24px_var(--color-shadow)] wide:col-start-2 wide:row-start-2 wide:m-3 wide:mt-1 wide:min-h-0 wide:overflow-hidden wide:rounded-[28px] ${view === 'layout' ? 'phone:wide:self-end' : ''}`} aria-label={t.editorTabs}>
+        <div role="tablist" className={`grid grid-cols-4 px-2 pt-2 ${view === 'layout' ? 'phone:hidden' : ''}`}>
           {TABS.map((x) => (
             <button
               key={x.id}
@@ -284,7 +284,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
             </button>
           ))}
         </div>
-        <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1">
+        <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={`h-[190px] overflow-y-auto px-4 pb-2 pt-2 wide:h-auto wide:min-h-0 wide:flex-1 ${view === 'layout' ? 'phone:hidden' : ''}`}>
           {doNotCrop && tab !== 'size' ? (
             <Notice tone="warn">{t.doNotCrop}</Notice>
           ) : tab === 'size' ? (
@@ -297,7 +297,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
             <OutfitPanel state={state} set={set} editsNo={editsNo} run={aiOutfit} />
           )}
         </div>
-        <div className="px-4 pt-2" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+        <div className={`px-4 pt-2 ${view === 'layout' ? 'phone:pt-4' : ''}`} style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
           {view === 'layout' ? (
             <>
               <p className="m-0 mb-2 text-center text-xs text-muted" role={printMsg ? 'status' : undefined}>
