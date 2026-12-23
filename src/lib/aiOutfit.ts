@@ -7,7 +7,7 @@ import type { Markers } from './geometry';
 import { AI_OUTFITS, type AiOutfitId } from './outfit';
 import { GROW, GROW_SMALL, invert, jawMask, keepMask, modelFrame, type Affine } from './outfitModel';
 import { tooLittleMemory } from './device';
-import { parse } from './parsing';
+import { parseWithHair } from './parsing';
 import { newCanvas } from './render';
 
 declare const __AI_MODE__: 'local' | 'cdn';
@@ -98,7 +98,7 @@ export async function makeOutfitLayer(job: OutfitJob, progress?: (loaded: number
   const mask = jawMask(job.markers, T, w, h);
   // Hair that falls over the clothes stays on top of the new outfit, and the outfit stays off
   // the background.
-  const p = await parse(job.photo);
+  const p = await parseWithHair(job.photo);
   const keep = p ? keepMask(warp(p.hair, p.w, p.h, job.photo, T, w, h), warp(p.background, p.w, p.h, job.photo, T, w, h), w, h) : null;
 
   const id = nextId++;
