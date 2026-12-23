@@ -18,11 +18,13 @@ import { plainWallMask } from '../lib/upload';
 import { BLUR } from '../lib/enhance';
 import { aiEnhanceConfigured, enhanceConsent, giveEnhanceConsent } from '../lib/aiEnhance';
 import type { AiEnhanceRun } from '../lib/useAiEnhance';
+import { editJob, type EditKind } from '../lib/editJob';
 import Stage, { useStats } from '../components/Stage';
 import ScrollRow from '../components/ScrollRow';
 import MarkerEditor from '../components/MarkerEditor';
 import AreaBrush from '../components/AreaBrush';
 import BottomSheet from '../components/BottomSheet';
+import EditProgress from '../components/EditProgress';
 import ExportSheet from '../components/ExportSheet';
 import Notice from '../components/Notice';
 import { Badges, OfficialLink, specLine } from '../components/PresetMeta';
@@ -91,6 +93,18 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const dressed = doNotCrop ? null : dressedOf(aiOutfit);
   const outfitLayer = dressed?.layer ?? null;
   const light = doNotCrop ? null : studioLight.lit;
+
+  // Progress popup for the slow edits. Not over the marker editor: moving a marker redoes the
+  // outfit in the background, and the popup would interrupt the drag.
+  const { id: outfitId, cloud: outfitCloud } = state.outfit;
+  const outfitBy = outfitCloud && cloudOutfitConfigured() && !cloudPaused() && cloudConsent() === 'yes' ? 'cloud' : isAiOutfit(outfitId) && onDevice(outfitId) ? 'device' : null;
+  const job = markersOpen ? null : editJob({ outfit: aiOutfit, outfitBy, light: studioLight.run, enhance: aiEnhance.status });
+  const editSucceeded = (k: EditKind) => !markersOpen && (k === 'enhance' ? state.aiEnhance.on : k === 'light' ? studioLight.run.status === 'done' : aiOutfit.status === 'done');
+  const cancelEdit = (k: EditKind) => {
+    if (k === 'enhance') aiEnhance.toggle(false);
+    else if (k === 'light') set((s) => ({ light: { ...s.light, on: false } }));
+    else set((s) => ({ outfit: { ...s.outfit, id: 'none' } }));
+  };
 
   // Open the marker editor straight away when the face could not be found.
   useEffect(() => {
@@ -326,6 +340,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
         </div>
       </BottomSheet>
       <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} />
+      <EditProgress job={job} succeeded={editSucceeded} onCancel={cancelEdit} />
       {area && bg && baseCut && (
         <AreaBrush
           src={dressed?.photo ?? photo.src}

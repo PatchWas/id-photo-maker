@@ -1,6 +1,6 @@
 // The app's own illustrations and icons (plain SVG), plus the realistic example photos.
 // The photos are AI-generated pictures of a fictional person (not a real individual).
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import heroAfter from '../assets/examples/hero-after.webp';
 import heroBefore from '../assets/examples/hero-before.webp';
 import tile1inch from '../assets/examples/tile-1inch.webp';
@@ -111,25 +111,70 @@ export function Verdict({ ok }: { ok: boolean }) {
   );
 }
 
-/** Small printer with a photo sliding out, for the processing popup. */
-export function Printer() {
+/** Sparkles thrown by the wand, all landing clear of the face: where each lands (px from the tip), size, colour, delay (s). */
+const SPARKS: [number, number, number, string, number][] = [
+  [-78, -92, 1.1, '#FFC94D', 0.08],
+  [-34, -112, 0.75, '#FF9EC4', 0.02],
+  [26, -104, 1.25, '#FFC94D', 0.1],
+  [48, -58, 0.8, '#8FC1FF', 0],
+  [-98, -34, 0.8, '#8FC1FF', 0.05],
+  [-90, 26, 1.05, '#FFC94D', 0.12],
+  [-40, 46, 0.7, '#FF9EC4', 0.03],
+  [22, -74, 0.6, '#FFFFFF', 0],
+  [-82, -58, 0.55, '#FFFFFF', 0.06],
+];
+
+/** A magic wand for the processing popup: it flicks, and the "before" example photo turns into the "after" one. */
+export function MagicPhoto() {
   return (
-    <svg width="112" height="96" viewBox="0 0 112 96" aria-hidden="true" className="overflow-visible">
-      <rect x="22" y="22" width="68" height="18" rx="3" fill="#C9D4E5" />
-      <g className="animate-print">
-        <rect x="32" y="4" width="48" height="52" rx="2" fill="#fff" stroke="#D5DCE8" />
-        <rect x="36" y="8" width="40" height="44" fill="#BFD6F6" />
-        <circle cx="56" cy="24" r="8" fill="#F1C9A8" />
-        <path d="M54 14c-6 0-9 5-8 10 3-4 8-6 15-5 1-3-2-5-7-5z" fill="#3A2A22" />
-        <path d="M40 52c1-10 7-14 16-14s15 4 16 14z" fill="#2B3447" />
-      </g>
-      <rect x="10" y="36" width="92" height="38" rx="9" fill="#8C9BB8" />
-      <rect x="10" y="36" width="92" height="12" rx="6" fill="#A3B0C8" />
-      <rect x="22" y="56" width="50" height="7" rx="3.5" fill="#E9EEF6" />
-      <circle cx="82" cy="59.5" r="3" fill="#9FB0CC" />
-      <circle cx="92" cy="59.5" r="3" fill="#3FBF86" />
-      <rect x="24" y="74" width="64" height="10" rx="2" fill="#6F7E9C" />
-    </svg>
+    <div className="relative mb-2 mr-2 h-[156px] w-[130px]" aria-hidden="true">
+      <div className="absolute inset-0 overflow-hidden rounded-xl shadow-[0_6px_18px_var(--color-shadow-strong)] ring-1 ring-line">
+        {/* turned and moved so the eyes sit where they are in the "after" photo */}
+        <div className="absolute inset-0 origin-[52%_35.4%] -translate-x-[1.7%] translate-y-[3.2%] rotate-[5.4deg] scale-[1.2]">
+          <Photo src={PHOTOS.heroBefore} className="block size-full" fallback={<div className="size-full bg-track" />} />
+        </div>
+        {/* spreads out from the tip of the wand */}
+        <div className="magic-reveal absolute inset-0">
+          <div className="absolute inset-0 origin-[50.3%_38.6%] scale-[1.2]">
+            <Photo src={PHOTOS.heroAfter} className="block size-full" fallback={<div className="size-full bg-tint" />} />
+          </div>
+        </div>
+        <span className="magic-ring absolute left-[72%] top-[66%] -ml-[140px] -mt-[140px] size-[280px] rounded-full border-[10px] border-white/80 shadow-[0_0_22px_8px_rgb(255_214_110/0.75),inset_0_0_18px_6px_rgb(255_214_110/0.6)]" />
+      </div>
+      {/* everything here is placed from the tip of the wand */}
+      <div className="absolute left-[72%] top-[66%]">
+        <svg viewBox="0 0 80 80" className="magic-wand absolute -left-[10px] -top-[10px] size-[80px] overflow-visible drop-shadow-[0_3px_4px_rgb(0_0_0/0.35)]">
+          <defs>
+            <linearGradient id="wand-stick" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stopColor="#151B33" />
+              <stop offset="0.55" stopColor="#4A5688" />
+              <stop offset="1" stopColor="#1D2545" />
+            </linearGradient>
+            <linearGradient id="wand-tip" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stopColor="#C9D2E6" />
+              <stop offset="0.5" stopColor="#FFFFFF" />
+              <stop offset="1" stopColor="#D5DCEC" />
+            </linearGradient>
+          </defs>
+          <g transform="translate(10 10) rotate(45)">
+            <rect x="0" y="-4" width="80" height="8" rx="3" fill="url(#wand-stick)" stroke="#8894BD" strokeWidth="0.8" />
+            <rect x="0" y="-4" width="17" height="8" rx="3" fill="url(#wand-tip)" />
+            <rect x="66" y="-4" width="14" height="8" rx="3" fill="url(#wand-tip)" />
+          </g>
+        </svg>
+        <span className="magic-glow absolute -left-5 -top-5 size-10 rounded-full bg-[radial-gradient(circle,#fff_0%,rgb(255_221_130/0.9)_30%,transparent_70%)]" />
+        {SPARKS.map(([x, y, k, color, delay]) => (
+          <svg
+            key={`${x} ${y}`}
+            viewBox="-8 -8 16 16"
+            className="magic-spark absolute -left-2.5 -top-2.5 size-5"
+            style={{ '--x': `${x}px`, '--y': `${y}px`, '--k': k, animationDelay: `${delay}s` } as CSSProperties}
+          >
+            <path d="M0-7C.8-2 2-.8 7 0 2 .8.8 2 0 7-.8 2-2 .8-7 0-2-.8-.8-2 0-7z" fill={color} />
+          </svg>
+        ))}
+      </div>
+    </div>
   );
 }
 
