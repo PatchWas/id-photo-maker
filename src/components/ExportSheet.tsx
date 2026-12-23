@@ -142,7 +142,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
       <div className="flex flex-col gap-4">
         <div className={`grid gap-2 ${mode === 'sheet' ? 'grid-cols-3' : 'grid-cols-2'}`} role="radiogroup" aria-label={t.format}>
           {(mode === 'sheet' ? (['jpeg', 'png', 'pdf'] as const) : (['jpeg', 'png'] as const)).map((f) => (
-            <button key={f} role="radio" aria-checked={fmt === f} className="chip justify-center aria-checked:border-brand aria-checked:bg-brand aria-checked:text-brand-ink" onClick={() => setFmt(f)}>
+            <button key={f} role="radio" aria-checked={fmt === f} className="chip justify-center" onClick={() => setFmt(f)}>
               {FMT_LABEL[f]}
             </button>
           ))}
@@ -155,7 +155,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
         </p>
         {!canSave && <p className="m-0 text-sm text-muted">{t.saveUnavailable}</p>}
 
-        <div className="flex flex-col gap-2 rounded-2xl bg-panel p-4">
+        <div className="flex flex-col gap-2 frost rounded-3xl p-4">
           <h3 className="m-0 text-lg font-bold">{t.checklistTitle}</h3>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {checks.map((c) => (
@@ -188,7 +188,7 @@ const ICON: Record<Status, { ch: string; cls: string; sr: () => string }> = {
   pass: { ch: '✓', cls: 'bg-ok text-on-fill', sr: () => t.pass },
   warn: { ch: '!', cls: 'bg-warn text-on-fill', sr: () => t.warn },
   fail: { ch: '✕', cls: 'bg-accent text-on-fill', sr: () => t.fail },
-  manual: { ch: '?', cls: 'bg-bg text-ink ring-1 ring-line', sr: () => t.manualCheck },
+  manual: { ch: '?', cls: 'bg-panel text-ink ring-1 ring-muted', sr: () => t.manualCheck },
 };
 
 function StatusIcon({ s }: { s: Status }) {

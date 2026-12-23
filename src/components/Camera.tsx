@@ -82,7 +82,7 @@ export default function Camera({ onClose, onCapture, onUnavailable }: { onClose:
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t.takePhoto} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="flex w-full max-w-lg flex-col gap-3 rounded-3xl bg-bg p-4">
+      <div className="flex w-full max-w-lg flex-col gap-3 glass-thick rounded-[36px] p-4">
         {failed ? (
           <>
             <p className="m-0">{t.cameraUnavailable}</p>
@@ -104,7 +104,7 @@ export default function Camera({ onClose, onCapture, onUnavailable }: { onClose:
           </>
         ) : (
           <>
-            <div className="relative overflow-hidden rounded-xl bg-black">
+            <div className="relative overflow-hidden rounded-3xl bg-black">
               <video ref={video} autoPlay playsInline muted className={`block w-full ${rear ? '' : '-scale-x-100'}`} />
               {/* head guide */}
               <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 75" preserveAspectRatio="none" aria-hidden="true">
@@ -113,7 +113,7 @@ export default function Camera({ onClose, onCapture, onUnavailable }: { onClose:
               {canSwitch && (
                 <button
                   type="button"
-                  className="absolute right-3 bottom-3 grid size-12 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80 aria-disabled:opacity-60"
+                  className="absolute right-3 bottom-3 grid size-12 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/30 backdrop-blur hover:bg-black/80 aria-disabled:opacity-60"
                   aria-label={t.switchCamera}
                   title={t.switchCamera}
                   aria-disabled={switching}

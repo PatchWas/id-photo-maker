@@ -63,8 +63,8 @@ export default function ProcessingDialog({ art = 'printer', target, seconds, hin
 
   const mb = (n: number) => Math.round(n / 1e6);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6 backdrop-blur-sm" onKeyDown={onKeyDown}>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="proc-title" aria-describedby="proc-hint" className="flex w-full max-w-[300px] flex-col items-center gap-2 rounded-3xl bg-bg px-6 pb-7 pt-8 text-center shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-6" onKeyDown={onKeyDown}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="proc-title" aria-describedby="proc-hint" className="flex w-full max-w-[300px] flex-col items-center gap-2 glass-thick rounded-[36px] px-6 pb-7 pt-8 text-center">
         {art === 'wand' ? <MagicPhoto /> : <Printer />}
         <p id="proc-title" className="m-0 mt-2 text-lg font-semibold tabular-nums" aria-live="polite">
           {t.processing(pct)}

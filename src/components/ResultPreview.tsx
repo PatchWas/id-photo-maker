@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
+import { lens } from '../lib/liquidGlass';
 import { Icon } from './Art';
 
 interface Props {
@@ -35,7 +36,7 @@ export default function ResultPreview({ single, size, onClose, onSave }: Props) 
     <dialog
       ref={dialog}
       aria-labelledby="result-preview-title"
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-panel p-0 text-ink"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none ambient border-0 p-0 text-ink"
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -43,7 +44,7 @@ export default function ResultPreview({ single, size, onClose, onSave }: Props) 
     >
       <div className="flex h-full flex-col gap-3 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
         <div className="grid grid-cols-[44px_1fr_44px] items-center gap-2">
-          <button className="inline-flex size-11 items-center justify-center rounded-full bg-bg shadow-sm hover:bg-tint" onClick={onClose} aria-label={t.back}>
+          <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" onClick={onClose} aria-label={t.back}>
             <Icon.back />
           </button>
           <div className="text-center">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
+import { lens } from '../lib/liquidGlass';
 import { apply, readPref, resolve, savePref, STORAGE_KEY, watchSystem, type ThemePref } from '../lib/theme';
 
 /** Shared theme state: one source of truth even if several toggles are on screen. */
@@ -50,7 +51,7 @@ export default function ThemeToggle({ className = '' }: { className?: string }) 
   const dark = theme === 'dark';
   const text = dark ? t.themeToLight : t.themeToDark;
   return (
-    <button type="button" className={`inline-flex shrink-0 items-center justify-center rounded-full text-ink ${className}`} onClick={() => setPref(dark ? 'light' : 'dark')} aria-label={text} title={text}>
+    <button ref={lens} type="button" className={`glass inline-flex shrink-0 items-center justify-center rounded-full text-ink ${className}`} onClick={() => setPref(dark ? 'light' : 'dark')} aria-label={text} title={text}>
       {dark ? <SunIcon /> : <MoonIcon />}
     </button>
   );

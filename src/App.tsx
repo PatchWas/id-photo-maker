@@ -235,7 +235,7 @@ export default function App() {
   const editorReady = screen.name === 'editor' && preset && photo && spec && state.framing;
 
   return (
-    <div className="min-h-dvh bg-bg" data-lang={lang}>
+    <div className="min-h-dvh" data-lang={lang}>
       {screen.name === 'home' && <HomeScreen onPick={pickPreset} onOpenAll={(filter, o) => go({ name: 'all', filter, ...o, from: 'home' })} onTips={() => setSheet('tips')} onToggleLang={toggleLang} />}
       {screen.name === 'all' && (
         <AllSpecsScreen key={`${screen.filter}-${screen.search}-${screen.custom}`} initialFilter={screen.filter} focusSearch={screen.search} openCustom={screen.custom} onBack={back} onPick={pickPreset} />
@@ -276,7 +276,7 @@ export default function App() {
               )}
               {preset && <p className="m-0 truncate text-center text-sm text-muted">{presetLabel(preset)}</p>}
               <div className="grid grid-cols-2 gap-3">
-                <button className="min-h-13 rounded-full bg-tint text-lg font-semibold text-tint-ink hover:bg-tint-hover" onClick={() => setCamera(true)}>
+                <button className="btn-ghost min-h-13 rounded-full text-lg text-tint-ink" onClick={() => setCamera(true)}>
                   {t.takePhoto}
                 </button>
                 <button className="btn-primary min-h-13 rounded-full text-lg" onClick={() => fileRef.current?.click()}>

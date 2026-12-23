@@ -44,7 +44,7 @@ export default function PhotoExamples({ warning }: { warning?: string | null }) 
         ))}
       </ul>
       {warning && <p className="m-0 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">{warning}</p>}
-      <div className="flex gap-3 rounded-2xl bg-panel p-4">
+      <div className="flex gap-3 frost rounded-3xl p-4">
         <span className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-tint text-brand">
           <ShieldIcon className="size-6" />
         </span>

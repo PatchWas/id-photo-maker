@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
+import { lens } from '../lib/liquidGlass';
+import { rangeFill } from '../lib/rangeFill';
+import GlassThumb from './GlassThumb';
 import { strokeLine, touchAlpha, union, hasEdits, type Rect } from '../lib/touchup';
 
 interface Props {
@@ -307,7 +310,7 @@ export default function AreaBrush({ src, base, touch, bgColor, onCancel, onApply
 
   const cursorR = screenRadius(size);
   return (
-    <div role="dialog" aria-modal="true" aria-label={t.tabArea} className="fixed inset-0 z-50 flex flex-col bg-panel wide:flex-row">
+    <div role="dialog" aria-modal="true" aria-label={t.tabArea} className="ambient fixed inset-0 z-50 flex flex-col wide:flex-row">
       {/* Photo */}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
@@ -355,7 +358,7 @@ export default function AreaBrush({ src, base, touch, bgColor, onCancel, onApply
               <path d="M15 14l5-5-5-5" />
               <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
             </ToolBtn>
-            <button className="min-h-10 rounded-full bg-bg/90 px-4 text-sm font-medium shadow-sm hover:bg-tint disabled:opacity-40" disabled={!edited} onClick={reset}>
+            <button ref={lens} className="glass min-h-11 rounded-full px-4 text-sm font-medium" disabled={!edited} onClick={reset}>
               {t.areaReset}
             </button>
           </div>
@@ -369,9 +372,10 @@ export default function AreaBrush({ src, base, touch, bgColor, onCancel, onApply
           </div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3">
-          <div className="pointer-events-auto flex rounded-full bg-bg/90 p-1 shadow-sm" role="radiogroup" aria-label={t.areaView}>
+          <div ref={lens} className="glass pointer-events-auto flex rounded-full p-1" role="radiogroup" aria-label={t.areaView}>
+            <GlassThumb index={view === 'mask' ? 0 : 1} />
             {(['mask', 'result'] as const).map((v) => (
-              <button key={v} role="radio" aria-checked={view === v} className={`min-h-9 rounded-full px-4 text-sm ${view === v ? 'bg-ink font-semibold text-bg' : 'text-muted hover:text-ink'}`} onClick={() => setView(v)}>
+              <button key={v} role="radio" aria-checked={view === v} className={`min-h-9 rounded-full px-4 text-sm text-ink ${view === v ? 'font-semibold' : ''}`} onClick={() => setView(v)}>
                 {v === 'mask' ? t.areaViewMask : t.areaViewResult}
               </button>
             ))}
@@ -381,24 +385,25 @@ export default function AreaBrush({ src, base, touch, bgColor, onCancel, onApply
 
       {/* Controls */}
       <section
-        className="flex flex-col gap-3 rounded-t-[28px] bg-bg px-5 pt-5 shadow-[0_-6px_24px_var(--color-shadow)] wide:w-[clamp(300px,30vw,400px)] wide:justify-end wide:rounded-none"
+        className="flex flex-col gap-3 glass-thick m-2 mt-0 rounded-[32px] px-5 pt-5 wide:m-3 wide:w-[clamp(300px,30vw,400px)] wide:justify-end"
         style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
         aria-label={t.areaTools}
       >
         <Row label={t.areaHardness} htmlFor="brush-hard">
-          <input id="brush-hard" type="range" min={0} max={100} step={1} value={hardness} onChange={(e) => setHardness(+e.target.value)} className="w-full" />
+          <input id="brush-hard" type="range" min={0} max={100} step={1} value={hardness} onChange={(e) => setHardness(+e.target.value)} className="w-full" style={rangeFill(hardness, 0, 100)} />
         </Row>
         <Row label={t.areaSize} htmlFor="brush-size">
-          <input id="brush-size" type="range" min={1} max={100} step={1} value={size} onChange={(e) => setSize(+e.target.value)} className="w-full" />
+          <input id="brush-size" type="range" min={1} max={100} step={1} value={size} onChange={(e) => setSize(+e.target.value)} className="w-full" style={rangeFill(size, 1, 100)} />
         </Row>
         <Row label={t.areaMode}>
-          <div className="flex rounded-full bg-track p-1" role="radiogroup" aria-label={t.areaMode}>
+          <div className="seg" role="radiogroup" aria-label={t.areaMode}>
+            <GlassThumb index={mode === 'erase' ? 0 : 1} />
             {(['erase', 'keep'] as const).map((m) => (
               <button
                 key={m}
                 role="radio"
                 aria-checked={mode === m}
-                className={`min-h-9 rounded-full px-5 text-sm ${mode === m ? 'bg-bg font-semibold text-brand shadow-sm' : 'text-muted hover:bg-bg/60 hover:text-ink'}`}
+                className={`min-h-9 rounded-full px-5 text-sm ${mode === m ? 'font-semibold text-tint-ink' : 'text-muted hover:text-ink'}`}
                 onClick={() => {
                   setMode(m);
                   if (!edited) setHint(true);
@@ -470,7 +475,7 @@ function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; ch
 
 function ToolBtn({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button className="inline-flex size-10 items-center justify-center rounded-full bg-bg/90 shadow-sm hover:bg-tint disabled:opacity-40" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         {children}
       </svg>
