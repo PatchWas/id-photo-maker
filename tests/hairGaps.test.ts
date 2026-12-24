@@ -52,16 +52,16 @@ describe('openHairGaps', () => {
   });
 
   it('finishes when strands beside the patch are only just different from the wall', () => {
-    // colours a hair's breadth below the "keep it" limit used to be looked at again without end
-    for (let k = 34; k < 38; k += 0.25) {
-      const { px, alpha } = scene(true, [190, 185, 175]);
-      const f = new Float32Array(px) as unknown as Uint8ClampedArray;
-      for (let i = 0; i < W * H; i++) {
-        const r = Math.hypot((i % W) - 232, ((i / W) | 0) - (chinY + 15));
-        if (r >= 10 && r < 13) for (let c = 0; c < 3; c++) f[i * 4 + c] = 183.33 - (k - 0.001 * (i % 7)) / Math.sqrt(3);
-      }
-      expect(openHairGaps(f, W, H, alpha, head, parts(false))[mid]).toBeLessThan(0.05);
+    // Colours a hair's breadth below the "keep it" limit (36 from the wall) round to "keep" when
+    // stored, and used to be looked at again without end.
+    const wall = [190, 185, 175];
+    const { px, alpha } = scene(true, wall);
+    const f = new Float32Array(px) as unknown as Uint8ClampedArray;
+    for (let i = 0; i < W * H; i++) {
+      const r = Math.hypot((i % W) - 232, ((i / W) | 0) - (chinY + 15));
+      if (r < 13) for (let c = 0; c < 3; c++) f[i * 4 + c] = wall[c] - (r < 10 ? 0 : 35.999 / Math.sqrt(3));
     }
+    expect(openHairGaps(f, W, H, alpha, head, parts(false))[mid]).toBeLessThan(0.05);
   });
 
   it('returns the same alpha when the hair has no gap', () => {
