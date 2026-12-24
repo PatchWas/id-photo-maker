@@ -1,7 +1,7 @@
 import { toOutput, type Framing, type Markers, type Pt } from './geometry';
 import { padJpeg, setJpegDpi, setPngDpi } from './dpi';
 import { MEASURE_HEAD_PX, sharpen } from './enhance';
-import { MAKEUP_KEYS, SKIN_KEYS, anyOn, retouchColour, shapeShift, warp, type Retouch } from './retouch';
+import { MAKEUP_KEYS, SKIN_KEYS, anyOn, retouchColour, shapeShift, stillEdges, warp, type Retouch } from './retouch';
 
 export interface RenderInput {
   src: HTMLCanvasElement; // working copy of the photo
@@ -40,7 +40,11 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   const { framing: f } = r;
   const scaled = { ...r, framing: { ...f, s: f.s * k } };
   paint(bctx, big.width, big.height, scaled, false);
-  const moved = warp(bctx.getImageData(0, 0, big.width, big.height).data, big.width, big.height, W, H, faceShape(scaled, big.width, big.height)!);
+  const px = bctx.getImageData(0, 0, big.width, big.height).data;
+  const pts = outputFace(scaled, big.width, big.height)!;
+  const slims = r.retouch.slim || r.retouch.jaw;
+  const still = slims ? stillEdges(px, big.width, big.height, { pts, skin: skinAt(scaled, big.width, big.height) }, r.retouch) : null;
+  const moved = warp(px, big.width, big.height, W, H, faceShape(scaled, big.width, big.height)!, still);
   ctx.putImageData(new ImageData(moved, W, H), 0, 0);
   brightnessContrast(ctx, W, H, r.retouch);
 }
@@ -52,23 +56,35 @@ function faceShape(r: RenderInput, W: number, H: number) {
   return pts && shapeShift(pts, r.retouch);
 }
 
+/** From here on, draw in source pixels. */
+function place(c: CanvasRenderingContext2D, f: Framing, W: number, H: number) {
+  c.translate(W / 2, H / 2);
+  c.scale(f.s, f.s);
+  c.rotate(-f.rot);
+  c.translate(-f.c.x, -f.c.y);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = 'high';
+}
+
+/** The skin map in output pixels (0..1), or null when there is none. */
+function skinAt(r: RenderInput, W: number, H: number): Float32Array | null {
+  if (!r.skinMap) return null;
+  const ctx = newCanvas(W, H)[1];
+  place(ctx, r.framing, W, H);
+  ctx.drawImage(r.skinMap, 0, 0, r.src.width, r.src.height);
+  const a = ctx.getImageData(0, 0, W, H).data;
+  return Float32Array.from({ length: W * H }, (_, i) => a[i * 4 + 3] / 255);
+}
+
 /** The photo with its background, outfit, light, sharpening, skin and makeup, before any shape change. */
 function paint(ctx: CanvasRenderingContext2D, W: number, H: number, r: RenderInput, original: boolean) {
   const { framing: f } = r;
   const replace = !original && r.bg && r.cut;
-  const place = (c: CanvasRenderingContext2D) => {
-    c.translate(W / 2, H / 2);
-    c.scale(f.s, f.s);
-    c.rotate(-f.rot);
-    c.translate(-f.c.x, -f.c.y);
-    c.imageSmoothingEnabled = true;
-    c.imageSmoothingQuality = 'high';
-  };
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = replace ? r.bg! : '#ffffff';
   ctx.fillRect(0, 0, W, H);
-  place(ctx);
+  place(ctx, f, W, H);
   const lit = original ? null : r.light;
   if (original && r.uploaded) ctx.drawImage(r.uploaded, 0, 0, r.src.width, r.src.height);
   else ctx.drawImage(replace ? (lit?.cut ?? r.cut!) : (lit?.src ?? r.src), 0, 0);
@@ -85,14 +101,7 @@ function paint(ctx: CanvasRenderingContext2D, W: number, H: number, r: RenderInp
   }
   const pts = outputFace(r, W, H);
   if (!pts || !(anyOn(r.retouch, SKIN_KEYS) || anyOn(r.retouch, MAKEUP_KEYS))) return;
-  let skin: Float32Array | null = null;
-  if (r.skinMap) {
-    const mctx = newCanvas(W, H)[1];
-    place(mctx);
-    mctx.drawImage(r.skinMap, 0, 0, r.src.width, r.src.height);
-    const a = mctx.getImageData(0, 0, W, H).data;
-    skin = Float32Array.from({ length: W * H }, (_, i) => a[i * 4 + 3] / 255);
-  }
+  const skin = skinAt(r, W, H);
   const img = ctx.getImageData(0, 0, W, H);
   retouchColour(img.data, W, H, { pts, skin }, r.retouch);
   ctx.putImageData(img, 0, 0);

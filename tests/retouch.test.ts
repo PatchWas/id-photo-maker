@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEAUTY_LEVELS, MESH_POINTS, anyOn, beautyLevel, initialRetouch, retouchColour, shapeShift, warp, SHAPE_KEYS, type Retouch } from '../src/lib/retouch';
+import { BEAUTY_LEVELS, MESH_POINTS, anyOn, beautyLevel, initialRetouch, retouchColour, shapeShift, stillEdges, warp, SHAPE_KEYS, type Retouch } from '../src/lib/retouch';
 import { toOutput, turn } from '../src/lib/geometry';
 
 const W = 200,
@@ -13,6 +13,10 @@ const pts = (() => {
   put(33, 65, 105), put(133, 88, 105), put(362, 112, 105), put(263, 135, 105);
   put(61, 82, 160), put(291, 118, 160), put(48, 90, 135), put(278, 110, 135), put(1, 100, 130);
   put(50, 68, 135), put(205, 75, 145), put(280, 132, 135), put(425, 125, 145);
+  // the outline of the face, clockwise from the forehead (MediaPipe's face oval)
+  const oval = [338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  oval.forEach((i, k) => put(i, 100 + 50 * Math.sin(((k + 1) / 36) * 2 * Math.PI), 120 - 70 * Math.cos(((k + 1) / 36) * 2 * Math.PI)));
+  put(234, 50, 120), put(454, 150, 120);
   const lips = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
   lips.forEach((i, k) => put(i, 100 - 18 * Math.cos((k / 20) * 2 * Math.PI), 160 + 8 * Math.sin((k / 20) * 2 * Math.PI)));
   return p;
@@ -60,8 +64,8 @@ describe('retouch', () => {
   });
   it('slims both cheeks the same and keeps the chin, eyes and far background', () => {
     const f = shape({ slim: 100, jaw: 100 })!;
-    const [l] = f(52, 150),
-      [r] = f(148, 150);
+    const [l] = f(58, 160),
+      [r] = f(142, 160);
     expect(r).toBeGreaterThan(2); // pixels come from further out: the face gets narrower
     expect(l).toBeCloseTo(-r, 5);
     for (const [x, y] of [[100, 190], [100, 105], [100, 10]]) expect(Math.hypot(...f(x, y))).toBeLessThan(0.01);
@@ -77,6 +81,22 @@ describe('retouch', () => {
     expect(f(190, 250)[1]).toBeLessThan(-2);
     expect(f(10, 250)[1]).toBeCloseTo(0);
     expect(f(190, 120)[1]).toBeCloseTo(0);
+  });
+  it('keeps the hair behind a slimmer face exactly where it was', () => {
+    // striped hair on both sides, so any move shows
+    const d = photo();
+    const hair = (x: number) => (x % 4 < 2 ? [25, 20, 20] : [70, 50, 40]);
+    const face = (x: number, y: number) => ((x - 100) / 50) ** 2 + ((y - 120) / 70) ** 2 < 1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!face(x, y)) d.set(hair(x), (y * W + x) * 4);
+    const r = { ...initialRetouch, slim: 100, jaw: 100 };
+    const out = warp(d, W, H, W, H, shapeShift(pts, r)!, stillEdges(d, W, H, { pts }, r));
+    for (const y of [158, 162]) {
+      const e = 50 * Math.sqrt(1 - ((y - 120) / 70) ** 2); // half the face width here
+      for (let x = 0; x < 100 - e - 4; x++) expect(px(out, x, y)).toEqual(hair(x));
+      // the uncovered strip is hair, not stretched skin
+      expect(px(out, Math.ceil(100 - e + 1), y)[0]).toBeLessThan(90);
+      expect(px(out, 100, y)).toEqual(SKIN);
+    }
   });
   it('gives back the same picture when nothing moves', () => {
     expect(warp(photo(), W, H, W, H, () => [0, 0])).toEqual(photo());
