@@ -61,7 +61,8 @@ const ScrollRow = forwardRef<HTMLDivElement, Props>(function ScrollRow({ childre
   const arrow = 'absolute top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full glass text-ink';
   return (
     <div className={`relative min-w-0 ${wrapClassName}`}>
-      <div ref={el} className={`no-scrollbar overflow-x-auto ${className}`} style={{ maskImage: fade, WebkitMaskImage: fade }} {...rest}>
+      {/* A scrolling box also cuts off what sticks out above and below, so leave room there for the tiles' rings. */}
+      <div ref={el} className={`no-scrollbar -my-1 overflow-x-auto py-1 ${className}`} style={{ maskImage: fade, WebkitMaskImage: fade }} {...rest}>
         {children}
       </div>
       {canLeft && (
