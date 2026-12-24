@@ -13,6 +13,8 @@ const MODEL = './mediapipe/selfie_multiclass_256x256.tflite';
 // classes: 0 background, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 others
 const BACKGROUND = 0,
   HAIR = 1,
+  BODY_SKIN = 2,
+  FACE_SKIN = 3,
   CLOTHES = 4;
 
 export interface Parsing {
@@ -21,6 +23,8 @@ export interface Parsing {
   hair: Float32Array;
   background: Float32Array;
   clothes: Float32Array;
+  /** Face, ears, neck and body skin. */
+  skin: Float32Array;
 }
 
 let seg: Promise<ImageSegmenter | null> | null = null;
@@ -85,7 +89,8 @@ export async function parse(canvas: HTMLCanvasElement): Promise<Parsing | null> 
       res.close();
       return null;
     }
-    const out = { w: m[HAIR].width, h: m[HAIR].height, hair: new Float32Array(m[HAIR].getAsFloat32Array()), background: new Float32Array(m[BACKGROUND].getAsFloat32Array()), clothes: new Float32Array(m[CLOTHES].getAsFloat32Array()) };
+    const out = { w: m[HAIR].width, h: m[HAIR].height, hair: new Float32Array(m[HAIR].getAsFloat32Array()), background: new Float32Array(m[BACKGROUND].getAsFloat32Array()), clothes: new Float32Array(m[CLOTHES].getAsFloat32Array()), skin: new Float32Array(m[FACE_SKIN].getAsFloat32Array()) };
+    m[BODY_SKIN].getAsFloat32Array().forEach((v, i) => (out.skin[i] = Math.min(1, out.skin[i] + v)));
     res.close();
     return out;
   } catch (e) {

@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 import { sharpenAmount, type AppState } from '../state';
 import { lens } from '../lib/liquidGlass';
-import { rangeFill } from '../lib/rangeFill';
 import GlassThumb from '../components/GlassThumb';
 import type { Patch } from '../App';
 import { nudge, zoom, type Spec } from '../lib/geometry';
@@ -16,11 +15,8 @@ import { AI_OUTFITS, OUTFIT_CATALOG, OUTFIT_GROUPS, groupOf, isAiOutfit, onDevic
 import { cloudOutfitConfigured, cloudPaused } from '../lib/cloudOutfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { dressedOf, type AiOutfitRun } from '../lib/useAiOutfit';
-import { studioLightAvailable } from '../lib/studioLight';
 import type { LitImages, StudioLightRun } from '../lib/useStudioLight';
 import { plainWallMask } from '../lib/upload';
-import { BLUR } from '../lib/enhance';
-import { aiEnhanceConfigured, enhanceConsent, giveEnhanceConsent } from '../lib/aiEnhance';
 import type { AiEnhanceRun } from '../lib/useAiEnhance';
 import type { EditHistory } from '../lib/useHistory';
 import { editJob, type EditKind } from '../lib/editJob';
@@ -33,6 +29,10 @@ import EditProgress from '../components/EditProgress';
 import ExportSheet from '../components/ExportSheet';
 import ResultPreview from '../components/ResultPreview';
 import Notice from '../components/Notice';
+import RetouchPanel from '../components/RetouchPanel';
+import { OptionalTag, Slider } from '../components/Controls';
+import { SKIN_KEYS, anyOn } from '../lib/retouch';
+import { useSkinMap } from '../lib/useSkinMap';
 import { Badges, OfficialLink, specLine } from '../components/PresetMeta';
 import { Icon, Photo, PHOTOS, ShieldIcon } from '../components/Art';
 import { pxLine, sizeLine } from './HomeScreen';
@@ -102,6 +102,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const dressed = doNotCrop ? null : dressedOf(aiOutfit);
   const outfitLayer = dressed?.layer ?? null;
   const light = doNotCrop ? null : studioLight.lit;
+  const skinMap = useSkinMap(photo.src, !doNotCrop && !!state.face && anyOn(state.retouch, SKIN_KEYS));
 
   // Progress popup for the slow edits. Not over the marker editor: moving a marker redoes the
   // outfit in the background, and the popup would interrupt the drag.
@@ -152,9 +153,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
     if (!needSingle || !state.framing) return null;
     if (doNotCrop) return photo.full;
     const [c, ctx] = newCanvas(spec.W, spec.H);
-    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, adjust: state.adjust, markers: state.markers, outfitLayer, sharpen: sharpenAmount(state), light });
+    renderPhoto(ctx, spec.W, spec.H, { src: photo.src, cut, framing: state.framing, bg, retouch: state.retouch, face: state.face, skinMap, markers: state.markers, outfitLayer, sharpen: sharpenAmount(state), light });
     return c;
-  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.adjust, state.markers, state.outfit, outfitLayer, state.enhance, light]);
+  }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.retouch, state.face, skinMap, state.markers, state.outfit, outfitLayer, state.enhance, light]);
 
   // Print the sheet straight from the browser at the preset's DPI and the paper's real size.
   const sheetLayout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies), [paper, p, copies]);
@@ -277,6 +278,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
                   cut={cut}
                   outfitLayer={outfitLayer}
                   light={light}
+                  skinMap={skinMap}
                   width={w}
                   flat
                   guides={guides && !doNotCrop && !original}
@@ -752,168 +754,6 @@ function EdgePanel({ state, set }: { state: AppState; set: (p: Patch) => void })
   );
 }
 
-function RetouchPanel({ state, set, editsNo, light, aiEnhance }: { state: AppState; set: (p: Patch) => void; editsNo: boolean; light: StudioLightRun; aiEnhance: AiEnhanceRun }) {
-  const a = state.adjust;
-  const setA = (patch: Partial<AppState['adjust']>) => set((s) => ({ adjust: { ...s.adjust, ...patch } }));
-  return (
-    <div className="flex flex-col gap-3">
-      <SharpenBlock state={state} set={set} editsNo={editsNo} />
-      <hr className="m-0 border-line" />
-      <OptionalTag />
-      {editsNo && <Notice tone="danger">{t.bgEditWarning}</Notice>}
-      {aiEnhanceConfigured() && (
-        <>
-          <AiEnhanceBlock state={state} editsNo={editsNo} run={aiEnhance} />
-          <hr className="m-0 border-line" />
-        </>
-      )}
-      <StudioLightBlock state={state} set={set} run={light} />
-      <hr className="m-0 border-line" />
-      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
-        <span className="flex flex-col">
-          {t.adjustEnable}
-          <span className="text-xs font-normal text-muted">{t.retouchIntro}</span>
-        </span>
-        <input id="adjust-on" type="checkbox" role="switch" checked={a.enabled} onChange={(e) => setA({ enabled: e.target.checked })} />
-      </label>
-      <Slider id="adj-s" label={t.smoothSkin} min={0} max={100} step={5} value={a.smooth} disabled={!a.enabled} onChange={(v) => setA({ smooth: v })} />
-      <Slider id="adj-b" label={t.brightness} min={-50} max={50} step={1} value={a.brightness} disabled={!a.enabled} onChange={(v) => setA({ brightness: v })} />
-      <Slider id="adj-c" label={t.contrast} min={-50} max={50} step={1} value={a.contrast} disabled={!a.enabled} onChange={(v) => setA({ contrast: v })} />
-      <button className="btn-ghost min-h-10 rounded-full" onClick={() => setA({ enabled: false, brightness: 0, contrast: 0, smooth: 0 })}>
-        {t.reset}
-      </button>
-    </div>
-  );
-}
-
-/** AI enhance: a clearer copy of the photo from the Hugging Face Space. Off by default; asks before the first upload. */
-function AiEnhanceBlock({ state, editsNo, run }: { state: AppState; editsNo: boolean; run: AiEnhanceRun }) {
-  const [asking, setAsking] = useState(false);
-  const { on } = state.aiEnhance;
-  const working = run.status === 'working';
-  const failed = typeof run.status === 'object' ? run.status.error : null;
-  const change = (next: boolean) => (next && !state.aiEnhance.result && !enhanceConsent() ? setAsking(true) : run.toggle(next));
-  const status = editsNo ? t.aiEnhanceNoEdits : working ? t.aiEnhanceWorking : failed ? t.aiEnhanceErrors[failed] : on ? t.aiEnhanceCheck : null;
-  return (
-    <div className="flex flex-col gap-3">
-      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
-        <span className="flex flex-col">
-          {t.aiEnhanceEnable}
-          <span className="text-xs font-normal text-muted">{t.aiEnhanceIntro}</span>
-        </span>
-        <input id="ai-enhance-on" type="checkbox" role="switch" checked={on || working} disabled={editsNo} onChange={(e) => change(e.target.checked)} />
-      </label>
-      {status && (
-        <p className={`m-0 text-sm ${failed && !editsNo ? 'text-warn' : 'text-muted'}`} role="status">
-          {status}
-        </p>
-      )}
-      {/* On <body>: inside the glass panel it would open under the buttons on the photo */}
-      {asking &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
-            <div role="alertdialog" aria-modal="true" aria-labelledby="enhance-title" aria-describedby="enhance-body" className="flex w-full max-w-sm flex-col gap-3 glass-thick rounded-[36px] p-6">
-              <h2 id="enhance-title" className="m-0 text-lg font-bold">
-                {t.outfitCloudConsentTitle}
-              </h2>
-              <p id="enhance-body" className="m-0 text-sm text-muted">
-                {t.aiEnhanceConsentBody}
-              </p>
-              <div className="flex justify-end gap-2">
-                <button className="btn-ghost rounded-full text-sm" onClick={() => setAsking(false)} autoFocus>
-                  {t.aiEnhanceCancel}
-                </button>
-                <button
-                  className="btn-primary rounded-full text-sm"
-                  onClick={() => {
-                    giveEnhanceConsent();
-                    setAsking(false);
-                    run.toggle(true);
-                  }}
-                >
-                  {t.outfitCloudAgree}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  );
-}
-
-/** Studio light: evens out the light on the person with a small on-device model. Off by default. */
-function StudioLightBlock({ state, set, run }: { state: AppState; set: (p: Patch) => void; run: StudioLightRun }) {
-  const l = state.light;
-  const setL = (patch: Partial<AppState['light']>) => set((s) => ({ light: { ...s.light, ...patch } }));
-  // listed only where this site serves the model (not in the artifact build)
-  const [ok, setOk] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    studioLightAvailable().then((v) => live && setOk(v));
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (ok === null) return null;
-  if (!ok)
-    return (
-      <p className="m-0 text-sm text-muted">
-        <span className="font-semibold text-ink">{t.lightEnable}</span> · {t.lightUnavailable}
-      </p>
-    );
-  const status = !l.on
-    ? null
-    : run.status === 'loading'
-      ? t.lightLoading(Math.round(run.loaded / 1e5) / 10, Math.round(run.total / 1e5) / 10)
-      : run.status === 'working'
-        ? t.lightWorking
-        : run.status === 'failed'
-          ? t.lightFailed
-          : t.lightCheck;
-  return (
-    <div className="flex flex-col gap-3">
-      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
-        <span className="flex flex-col">
-          {t.lightEnable}
-          <span className="text-xs font-normal text-muted">{t.lightIntro}</span>
-        </span>
-        <input id="light-on" type="checkbox" role="switch" checked={l.on} onChange={(e) => setL({ on: e.target.checked })} />
-      </label>
-      {status && (
-        <p className={`m-0 text-sm ${run.status === 'failed' ? 'text-warn' : 'text-muted'}`} role="status">
-          {status}
-        </p>
-      )}
-      <Slider id="light-s" label={t.lightStrength} min={0} max={100} step={5} value={l.strength} disabled={!l.on || run.status === 'failed'} onChange={(v) => setL({ strength: v })} />
-    </div>
-  );
-}
-
-/** Sharpening for blurry uploads: on by itself when the photo looks soft and the preset allows edits. */
-function SharpenBlock({ state, set, editsNo }: { state: AppState; set: (p: Patch) => void; editsNo: boolean }) {
-  const e = state.enhance;
-  const setE = (patch: Partial<AppState['enhance']>) => set((s) => ({ enhance: { ...s.enhance, ...patch } }));
-  const b = e.score;
-  const status = b == null ? t.sharpUnknown : b >= BLUR.retake ? t.sharpVery : b >= BLUR.soft ? (e.on ? t.sharpFixed : t.sharpSoft) : t.sharpOk;
-  return (
-    <div className="flex flex-col gap-3">
-      <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
-        <span className="flex flex-col">
-          {t.sharpenEnable}
-          <span className="text-xs font-normal text-muted">{t.sharpenIntro}</span>
-        </span>
-        <input id="sharpen-on" type="checkbox" role="switch" checked={e.on} onChange={(ev) => setE({ on: ev.target.checked })} />
-      </label>
-      <p className={`m-0 text-sm ${b != null && b >= BLUR.soft ? 'text-warn' : 'text-muted'}`} role="status">
-        {status}
-      </p>
-      {editsNo && e.on && <Notice tone="danger">{t.bgEditWarning}</Notice>}
-      <Slider id="sharpen-amt" label={t.sharpenAmount} min={0} max={100} step={5} value={e.amount} disabled={!e.on} onChange={(v) => setE({ amount: v })} />
-    </div>
-  );
-}
-
 const outfitLabel = (id: OutfitId) => (id === 'none' ? t.outfitNone : t.outfitNames[id]);
 
 function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: Patch) => void; editsNo: boolean; run: AiOutfitRun }) {
@@ -1087,10 +927,6 @@ function OutfitThumb({ id }: { id: OutfitId }) {
   return <Photo src={src} className="block size-full" position="center bottom" fallback={drawn} />;
 }
 
-function OptionalTag() {
-  return <p className="m-0 self-start rounded-full bg-warn/12 px-3 py-1 text-xs font-semibold text-warn">{t.optionalNotOfficial}</p>;
-}
-
 /** Shown only while it can do something. It keeps its place when hidden, so redo never slides under a finger tapping undo. */
 function RoundBtn({ label, show, onClick, children }: { label: string; show: boolean; onClick: () => void; children: ReactNode }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -1112,17 +948,5 @@ function MiniBtn({ label, onClick, children }: { label: string; onClick: () => v
     <button className="frost size-9 rounded-full text-base" aria-label={label} title={label} onClick={onClick}>
       {children}
     </button>
-  );
-}
-
-function Slider(props: { id: string; label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void; help?: string; disabled?: boolean; unit?: string }) {
-  return (
-    <div className="flex flex-col">
-      <label htmlFor={props.id} className={`flex justify-between text-sm font-medium ${props.disabled ? 'opacity-50' : ''}`}>
-        {props.label} <span className="font-normal tabular-nums text-muted">{props.value}{props.unit ?? ''}</span>
-      </label>
-      <input id={props.id} type="range" style={rangeFill(props.value, props.min, props.max)} min={props.min} max={props.max} step={props.step} value={props.value} disabled={props.disabled} onChange={(e) => props.onChange(+e.target.value)} />
-      {props.help && <p className="m-0 text-xs text-muted">{props.help}</p>}
-    </div>
   );
 }

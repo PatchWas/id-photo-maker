@@ -10,6 +10,7 @@ import { dressedOf, useAiOutfit } from './lib/useAiOutfit';
 import { showEnhanced } from './lib/aiEnhance';
 import { useAiEnhance } from './lib/useAiEnhance';
 import { useStudioLight } from './lib/useStudioLight';
+import { initialRetouch } from './lib/retouch';
 import { useHistory } from './lib/useHistory';
 import { preloadTools } from './lib/detect';
 import { preloadMatting } from './lib/birefnet';
@@ -49,7 +50,7 @@ function applyPreset(prev: AppState, p: Preset): AppState {
     ...s,
     preset: p,
     bg: { ...s.bg, color: p.default_background, mode: editsOff ? 'keep' : s.bg.mode },
-    adjust: editsOff ? { ...s.adjust, enabled: false } : s.adjust,
+    retouch: editsOff ? initialRetouch : s.retouch,
     outfit: editsOff ? { ...s.outfit, id: 'none' } : s.outfit,
     enhance: editsOff ? { ...s.enhance, on: false } : s.enhance,
     light: editsOff ? { ...s.light, on: false } : s.light,

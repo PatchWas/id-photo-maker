@@ -13,6 +13,8 @@ interface Props {
   outfitLayer?: HTMLCanvasElement | null;
   /** Studio light: relit photo / cut-out, if on. */
   light?: LitImages | null;
+  /** Where the skin is, for the skin tools. */
+  skinMap?: HTMLCanvasElement | null;
   guides?: boolean;
   original?: boolean;
   interactive?: boolean;
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** Live preview of the ID photo at its true output pixels, scaled to fit, with optional guides. */
-export default function Stage({ state, spec, cut, outfitLayer, light, guides, original, interactive, onFraming, label, width, flat }: Props) {
+export default function Stage({ state, spec, cut, outfitLayer, light, skinMap, guides, original, interactive, onFraming, label, width, flat }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const { W, H } = spec;
@@ -36,10 +38,10 @@ export default function Stage({ state, spec, cut, outfitLayer, light, guides, or
     const c = canvas.current;
     if (!c || !photo || !framing) return;
     const id = requestAnimationFrame(() => {
-      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, uploaded: state.aiEnhance.on ? state.aiEnhance.base?.src : null, cut, framing, bg, adjust: state.adjust, markers, outfitLayer, sharpen: sharpenAmount(state), light }, original);
+      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, uploaded: state.aiEnhance.on ? state.aiEnhance.base?.src : null, cut, framing, bg, retouch: state.retouch, face: state.face, skinMap, markers, outfitLayer, sharpen: sharpenAmount(state), light }, original);
     });
     return () => cancelAnimationFrame(id);
-  }, [photo, framing, cut, bg, state.adjust, outfitLayer, light, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [photo, framing, cut, bg, state.retouch, state.face, skinMap, outfitLayer, light, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Interaction: drag to move, wheel / pinch to zoom, arrow keys to nudge.
   const pointers = useRef(new Map<number, { x: number; y: number }>());

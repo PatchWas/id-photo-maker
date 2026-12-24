@@ -1,7 +1,7 @@
 import type { Preset } from './lib/presets';
-import type { Framing, Markers } from './lib/geometry';
+import type { Framing, Markers, Pt } from './lib/geometry';
 import type { Mask } from './lib/mask';
-import type { Adjust } from './lib/render';
+import { initialRetouch, type Retouch } from './lib/retouch';
 import type { FaceQuality } from './lib/faceQuality';
 import type { Enhanced } from './lib/aiEnhance';
 import { initialOutfit, type OutfitState } from './lib/outfit';
@@ -59,7 +59,8 @@ export interface AppState {
   bg: BgState;
   /** Manual brush edits to the cut-out ("Edit area"), at the working photo's size. -1 remove .. 1 keep. */
   touch: Float32Array | null;
-  adjust: Adjust;
+  /** Retouch sliders (optional, not for official documents). All 0 = nothing changed. */
+  retouch: Retouch;
   enhance: EnhanceState;
   /** AI enhance (optional, cloud, not for official documents). */
   aiEnhance: AiEnhanceState;
@@ -70,9 +71,9 @@ export interface AppState {
   note: string | null;
   /** Head pose and expression from on-device detection. Guidance only; never stored or sent. */
   quality: FaceQuality | null;
+  /** Face mesh for the retouch tools, 0..1 of the photo's width and height. On this device only. */
+  face: Pt[] | null;
 }
-
-export const initialAdjust: Adjust = { enabled: false, brightness: 0, contrast: 0, smooth: 0 };
 
 export const initialAiEnhance: AiEnhanceState = { on: false, result: null, base: null };
 
@@ -85,7 +86,7 @@ export const initialState: AppState = {
   framing: null,
   bg: { mode: 'keep', color: '#FFFFFF', softness: 3, tighten: 0, hair: 100, tolerance: 40 },
   touch: null,
-  adjust: initialAdjust,
+  retouch: initialRetouch,
   enhance: { on: false, amount: 0, score: null },
   aiEnhance: initialAiEnhance,
   outfit: initialOutfit,
@@ -93,6 +94,7 @@ export const initialState: AppState = {
   ai: 'idle',
   note: null,
   quality: null,
+  face: null,
 };
 
 /** Sharpening strength to render with (0 = off). */

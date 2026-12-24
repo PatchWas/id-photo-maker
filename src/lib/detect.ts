@@ -116,6 +116,8 @@ export interface Detection {
   faces: number;
   mask: Mask | null;
   quality: FaceQuality | null;
+  /** Face mesh of the largest face, 0..1 of the photo's width and height. */
+  face: Pt[] | null;
 }
 
 // Face mesh indices
@@ -145,7 +147,7 @@ export async function detect(canvas: HTMLCanvasElement): Promise<Detection | nul
     return null;
   }
   let mask: Mask | null = raw.mask ? { ...raw.mask, method: 'ai' } : null;
-  if (!raw.face) return { markers: null, faces: 0, mask: orient(mask, null), quality: null };
+  if (!raw.face) return { markers: null, faces: 0, mask: orient(mask, null), quality: null, face: null };
 
   const lm = raw.face.landmarks;
   const P = (i: number): Pt => ({ x: lm[i].x * W, y: lm[i].y * H });
@@ -177,7 +179,7 @@ export async function detect(canvas: HTMLCanvasElement): Promise<Detection | nul
   const d = (chin.x - eyes.x) * ey.x + (chin.y - eyes.y) * ey.y;
   const rel = (p: Pt): Pt => ({ x: ((p.x - chin.x) * ex.x + (p.y - chin.y) * ex.y) / d, y: ((p.x - chin.x) * ey.x + (p.y - chin.y) * ey.y) / d });
   const jaw = d > 4 ? { l: rel(P(JAW_R)), r: rel(P(JAW_L)) } : undefined;
-  return { markers: { crown, eyes, chin, roll, jaw }, faces: raw.faceCount, mask, quality };
+  return { markers: { crown, eyes, chin, roll, jaw }, faces: raw.faceCount, mask, quality, face: lm.map(({ x, y }) => ({ x, y })) };
 }
 
 /** Make sure 1 = person: if the face centre reads as background, flip the mask. */
