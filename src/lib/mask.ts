@@ -154,7 +154,7 @@ function dropIslands(bg: Uint8Array, w: number, h: number) {
 }
 
 /** Separable box blur, run `passes` times (3 is close to a Gaussian). In place. */
-function boxBlur(a: Float32Array, w: number, h: number, r: number, passes = 3) {
+export function boxBlur(a: Float32Array, w: number, h: number, r: number, passes = 3) {
   if (r < 1) return;
   const tmp = new Float32Array(a.length);
   const pass = (src: Float32Array, dst: Float32Array, horiz: boolean) => {
@@ -226,13 +226,13 @@ export function refineMask(m: Mask, W: number, H: number, softness: number, tigh
   return out;
 }
 
-const smooth = (e0: number, e1: number, x: number) => {
+export const smooth = (e0: number, e1: number, x: number) => {
   const v = (x - e0) / (e1 - e0);
   return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
 };
 
 /** Weighted local average of `vals` (weights `w`), blurred with radius r. Falls back to `fallback` where no weight reaches. */
-function localMean(vals: Float32Array[], w: Float32Array, W: number, H: number, r: number): Float32Array[] {
+export function localMean(vals: Float32Array[], w: Float32Array, W: number, H: number, r: number): Float32Array[] {
   const n = W * H;
   const ws = Float32Array.from(w);
   boxBlur(ws, W, H, r);

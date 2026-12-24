@@ -4,6 +4,7 @@ import { initialAiEnhance, initialState, type AppState, type Photo } from './sta
 import { FALLBACK_HEAD_PCT, isDoNotCrop, presetLabel, presetPixels, type Preset } from './lib/presets';
 import { autoFrame, fitWhole, type Spec } from './lib/geometry';
 import { cutout, refineMask } from './lib/mask';
+import { useHairGaps } from './lib/useHairGaps';
 import { touchedCutout } from './lib/touchup';
 import { dressedOf, useAiOutfit } from './lib/useAiOutfit';
 import { showEnhanced } from './lib/aiEnhance';
@@ -161,15 +162,22 @@ export default function App() {
     () => (dressed?.mask.method === 'edge' ? plainWallMask(dressed.photo, bgSettings.tolerance) : (dressed?.mask ?? state.mask)),
     [dressed, state.mask, bgSettings.tolerance],
   );
-  const baseCut = useMemo(() => {
-    if (!cutSrc || !cutMask || bgSettings.mode !== 'replace' || doNotCrop) return null;
-    const a = refineMask(cutMask, cutSrc.width, cutSrc.height, bgSettings.softness, bgSettings.tighten);
+  // BiRefNet's matte is detailed already: it only needs the wall colour taken out of its
+  // see-through hair. The colour-based hair cleanup is for the other methods.
+  const hq = cutMask?.method === 'birefnet';
+  const head = useMemo(() => {
     const [cx, top, eyesY, u] = headKey ? headKey.split(',').map(Number) : [];
-    // BiRefNet's matte is detailed already: it only needs the wall colour taken out of its
-    // see-through hair. The colour-based hair cleanup is for the other methods.
-    const hq = cutMask.method === 'birefnet';
-    return cutout(cutSrc, a, hq ? 0 : bgSettings.hair / 100, headKey ? { cx, top, eyesY, u } : null, hq);
-  }, [cutSrc, cutMask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, bgSettings.hair, doNotCrop, headKey]);
+    return headKey ? { cx, top, eyesY, u } : null;
+  }, [headKey]);
+  const alpha = useMemo(
+    () => (cutSrc && cutMask && bgSettings.mode === 'replace' && !doNotCrop ? refineMask(cutMask, cutSrc.width, cutSrc.height, bgSettings.softness, bgSettings.tighten) : null),
+    [cutSrc, cutMask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, doNotCrop],
+  );
+  const openAlpha = useHairGaps(cutSrc ?? null, alpha, hq || bgSettings.hair > 0 ? head : null);
+  const baseCut = useMemo(
+    () => (cutSrc && openAlpha ? cutout(cutSrc, openAlpha, hq ? 0 : bgSettings.hair / 100, head, hq) : null),
+    [cutSrc, openAlpha, hq, bgSettings.hair, head],
+  );
   // The user's brush edits ("Edit area") go on top of the model's cut-out.
   const cut = useMemo(() => (baseCut && cutSrc && state.touch ? touchedCutout(baseCut, cutSrc, state.touch) : baseCut), [baseCut, cutSrc, state.touch]);
   // AI enhance (optional, cloud): a clearer copy of the photo, when the user asks for it.
