@@ -28,7 +28,7 @@ function scene(gap: boolean, wall: number[], smoothHair = false) {
 }
 const parts = (cloth: boolean): Parsing => {
   const make = (f: (x: number, y: number) => boolean) => Float32Array.from({ length: W * H }, (_, i) => (f(i % W, (i / W) | 0) ? 1 : 0));
-  return { w: W, h: H, hair: make((x, y) => inHair(x, y) && !cloth), clothes: make((x, y) => inHair(x, y) && cloth), background: make((x, y) => !inHair(x, y)), skin: make(inFace) };
+  return { w: W, h: H, hair: make((x, y) => inHair(x, y) && !cloth), clothes: make((x, y) => inHair(x, y) && cloth), background: make((x, y) => !inHair(x, y)), face: make(inFace), skin: make(inFace) };
 };
 const mid = (chinY + 15) * W + 232;
 

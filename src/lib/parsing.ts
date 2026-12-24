@@ -23,6 +23,8 @@ export interface Parsing {
   hair: Float32Array;
   background: Float32Array;
   clothes: Float32Array;
+  /** Face only (not the neck). */
+  face: Float32Array;
   /** Face, ears, neck and body skin. */
   skin: Float32Array;
 }
@@ -89,7 +91,7 @@ export async function parse(canvas: HTMLCanvasElement): Promise<Parsing | null> 
       res.close();
       return null;
     }
-    const out = { w: m[HAIR].width, h: m[HAIR].height, hair: new Float32Array(m[HAIR].getAsFloat32Array()), background: new Float32Array(m[BACKGROUND].getAsFloat32Array()), clothes: new Float32Array(m[CLOTHES].getAsFloat32Array()), skin: new Float32Array(m[FACE_SKIN].getAsFloat32Array()) };
+    const out = { w: m[HAIR].width, h: m[HAIR].height, hair: new Float32Array(m[HAIR].getAsFloat32Array()), background: new Float32Array(m[BACKGROUND].getAsFloat32Array()), clothes: new Float32Array(m[CLOTHES].getAsFloat32Array()), face: new Float32Array(m[FACE_SKIN].getAsFloat32Array()), skin: new Float32Array(m[FACE_SKIN].getAsFloat32Array()) };
     m[BODY_SKIN].getAsFloat32Array().forEach((v, i) => (out.skin[i] = Math.min(1, out.skin[i] + v)));
     res.close();
     return out;

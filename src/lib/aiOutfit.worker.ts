@@ -12,7 +12,7 @@ interface Manifest {
 }
 type In =
   | { type: 'init'; base: string }
-  | { type: 'run'; id: number; rgba: Uint8ClampedArray; mask: Float32Array; keep: Float32Array | null; w: number; h: number; outfit: number };
+  | { type: 'run'; id: number; rgba: Uint8ClampedArray; plain: Uint8ClampedArray; mask: Float32Array; w: number; h: number; outfit: number };
 
 const post = (m: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 let session: ort.InferenceSession | null = null;
@@ -112,7 +112,7 @@ self.onmessage = async (e: MessageEvent<In>) => {
   try {
     if (!session) throw new Error('not ready');
     const { w, h } = msg;
-    const x = toInput(msg.rgba, w, h);
+    const x = toInput(msg.plain, w, h);
     let out: Float32Array;
     try {
       out = await infer(x, msg.mask, msg.outfit, w, h);
@@ -126,7 +126,7 @@ self.onmessage = async (e: MessageEvent<In>) => {
       ep = 'wasm';
       out = await infer(x, msg.mask, msg.outfit, w, h);
     }
-    const rgba = overlay(out, msg.rgba, msg.mask, w, h, msg.keep);
+    const rgba = overlay(out, msg.rgba, msg.mask, w, h);
     post({ type: 'result', id: msg.id, rgba, ep }, [rgba.buffer]);
   } catch (err) {
     post({ type: 'result', id: msg.id, error: String(err) });

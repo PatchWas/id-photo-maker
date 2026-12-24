@@ -6,8 +6,8 @@
 // Off unless the site was built with VITE_CLOUD_OUTFIT_URL.
 import type { Markers } from './geometry';
 import type { AnyOutfitId } from './outfit';
-import { GROW, invert, jawMask, keepMask, matchBackground, modelFrame } from './outfitModel';
-import { drawClamped, warp } from './aiOutfit';
+import { apply, fitClothes, GROW, invert, jawMask, modelFrame } from './outfitModel';
+import { bodyMaps, drawClamped, IDENTITY } from './aiOutfit';
 import { parse, parseWithHair } from './parsing';
 import { newCanvas } from './render';
 
@@ -53,8 +53,7 @@ export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; mark
   const input = mctx.getImageData(0, 0, w, h).data;
 
   const p = await parseWithHair(job.photo);
-  const hair = p ? warp(p.hair, p.w, p.h, job.photo, T, w, h) : null;
-  const bgIn = p ? warp(p.background, p.w, p.h, job.photo, T, w, h) : null;
+  const before = p && bodyMaps(p, job.photo, T, w, h);
 
   const s = SEND_SIDE / Math.max(w, h);
   const [sc, sctx] = newCanvas(Math.round(w * s), Math.round(h * s));
@@ -95,21 +94,10 @@ export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; mark
   img.close();
   const out = octx.getImageData(0, 0, w, h);
 
-  // The new picture shows only on the clothes: hair over them stays on top, and the background
-  // stays the photo's own (FLUX tints it a little).
   const mask = jawMask(job.markers, T, w, h);
-  const keep = hair && bgIn ? keepMask(hair, bgIn, w, h) : null;
-  const po = await parse(oc);
-  const bgOut = po ? scaleMap(po.background, po.w, po.h, w, h) : null;
-  const use = bgIn && bgOut ? matchBackground(out.data, input, bgIn, bgOut, w, h) : null;
-  for (let i = 0; i < w * h; i++) {
-    let a = mask[i];
-    // The segmenter is rarely fully sure (about 0.9 on a shirt); a soft 0.9 would let a tenth of
-    // the old clothes show through the new ones, so firm up the middle of the range.
-    if (use) a *= firm(use[i]);
-    if (keep) a *= firm(keep[i]);
-    out.data[i * 4 + 3] = Math.round(255 * a);
-  }
+  const after = await parse(oc);
+  const use = before && after ? fitClothes(out.data, input, before, bodyMaps(after, oc, IDENTITY, w, h), apply(T, job.markers.chin).y, w, h) : null;
+  for (let i = 0; i < w * h; i++) out.data[i * 4 + 3] = Math.round(255 * mask[i] * (use ? use[i] : 1));
   octx.putImageData(out, 0, 0);
 
   const [layer, lctx] = newCanvas(job.photo.width, job.photo.height);
@@ -118,18 +106,6 @@ export async function makeCloudOutfitLayer(job: { photo: HTMLCanvasElement; mark
   lctx.setTransform(B.a, B.b, B.c, B.d, B.e, B.f);
   lctx.drawImage(oc, 0, 0);
   return { layer };
-}
-
-const firm = (v: number) => Math.min(1, Math.max(0, (v - 0.15) / 0.7));
-
-/** A map at (pw×ph) stretched to (w×h). */
-function scaleMap(data: Float32Array, pw: number, ph: number, w: number, h: number): Float32Array {
-  const out = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const sy = Math.min(ph - 1, Math.floor(((y + 0.5) * ph) / h));
-    for (let x = 0; x < w; x++) out[y * w + x] = data[sy * pw + Math.min(pw - 1, Math.floor(((x + 0.5) * pw) / w))];
-  }
-  return out;
 }
 
 interface Turnstile {
