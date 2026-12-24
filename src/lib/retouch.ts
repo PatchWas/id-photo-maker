@@ -233,14 +233,8 @@ function skinColour(d: Uint8ClampedArray, W: number, H: number, pts: Pt[]): [num
 /** How far a pixel may be from the skin colour (in Cb/Cr) and still count as skin. */
 const CHROMA_SIGMA = 16;
 
-/** Skin, whitening, eyes and makeup, in place. */
-export function retouchColour(d: Uint8ClampedArray, W: number, H: number, face: FaceInput, r: Retouch) {
-  const { pts } = face;
-  if (pts.length < MESH_POINTS) return;
-  if (!anyOn(r, SKIN_KEYS) && !anyOn(r, MAKEUP_KEYS)) return;
-  const fw = dist(pts[SIDE_R], pts[SIDE_L]);
-  if (fw < 12) return;
-  const at = (idx: readonly number[]) => idx.map((i) => pts[i]);
+/** A test for this person's skin colour, and the brightness of their skin. */
+function skinTest(d: Uint8ClampedArray, W: number, H: number, pts: Pt[]) {
   const tone = skinColour(d, W, H, pts);
   const tl = luma(...tone);
   const tcb = tone[2] - tl,
@@ -254,6 +248,18 @@ export function retouchColour(d: Uint8ClampedArray, W: number, H: number, face: 
       b = (d[o] - l) * k - tcr;
     return Math.exp(-(a * a + b * b) / (2 * CHROMA_SIGMA * CHROMA_SIGMA * 2)) * smoothstep(tl * 0.28, tl * 0.55, l);
   };
+  return { skinLike, tl };
+}
+
+/** Skin, whitening, eyes and makeup, in place. */
+export function retouchColour(d: Uint8ClampedArray, W: number, H: number, face: FaceInput, r: Retouch) {
+  const { pts } = face;
+  if (pts.length < MESH_POINTS) return;
+  if (!anyOn(r, SKIN_KEYS) && !anyOn(r, MAKEUP_KEYS)) return;
+  const fw = dist(pts[SIDE_R], pts[SIDE_L]);
+  if (fw < 12) return;
+  const at = (idx: readonly number[]) => idx.map((i) => pts[i]);
+  const { skinLike, tl } = skinTest(d, W, H, pts);
 
   // Lifting the forehead line a little covers skin up to the hair; skinLike stops at the hair.
   const up = { x: (pts[FOREHEAD].x - pts[CHIN].x) * 0.06, y: (pts[FOREHEAD].y - pts[CHIN].y) * 0.06 };
@@ -493,6 +499,9 @@ function lips(d: Uint8ClampedArray, W: number, H: number, outer: Pt[], inner: Pt
 /** How far a point of the finished photo is moved: the pixel shown at `p` is taken from p + shift(p). */
 export type Shift = (x: number, y: number) => [number, number];
 
+/** How far outside the face outline the slimming still moves pixels (neck), in half face widths. */
+const FADE = 0.6;
+
 /** The combined move of all shape sliders, or null when none is on. */
 export function shapeShift(pts: Pt[], r: Retouch): Shift | null {
   if (pts.length < MESH_POINTS || !anyOn(r, SHAPE_KEYS)) return null;
@@ -518,10 +527,25 @@ export function shapeShift(pts: Pt[], r: Retouch): Shift | null {
     const t = Math.min(1, Math.max(0, (y - top.y) / faceH));
     return top.x + (chin.x - top.x) * t;
   };
+  // Half the width of the face at each height, from its outline.
+  const rim = OVAL.map(L).filter((p) => p.y >= 0);
+  const outline = [-1, 1].map((sg) =>
+    rim
+      .filter((p) => (p.x - axis(p.y)) * sg >= 0)
+      .map((p) => ({ y: p.y, w: Math.abs(p.x - axis(p.y)) / hw }))
+      .sort((a, b) => a.y - b.y),
+  );
+  const width = (y: number, right: boolean) => {
+    const c = outline[right ? 1 : 0];
+    if (!c.length) return 1;
+    const i = c.findIndex((p) => p.y >= y);
+    if (i <= 0) return c[i === 0 ? 0 : c.length - 1].w;
+    return c[i - 1].w + ((c[i].w - c[i - 1].w) * (y - c[i - 1].y)) / Math.max(1e-3, c[i].y - c[i - 1].y);
+  };
   /** Bump: 0 at `a`, 1 from `b` to `c`, 0 at `d`. */
   const bump = (v: number, a: number, b: number, c: number, d: number) => smoothstep(a, b, v) * (1 - smoothstep(c, d, v));
-  const slim = (r.slim / 100) * 0.1 * hw,
-    jaw = (r.jaw / 100) * 0.12 * hw,
+  const slim = (r.slim / 100) * 0.075 * hw,
+    jaw = (r.jaw / 100) * 0.085 * hw,
     big = (r.eyes / 100) * 0.17,
     thin = (r.nose / 100) * 0.2,
     slope = (r.shoulders / 50) * 0.14;
@@ -533,11 +557,13 @@ export function shapeShift(pts: Pt[], r: Retouch): Shift | null {
     const ax = p.x - axis(p.y);
     const side = Math.abs(ax) / hw;
     if (slim || jaw) {
-      // strongest at the edge of the face, fading into the hair and background
-      const across = bump(side, 0.1, 0.8, 1, 2.1);
+      // strongest at the edge of the face, gone a little way out (hair and wall stay put: see StillEdges)
+      const edge = Math.max(0.5, width(p.y, ax > 0));
+      const across = bump(side, 0.1, Math.min(0.8, edge), edge, edge + FADE);
       if (across > 0) {
-        const cheek = bump(p.y, top.y + faceH * 0.3, mouth.y * 0.55, mouth.y, chin.y + faceH * 0.18);
-        const low = bump(p.y, mouth.y * 0.4, mouth.y + (chin.y - mouth.y) * 0.35, chin.y - faceH * 0.03, chin.y + faceH * 0.2);
+        // starts below the ears, so they don't stick out from a narrower face
+        const cheek = bump(p.y, mouth.y * 0.15, mouth.y, mouth.y * 1.05, chin.y + faceH * 0.22);
+        const low = bump(p.y, mouth.y * 0.5, mouth.y + (chin.y - mouth.y) * 0.35, chin.y - faceH * 0.05, chin.y + faceH * 0.22);
         dx += Math.sign(ax) * across * (slim * cheek + jaw * low);
       }
     }
@@ -568,32 +594,137 @@ export function shapeShift(pts: Pt[], r: Retouch): Shift | null {
 }
 
 /**
+ * Where skin ends and hair or background begins on each side of the face, per image row (x in
+ * pixels). Slimming moves only what is inside; what is behind the face stays where it is.
+ */
+export interface StillEdges {
+  left: Float32Array;
+  right: Float32Array;
+  /** How strongly each row keeps still, 0..1. */
+  keep: Float32Array;
+  /** Middle of the face, to tell the sides apart. */
+  mid: number;
+  /** Width of the mixed skin-and-hair rim outside the edge, in pixels. */
+  rim: number;
+}
+
+/** Only slimming needs this: the other shape tools don't reach the hair behind the face. */
+export function stillEdges(d: Uint8ClampedArray, W: number, H: number, face: FaceInput, r: Retouch): StillEdges | null {
+  const { pts, skin } = face;
+  if (pts.length < MESH_POINTS || (!r.slim && !r.jaw)) return null;
+  const hw = dist(pts[SIDE_R], pts[SIDE_L]) / 2;
+  if (hw < 6) return null;
+  const { skinLike } = skinTest(d, W, H, pts);
+  const isSkin = (x: number, y: number) => {
+    const i = y * W + x;
+    return skinLike(i * 4) * (skin ? smoothstep(0.15, 0.5, skin[i]) : 1) > 0.4;
+  };
+  const oval = OVAL.map((i) => pts[i]);
+  const mx = mid(pts[SIDE_R], pts[SIDE_L]).x;
+  // heights below the middle of the face
+  const sideY = mid(pts[SIDE_R], pts[SIDE_L]).y;
+  const mouthY = mid(pts[MOUTH_R], pts[MOUTH_L]).y - sideY,
+    chinY = pts[CHIN].y - sideY;
+  const gap = Math.max(2, Math.round(hw * 0.05)); // a thinner strand than this doesn't end the skin
+  const ear = hw * 0.4; // an ear can start again this far out, past its dark fold or an earring
+  const find = (dir: -1 | 1) => {
+    const raw = new Float32Array(H);
+    for (let y = 0; y < H; y++) {
+      // the face outline on this row, or the chin's x below it
+      let c = -Infinity;
+      for (let i = 0; i < oval.length; i++) {
+        const p = oval[i],
+          q = oval[(i + 1) % oval.length];
+        if (p.y <= y !== q.y <= y) c = Math.max(c, (p.x + ((y - p.y) / (q.y - p.y)) * (q.x - p.x) - mx) * dir);
+      }
+      if (c === -Infinity) c = y > pts[CHIN].y ? (pts[CHIN].x - mx) * dir : hw;
+      const start = Math.max(0, c - hw * 0.14),
+        end = Math.max(c, hw * 0.5) + hw * (FADE + 0.1);
+      let last = start,
+        miss = 0,
+        run = 0;
+      for (let u = start; u <= end && (miss <= gap || u < c + ear); u++) {
+        const x = Math.round(mx + dir * u);
+        if (x < 0 || x >= W) break;
+        if (isSkin(x, y)) {
+          run++;
+          if (miss <= gap || run > gap) {
+            last = u;
+            miss = 0;
+          }
+        } else {
+          miss++;
+          run = 0;
+        }
+      }
+      raw[y] = miss > gap ? last : end;
+    }
+    // one odd row (a strand, an earring) must not notch the edge
+    const k = Math.max(1, Math.round(hw * 0.04));
+    const med = raw.map((_, y) => [...raw.subarray(Math.max(0, y - k), y + k + 1)].sort((a, b) => a - b)[Math.min(k, y, H - 1 - y)]);
+    return boxMean(med, 1, H, Math.max(1, Math.round(k / 2))).map((u) => mx + dir * u);
+  };
+  // Beside the ears and along the neck, the small, smooth move alone looks right: a cut would show
+  // on the lobe, the neck or the collar. In between, one fades into the other.
+  const keep = Float32Array.from({ length: H }, (_, y) => {
+    const v = y - sideY;
+    return smoothstep(mouthY * 0.45, mouthY * 0.85, v) * (1 - smoothstep(mouthY + (chinY - mouthY) * 0.35, chinY, v));
+  });
+  return { left: find(-1), right: find(1), keep, mid: mx, rim: Math.max(1, hw * 0.03) };
+}
+
+/** Bilinear sample at pixel-centre coordinates, into `out`. */
+function sample(src: Uint8ClampedArray, sw: number, sh: number, x: number, y: number, out: Float32Array) {
+  const fx = Math.min(sw - 1, Math.max(0, x)),
+    fy = Math.min(sh - 1, Math.max(0, y));
+  const x0 = Math.floor(fx),
+    y0 = Math.floor(fy);
+  const x1 = Math.min(sw - 1, x0 + 1),
+    y1 = Math.min(sh - 1, y0 + 1);
+  const tx = fx - x0,
+    ty = fy - y0;
+  const a = (y0 * sw + x0) * 4,
+    b = (y0 * sw + x1) * 4,
+    c = (y1 * sw + x0) * 4,
+    e = (y1 * sw + x1) * 4;
+  for (let i = 0; i < 4; i++) out[i] = (src[a + i] * (1 - tx) + src[b + i] * tx) * (1 - ty) + (src[c + i] * (1 - tx) + src[e + i] * tx) * ty;
+}
+
+/**
  * Move pixels by `shift` and scale down by `k` at the same time: `src` is k times the size of
  * the result, so the moved parts stay sharp. (x, y) passed to `shift` are in `src` pixels.
+ *
+ * With `still`, hair and background beside the face don't move. The strip a narrower face
+ * uncovers is filled with the hair (or wall) right next to it, mirrored so strands run on.
  */
-export function warp(src: Uint8ClampedArray, sw: number, sh: number, W: number, H: number, shift: Shift): Uint8ClampedArray<ArrayBuffer> {
+export function warp(src: Uint8ClampedArray, sw: number, sh: number, W: number, H: number, shift: Shift, still: StillEdges | null = null): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(W * H * 4);
   const kx = sw / W,
     ky = sh / H;
+  const moved = new Float32Array(4),
+    behind = new Float32Array(4);
+  const row = (y: number) => Math.min(sh - 1, Math.max(0, Math.round(y)));
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const cx = (x + 0.5) * kx,
         cy = (y + 0.5) * ky;
       const [dx, dy] = shift(cx, cy);
-      const fx = Math.min(sw - 1, Math.max(0, cx + dx - 0.5)),
-        fy = Math.min(sh - 1, Math.max(0, cy + dy - 0.5));
-      const x0 = Math.floor(fx),
-        y0 = Math.floor(fy);
-      const x1 = Math.min(sw - 1, x0 + 1),
-        y1 = Math.min(sh - 1, y0 + 1);
-      const tx = fx - x0,
-        ty = fy - y0;
-      const a = (y0 * sw + x0) * 4,
-        b = (y0 * sw + x1) * 4,
-        c = (y1 * sw + x0) * 4,
-        e = (y1 * sw + x1) * 4,
-        q = (y * W + x) * 4;
-      for (let i = 0; i < 4; i++) out[q + i] = (src[a + i] * (1 - tx) + src[b + i] * tx) * (1 - ty) + (src[c + i] * (1 - tx) + src[e + i] * tx) * ty;
+      const px = cx - 0.5,
+        py = cy - 0.5;
+      sample(src, sw, sh, px + dx, py + dy, moved);
+      if (still && (dx || dy)) {
+        const dir = px < still.mid ? -1 : 1;
+        const edge = dir < 0 ? still.left : still.right;
+        // 0 inside the moved face, 1 behind it
+        const h = still.keep[row(py)] * smoothstep(-1, 1, (px + dx - edge[row(py + dy)]) * dir);
+        if (h > 0) {
+          const e = edge[row(py)] + dir * still.rim;
+          const inside = (e - px) * dir;
+          sample(src, sw, sh, inside > 0 ? e + dir * inside * 0.6 : px, py, behind);
+          for (let i = 0; i < 4; i++) moved[i] += (behind[i] - moved[i]) * h;
+        }
+      }
+      out.set(moved, (y * W + x) * 4);
     }
   return out;
 }

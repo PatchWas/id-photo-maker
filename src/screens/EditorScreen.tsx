@@ -102,7 +102,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const dressed = doNotCrop ? null : dressedOf(aiOutfit);
   const outfitLayer = dressed?.layer ?? null;
   const light = doNotCrop ? null : studioLight.lit;
-  const skinMap = useSkinMap(photo.src, !doNotCrop && !!state.face && anyOn(state.retouch, SKIN_KEYS));
+  const skinMap = useSkinMap(photo.src, !doNotCrop && !!state.face && anyOn(state.retouch, [...SKIN_KEYS, 'slim', 'jaw']));
 
   // Progress popup for the slow edits. Not over the marker editor: moving a marker redoes the
   // outfit in the background, and the popup would interrupt the drag.
