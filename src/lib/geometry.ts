@@ -115,6 +115,11 @@ export function nudge(f: Framing, dx: number, dy: number): Framing {
   return { ...f, c: sub(f.c, rotate({ x: dx / f.s, y: dy / f.s }, f.rot)) };
 }
 
+/** Turn the photo to `rot` radians around source point `p`, which stays where it is in the output. */
+export function turn(f: Framing, rot: number, p: Pt): Framing {
+  return { ...f, rot, c: sub(p, rotate(rotate(sub(p, f.c), -f.rot), rot)) };
+}
+
 /** Zoom around the output centre. */
 export function zoom(f: Framing, k: number): Framing {
   return { ...f, s: f.s * k };

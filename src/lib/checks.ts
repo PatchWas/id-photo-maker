@@ -24,6 +24,8 @@ export interface CheckInput {
   adjustOn: boolean;
   rotated: boolean;
   retouchOn?: boolean;
+  shapeOn?: boolean;
+  makeupOn?: boolean;
   outfitOn?: boolean;
   sharpenOn?: boolean;
   lightOn?: boolean;
@@ -132,13 +134,13 @@ export function runChecks(i: CheckInput): Check[] {
     });
   }
 
-  const edits = !!i.bg || i.adjustOn || i.rotated || !!i.retouchOn || !!i.outfitOn || !!i.sharpenOn || !!i.lightOn || !!i.aiEnhanceOn;
+  const edits = !!i.bg || i.adjustOn || i.rotated || !!i.retouchOn || !!i.shapeOn || !!i.makeupOn || !!i.outfitOn || !!i.sharpenOn || !!i.lightOn || !!i.aiEnhanceOn;
   out.push({
     id: 'edits',
     label: t.checkEdits,
     status: !edits ? 'pass' : p.digital_edits_allowed === 'no' ? 'fail' : p.digital_edits_allowed === 'unknown' ? 'warn' : 'pass',
     detail: edits
-      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt, i.sharpenOn && t.editSharpen, i.aiEnhanceOn && t.editAiEnhance, i.retouchOn && t.editRetouch, i.lightOn && t.editLight, i.outfitOn && t.editOutfit].filter(Boolean).join(', ')}`
+      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt, i.sharpenOn && t.editSharpen, i.aiEnhanceOn && t.editAiEnhance, i.retouchOn && t.editRetouch, i.shapeOn && t.editShape, i.makeupOn && t.editMakeup, i.lightOn && t.editLight, i.outfitOn && t.editOutfit].filter(Boolean).join(', ')}`
       : t.noEdits,
   });
 

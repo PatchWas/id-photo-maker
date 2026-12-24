@@ -116,6 +116,7 @@ export async function analyse(
     note,
     ai: det ? 'ready' : 'unavailable',
     quality: det?.quality ?? null,
+    face: det?.face ?? null,
     // on/off is decided by the caller, which knows whether the preset allows edits
     enhance: { on: false, amount: suggestAmount(score) || 50, score },
   };

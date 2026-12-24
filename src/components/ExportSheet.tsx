@@ -3,7 +3,8 @@ import { t } from '../i18n';
 import type { AppState } from '../state';
 import type { FrameStats } from '../lib/geometry';
 import { isDoNotCrop } from '../lib/presets';
-import { adjustActive, encode, newCanvas, type Format } from '../lib/render';
+import { encode, newCanvas, type Format } from '../lib/render';
+import { LIGHT_KEYS, MAKEUP_KEYS, SHAPE_KEYS, SKIN_KEYS, anyOn } from '../lib/retouch';
 import { drawSheet, layoutSheet, type Paper } from '../lib/sheet';
 import { jpegToPdf } from '../lib/pdf';
 import { runChecks, type Status } from '../lib/checks';
@@ -72,8 +73,10 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     stats: doNotCrop ? null : stats,
     markersFromUser: state.markerSource === 'guess',
     bg: doNotCrop ? null : bg,
-    adjustOn: !doNotCrop && state.adjust.enabled && (state.adjust.brightness !== 0 || state.adjust.contrast !== 0),
-    retouchOn: !doNotCrop && adjustActive(state.adjust) && state.adjust.smooth > 0,
+    adjustOn: !doNotCrop && anyOn(state.retouch, LIGHT_KEYS),
+    retouchOn: !doNotCrop && !!state.face && anyOn(state.retouch, SKIN_KEYS),
+    shapeOn: !doNotCrop && !!state.face && anyOn(state.retouch, SHAPE_KEYS),
+    makeupOn: !doNotCrop && !!state.face && anyOn(state.retouch, MAKEUP_KEYS),
     outfitOn: !doNotCrop && state.outfit.id !== 'none',
     sharpenOn: !doNotCrop && state.enhance.on && state.enhance.amount > 0,
     aiEnhanceOn: !doNotCrop && state.aiEnhance.on,
