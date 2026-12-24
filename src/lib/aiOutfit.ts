@@ -2,12 +2,12 @@
 // app (training/outfit/) repaints the clothes below the jaw as a navy suit, a black suit and
 // tie, or a white shirt. It runs in a Web Worker on this device; the photo is never uploaded.
 // Where it can't run (no model on the site, old browser, the artifact build), the Outfit
-// tab says so. Long hair in front of the body is stays on top of the new clothes (src/lib/parsing.ts).
+// tab says so. Long hair in front of the body stays on top of the new clothes (src/lib/parsing.ts).
 import type { Markers } from './geometry';
 import { AI_OUTFITS, type AiOutfitId } from './outfit';
-import { GROW, GROW_SMALL, invert, jawMask, keepMask, modelFrame, type Affine } from './outfitModel';
+import { apply, CANON, fillJacket, fitClothes, GROW, GROW_SMALL, invert, isPatterned, jawMask, modelFrame, plainClothes, wallOnly, type Affine, type BodyMaps } from './outfitModel';
 import { tooLittleMemory } from './device';
-import { parseWithHair } from './parsing';
+import { parse, parseWithHair, type Parsing } from './parsing';
 import { newCanvas } from './render';
 
 declare const __AI_MODE__: 'local' | 'cdn';
@@ -76,6 +76,9 @@ export interface OutfitJob {
   outfit: AiOutfitId;
 }
 
+/** Main colour of each outfit as the model paints it (RGB). */
+const MAIN_COLOUR: Record<AiOutfitId, readonly number[]> = { ai_navy: [34, 34, 62], ai_black: [28, 28, 32], ai_white: [232, 234, 240] };
+
 /**
  * Make the outfit layer: a transparent canvas the size of `photo` with the new clothes on it,
  * to draw over the photo. Null when the model can't run here. `progress` gets the model
@@ -96,24 +99,42 @@ export async function makeOutfitLayer(job: OutfitJob, progress?: (loaded: number
   drawClamped(mctx, job.photo);
   const rgba = mctx.getImageData(0, 0, w, h).data;
   const mask = jawMask(job.markers, T, w, h);
-  // Hair that falls over the clothes stays on top of the new outfit, and the outfit stays off
-  // the background.
+
   const p = await parseWithHair(job.photo);
-  const keep = p ? keepMask(warp(p.hair, p.w, p.h, job.photo, T, w, h), warp(p.background, p.w, p.h, job.photo, T, w, h), w, h) : null;
+  const before = p && bodyMaps(p, job.photo, T, w, h);
+  const wall = before && wallOnly(before, w, h);
+  // Only for patterned tops: the model does best on the photo as it is.
+  const patterned = !!before && isPatterned(rgba, before);
+  const plain = before && wall && patterned ? plainClothes(rgba, before, wall, MAIN_COLOUR[job.outfit], w, h) : rgba;
 
   const id = nextId++;
   const res = await new Promise<Msg>((ok) => {
     pending.set(id, { ok });
-    const transfer: Transferable[] = [rgba.buffer, mask.buffer];
-    if (keep) transfer.push(keep.buffer);
-    worker!.postMessage({ type: 'run', id, rgba, mask, keep, w, h, outfit: AI_OUTFITS.indexOf(job.outfit) }, transfer);
+    // `rgba` is copied, not moved: it is needed again below
+    worker!.postMessage({ type: 'run', id, rgba, plain, mask, w, h, outfit: AI_OUTFITS.indexOf(job.outfit) }, [mask.buffer]);
   });
   if (res.error) {
     console.warn('AI outfit failed:', res.error);
     return null;
   }
   const [oc, octx] = newCanvas(w, h);
-  octx.putImageData(new ImageData(res.rgba as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+  const out = new ImageData(res.rgba as Uint8ClampedArray<ArrayBuffer>, w, h);
+  if (before && wall) {
+    // look at the new picture without its see-through parts
+    const alpha = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < alpha.length; i++) {
+      alpha[i] = out.data[i * 4 + 3];
+      out.data[i * 4 + 3] = 255;
+    }
+    const chin = apply(T, job.markers.chin);
+    if (patterned && job.outfit !== 'ai_white') fillJacket(out.data, before, wall, MAIN_COLOUR[job.outfit], chin.x, 0.6 * CANON.d, w, h);
+    octx.putImageData(out, 0, 0);
+    const after = await parse(oc);
+    // This model sometimes paints clothes on the wall, so the photo alone says where the wall is.
+    const use = after && fitClothes(out.data, rgba, before, bodyMaps(after, oc, IDENTITY, w, h), chin.y, w, h, wall);
+    for (let i = 0; i < alpha.length; i++) out.data[i * 4 + 3] = alpha[i] * (use ? use[i] : 1);
+  }
+  octx.putImageData(out, 0, 0);
   const [layer, lctx] = newCanvas(job.photo.width, job.photo.height);
   const B = invert(T);
   lctx.imageSmoothingQuality = 'high';
@@ -122,8 +143,16 @@ export async function makeOutfitLayer(job: OutfitJob, progress?: (loaded: number
   return layer;
 }
 
+export const IDENTITY: Affine = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
+/** What the segmenter found in `photo`, moved into model space (w×h). */
+export function bodyMaps(p: Parsing, photo: HTMLCanvasElement, T: Affine, w: number, h: number): BodyMaps {
+  const at = (map: Float32Array) => warp(map, p.w, p.h, photo, T, w, h);
+  return { hair: at(p.hair), background: at(p.background), face: at(p.face), skin: at(p.skin), clothes: at(p.clothes) };
+}
+
 /** A 0..1 map at (pw×ph) over the photo, moved into model space (w×h). */
-export function warp(data: Float32Array, pw: number, ph: number, photo: HTMLCanvasElement, T: Affine, w: number, h: number): Float32Array {
+function warp(data: Float32Array, pw: number, ph: number, photo: HTMLCanvasElement, T: Affine, w: number, h: number): Float32Array {
   const [c, ctx] = newCanvas(pw, ph);
   const img = ctx.createImageData(pw, ph);
   for (let i = 0; i < data.length; i++) {
