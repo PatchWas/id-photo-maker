@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+/** The pill's place in the row, in px. Options can wrap to a second line, so it also moves up and down. */
+type Box = { x: number; y: number; w: number; h: number };
+
 /** How far a finger moves before it drags the pill instead of tapping an option, in px. */
 const DRAG_START = 6;
 
@@ -10,12 +13,15 @@ const DRAG_START = 6;
  */
 export default function GlassThumb({ index }: { index: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [at, setAt] = useState<{ x: number; w: number } | null>(null);
-  const [drag, setDrag] = useState<{ x: number; w: number } | null>(null);
+  const [at, setAt] = useState<Box | null>(null);
+  const [drag, setDrag] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const option = ref.current?.parentElement?.children[index + 1] as HTMLElement | undefined;
     if (!option) return;
-    const measure = () => setAt((o) => (o && o.x === option.offsetLeft && o.w === option.offsetWidth ? o : { x: option.offsetLeft, w: option.offsetWidth }));
+    const measure = () => {
+      const b: Box = { x: option.offsetLeft, y: option.offsetTop, w: option.offsetWidth, h: option.offsetHeight };
+      setAt((o) => (o && o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h ? o : b));
+    };
     measure();
     // Another language, a loaded font or a resized panel moves the options
     const ro = new ResizeObserver(measure);
@@ -35,13 +41,17 @@ export default function GlassThumb({ index }: { index: number }) {
     const move = (e: PointerEvent) => {
       if (!from || e.pointerId !== from.id) return;
       if (!over && Math.abs(e.clientX - from.x) < DRAG_START) return;
-      const x = e.clientX - row.getBoundingClientRect().left;
-      const gap = (b: HTMLElement) => Math.max(b.offsetLeft - x, x - b.offsetLeft - b.offsetWidth);
+      const r = row.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const gapY = (b: HTMLElement) => Math.max(0, b.offsetTop - y, y - b.offsetTop - b.offsetHeight);
+      // the nearest line first, then the nearest option on it
+      const gap = (b: HTMLElement) => gapY(b) * 1000 + Math.max(b.offsetLeft - x, x - b.offsetLeft - b.offsetWidth);
       over = options().filter((b) => !b.disabled).reduce((a, b) => (gap(b) < gap(a) ? b : a));
-      const w = over.offsetWidth;
-      const last = row.lastElementChild as HTMLElement;
-      const first = row.children[1] as HTMLElement;
-      setDrag({ w, x: Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - w, x - w / 2)) });
+      const { offsetWidth: w, offsetHeight: h, offsetTop } = over;
+      const line = options().filter((b) => b.offsetTop === offsetTop);
+      const last = line[line.length - 1];
+      setDrag({ w, h, y: offsetTop, x: Math.max(line[0].offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - w, x - w / 2)) });
     };
     const end = (e: PointerEvent) => {
       if (!from || e.pointerId !== from.id) return;
@@ -69,5 +79,5 @@ export default function GlassThumb({ index }: { index: number }) {
   }, []);
 
   const place = drag ?? at;
-  return <span ref={ref} aria-hidden="true" data-drag={drag ? '' : undefined} className="seg-thumb" style={place ? { width: place.w, transform: `translateX(${place.x}px)` } : { visibility: 'hidden' }} />;
+  return <span ref={ref} aria-hidden="true" data-drag={drag ? '' : undefined} className="seg-thumb" style={place ? { width: place.w, height: place.h, transform: `translate(${place.x}px, ${place.y}px)` } : { visibility: 'hidden' }} />;
 }

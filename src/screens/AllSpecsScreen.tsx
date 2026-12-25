@@ -44,7 +44,8 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
 
   return (
     <div className="flex min-h-dvh w-full flex-col">
-      <header className="scroll-edge sticky top-0 z-20 px-4 pt-[max(12px,env(safe-area-inset-top))]">
+      {/* Not sticky on a short screen (large text, phone on its side): it would hide half the list */}
+      <header className="scroll-edge sticky [@media(max-height:560px)]:relative top-0 z-20 px-4 pt-[max(12px,env(safe-area-inset-top))]">
         <div className="mx-auto flex max-w-3xl flex-col gap-3 wide:max-w-[70rem]">
           <div className="flex items-center gap-2">
             <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" onClick={onBack} aria-label={t.back}>
@@ -56,7 +57,7 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
           <label ref={lens} className="glass flex min-h-12 items-center gap-2 rounded-full px-4 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus">
             <Icon.search />
             <span className="sr-only">{t.presetSearch}</span>
-            <input ref={search} id="preset-search" type="search" className="min-h-11 flex-1 bg-transparent text-base outline-none! placeholder:text-muted" value={q} placeholder={t.presetSearchPlaceholder} onChange={(e) => setQ(e.target.value)} />
+            <input ref={search} id="preset-search" type="search" className="min-h-11 flex-1 bg-transparent text-base outline-none! placeholder:text-ellipsis placeholder:text-muted" value={q} placeholder={t.presetSearchPlaceholder} onChange={(e) => setQ(e.target.value)} />
           </label>
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-3 pt-1" role="group" aria-label={t.filterLabel}>
             {CATEGORIES.map((f) => (
@@ -110,7 +111,7 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
           )}
         </ul>
 
-        <details ref={custom} className="frost scroll-mt-52 rounded-3xl p-4" open={openCustom}>
+        <details ref={custom} className="frost scroll-mt-52 [@media(max-height:560px)]:scroll-mt-4 rounded-3xl p-4" open={openCustom}>
           <summary className="min-h-11 cursor-pointer content-center font-semibold">{t.customSize}</summary>
           <form
             className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4"

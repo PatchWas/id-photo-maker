@@ -107,7 +107,7 @@ export default function BottomSheet({ open, onClose, title, subtitle, hideTitle,
           </button>
         </div>
         <h2 className={hideTitle ? 'sr-only' : 'm-0 px-6 text-center text-xl font-semibold'}>{title}</h2>
-        <p className="m-0 truncate px-6 pb-3 pt-0.5 text-center text-sm text-muted empty:pt-0">{subtitle}</p>
+        <p className="m-0 px-6 pb-3 pt-0.5 text-center text-sm text-muted empty:pt-0">{subtitle}</p>
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-1 [mask-image:linear-gradient(black_calc(100%-24px),transparent)]">{children}</div>
         {footer && <div className="px-5 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>{footer}</div>}
       </div>
