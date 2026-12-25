@@ -54,6 +54,8 @@ interface Props {
   /** Undo / redo. */
   edits: EditHistory;
   onBack: () => void;
+  /** After saving: back to the sizes, with this photo kept. */
+  onAnother: () => void;
   onPickPreset: (p: Preset) => void;
   onOpenAll: (custom: boolean) => void;
 }
@@ -75,10 +77,17 @@ const SIZE_IDS = [
 ];
 /** Tiles that always show the size in cm in their name. */
 const INCH_IDS = ['th-1in', 'th-1_5in', 'th-2in'];
+/** Names for the preset and quick-pick colours (strings: colorNames). Others show their hex code. */
+const COLOR_NAME: Record<string, keyof typeof t.colorNames> = {
+  '#FFFFFF': 'white', '#F8F8F2': 'offWhite', '#F3EDDC': 'cream', '#F5F0E1': 'cream', '#F0F0F0': 'lightGrey', '#F2F2F2': 'lightGrey',
+  '#EBEBEB': 'grey', '#E6E6E6': 'grey', '#3B7DD8': 'blue', '#438EDB': 'brightBlue', '#9CC3F0': 'lightBlue', '#D9001B': 'red',
+};
 const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
+/** A shorter press on the Original button is a tap, a longer one a peek. */
+const TAP_MS = 350;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, aiEnhance, edits, onBack, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, aiEnhance, edits, onBack, onAnother, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -96,6 +105,22 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const [cutGuides, setCutGuides] = useState(true);
   const [printBusy, setPrintBusy] = useState(false);
   const [printMsg, setPrintMsg] = useState<string | null>(null);
+  // Before / after: hold to peek, or tap to switch it on and off.
+  const peek = useRef<{ at: number; wasOn: boolean } | null>(null);
+  const compare = {
+    press: () => {
+      peek.current = { at: performance.now(), wasOn: original };
+      setOriginal(true);
+    },
+    release: () => {
+      const p0 = peek.current;
+      if (!p0) return;
+      peek.current = null;
+      setOriginal(performance.now() - p0.at < TAP_MS && !p0.wasOn);
+    },
+  };
+  // An edit always shows its result, also when the original was left on.
+  useEffect(() => setOriginal(false), [view, state.bg, state.retouch, state.outfit, state.enhance, state.light, state.preset, state.photo]);
   const stats = useStats(state, spec);
   const bg = state.bg.mode === 'replace' && cut && !doNotCrop ? state.bg.color : null;
   const paper = PAPERS.find((x) => x.id === paperId)!;
@@ -200,7 +225,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
     <div className="flex h-dvh w-full flex-col wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,440px)] wide:grid-rows-[auto_minmax(0,1fr)]">
       {/* Top bar */}
       <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] wide:col-span-2 wide:flex-row wide:flex-wrap wide:items-center wide:gap-3 wide:pb-1">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 wide:order-1 wide:basis-full [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:basis-auto [@media(min-aspect-ratio:1/1)_and_(max-height:560px)]:gap-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 wide:order-1 wide:gap-3">
           <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" onClick={onBack} aria-label={t.back}>
             <Icon.back />
           </button>
@@ -221,14 +246,15 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           </div>
           <button
             ref={lens}
-            className={`glass min-h-11 justify-self-end rounded-full px-4 text-sm font-medium select-none ${original ? 'text-tint-ink' : ''}`}
+            className={`min-h-11 justify-self-end rounded-full px-4 text-sm font-medium select-none ${view === 'layout' ? 'invisible wide:hidden' : ''} ${original ? 'bg-brand text-brand-ink' : 'glass'}`}
             aria-pressed={original}
             title={t.compareHint}
-            onPointerDown={() => setOriginal(true)}
-            onPointerUp={() => setOriginal(false)}
-            onPointerLeave={() => setOriginal(false)}
-            onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setOriginal(true)}
-            onKeyUp={() => setOriginal(false)}
+            onPointerDown={(e) => e.button === 0 && compare.press()}
+            onPointerUp={compare.release}
+            onPointerLeave={compare.release}
+            onPointerCancel={compare.release}
+            onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && compare.press()}
+            onKeyUp={compare.release}
             onContextMenu={(e) => e.preventDefault()}
           >
             {t.compare}
@@ -239,12 +265,13 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           <span className="flex flex-1 flex-col">
             <span className="flex items-center gap-1.5 font-semibold text-tint-ink">
               <ShieldIcon className="size-4 shrink-0" />
-              <span className="truncate">{t.specBar(presetLabel(p))}</span>
+              <span className="truncate">{presetLabel(p)}</span>
             </span>
             <span className="text-sm text-muted">
               {sizeLine(p)} · {pxLine(p)}
             </span>
           </span>
+          <span className="shrink-0 text-sm text-muted max-[389px]:sr-only">{t.specOpen}</span>
           <Icon.chevron className="size-5 shrink-0 text-muted" />
         </button>
         {state.note && !doNotCrop && (
@@ -311,8 +338,16 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
               )}
             </div>
             {!doNotCrop && stats && (
-              <p className={`m-0 text-xs ${headOk ? 'text-ok' : 'text-warn'}`}>
-                {t.headStatus(`${r1(stats.headPct)}%`, `${head[0]}–${head[1]}%${p.head_height_pct ? '' : ` ${t.appDefault}`}`)}
+              <p className={`m-0 flex min-h-6 items-center gap-1.5 text-xs font-medium ${headOk ? 'text-ok' : 'text-warn'}`}>
+                <span>
+                  <span aria-hidden="true">{headOk ? '✓ ' : '! '}</span>
+                  {(headOk ? t.headOk : stats.headPct < head[0] ? t.headSmall : t.headBig)(`${r1(stats.headPct)}%`, `${head[0]}–${head[1]}%${p.head_height_pct ? '' : ` ${t.appDefault}`}`)}
+                </span>
+                {!headOk && (
+                  <button className="min-h-6 rounded-full px-2 font-semibold text-tint-ink underline underline-offset-2 hover:bg-tint" onClick={() => set((s) => refit(s))}>
+                    {t.autoFit}
+                  </button>
+                )}
               </p>
             )}
           </div>
@@ -394,7 +429,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           <OfficialLink p={p} />
         </div>
       </BottomSheet>
-      <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} />
+      <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} onAnother={onAnother} />
       {previewOpen && (
         <ResultPreview
           single={single}
@@ -691,11 +726,11 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
   return (
     <div className="flex flex-col gap-3">
       {p.digital_edits_allowed === 'no' && <Notice tone="danger">{t.bgEditWarning}</Notice>}
-      <div className="no-scrollbar flex items-center gap-3 overflow-x-auto py-1" role="radiogroup" aria-label={t.bgColorLabel}>
+      <div className="no-scrollbar -mx-1 flex items-start gap-1 overflow-x-auto px-1 py-1" role="radiogroup" aria-label={t.bgColorLabel}>
         <button
           role="radio"
           aria-checked={bg.mode === 'keep'}
-          className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs"
+          className="group flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl text-center text-xs leading-tight"
           onClick={() => setBg({ mode: 'keep' })}
         >
           <span className={`lit flex size-12 items-center justify-center rounded-full border-2 border-dashed border-line transition-shadow duration-150 ease-in-out ${bg.mode === 'keep' ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`}>
@@ -708,26 +743,27 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
         </button>
         {swatches.map((c) => {
           const on = bg.mode === 'replace' && bg.color.toUpperCase() === c;
+          const suggested = c === p.default_background.toUpperCase();
+          const name = COLOR_NAME[c] ? t.colorNames[COLOR_NAME[c]] : c;
           return (
-            <button key={c} role="radio" aria-checked={on} aria-label={c} title={c} className="group flex shrink-0 flex-col items-center gap-1 rounded-xl text-xs text-muted" onClick={() => choose(c)}>
+            <button key={c} role="radio" aria-checked={on} aria-label={suggested ? `${name}, ${t.bgSuggested}` : name} title={c} className="group flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl text-center text-xs leading-tight" onClick={() => choose(c)}>
               <span className={`lit block size-12 rounded-full border border-line transition-shadow duration-150 ease-in-out ${on ? 'ring-4 ring-brand' : 'group-hover:ring-2 group-hover:ring-brand/40'}`} style={{ background: c }} />
-              <span aria-hidden="true">{c === p.default_background.toUpperCase() ? '★' : '\u00a0'}</span>
+              <span aria-hidden="true">{name}</span>
+              {suggested && (
+                <span aria-hidden="true" className="-mt-0.5 font-semibold text-ok">
+                  {t.bgSuggested}
+                </span>
+              )}
             </button>
           );
         })}
-        <label className="group flex shrink-0 cursor-pointer flex-col items-center gap-1 rounded-xl text-xs has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-focus">
+        <label className="group flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-xl text-center text-xs leading-tight has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-focus">
           <span className="lit relative block size-12 overflow-hidden rounded-full border border-line transition-shadow duration-150 ease-in-out group-hover:ring-2 group-hover:ring-brand/40" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
             <input id="bg-custom" type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={bg.color.length === 7 ? bg.color : '#ffffff'} onChange={(e) => choose(e.target.value.toUpperCase())} />
           </span>
           {t.bgCustom}
         </label>
       </div>
-      {bg.mode === 'replace' && (
-        <p className="m-0 text-xs text-muted">
-          {state.mask?.method === 'birefnet' ? t.maskMethodHq : state.mask?.method === 'edge' ? t.maskMethodEdge : t.maskMethodAi}
-          {state.touch ? ` · ${t.areaEdited}` : ''}
-        </p>
-      )}
       {bg.mode === 'replace' && <EdgePanel state={state} set={set} />}
     </div>
   );
@@ -743,14 +779,24 @@ function EdgePanel({ state, set }: { state: AppState; set: (p: Patch) => void })
     return () => clearTimeout(id);
   }, [bg.tolerance]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="flex flex-col gap-3 pb-1">
-      <h3 className="m-0 text-sm font-semibold">{t.areaEdgeTitle}</h3>
-      <p className="m-0 -mt-2 text-xs text-muted">{t.areaIntro}</p>
-      {edge && <Slider id="bg-tol" label={t.edgeTolerance} min={0} max={100} step={1} value={bg.tolerance} onChange={(v) => setBg({ tolerance: v })} help={t.edgeToleranceHelp} />}
-      <Slider id="bg-soft" label={t.edgeSoftness} min={0} max={12} step={0.5} value={bg.softness} onChange={(v) => setBg({ softness: v })} />
-      <Slider id="bg-tight" label={t.edgeTighten} min={-1} max={1} step={0.05} value={bg.tighten} onChange={(v) => setBg({ tighten: v })} />
-      {state.mask?.method !== 'birefnet' && <Slider id="bg-hair" label={t.edgeHair} min={0} max={100} step={5} value={bg.hair} onChange={(v) => setBg({ hair: v })} help={t.edgeHairHelp} />}
-    </div>
+    // Most photos need none of this, so it stays folded until asked for.
+    <details className="group">
+      <summary className="flex min-h-11 list-none items-center justify-between frost rounded-2xl px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        {t.edgeOpen}
+        <Icon.chevron className="size-4 rotate-90 text-muted transition-transform group-open:-rotate-90" />
+      </summary>
+      <div className="flex flex-col gap-3 pb-1 pt-3">
+        <p className="m-0 text-xs text-muted">{t.areaIntro}</p>
+        {edge && <Slider id="bg-tol" label={t.edgeTolerance} min={0} max={100} step={1} value={bg.tolerance} onChange={(v) => setBg({ tolerance: v })} help={t.edgeToleranceHelp} />}
+        <Slider id="bg-soft" label={t.edgeSoftness} min={0} max={12} step={0.5} value={bg.softness} onChange={(v) => setBg({ softness: v })} />
+        <Slider id="bg-tight" label={t.edgeTighten} min={-1} max={1} step={0.05} value={bg.tighten} onChange={(v) => setBg({ tighten: v })} />
+        {state.mask?.method !== 'birefnet' && <Slider id="bg-hair" label={t.edgeHair} min={0} max={100} step={5} value={bg.hair} onChange={(v) => setBg({ hair: v })} help={t.edgeHairHelp} />}
+        <p className="m-0 text-xs text-muted">
+          {state.mask?.method === 'birefnet' ? t.maskMethodHq : edge ? t.maskMethodEdge : t.maskMethodAi}
+          {state.touch ? ` · ${t.areaEdited}` : ''}
+        </p>
+      </div>
+    </details>
   );
 }
 
@@ -845,7 +891,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
               key={g}
               role="tab"
               aria-selected={group === g}
-              className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold transition-colors ${group === g ? 'bg-brand text-brand-ink' : 'text-muted ring-1 ring-line hover:text-ink'}`}
+              className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold transition-colors ${group === g ? 'bg-brand text-brand-ink' : 'text-muted ring-1 ring-line hover:text-ink'}`}
               onClick={() => setGroup(g)}
             >
               {t.outfitGroups[g]}

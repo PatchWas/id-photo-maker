@@ -35,7 +35,7 @@ const Slide = memo(function Slide({ slide, at }: { slide: HeroSlide; at: number 
       style={{ transform: `translateX(${at * 100}%)` }}
     >
       <div className="flex flex-col gap-1.5">
-        <span className="font-display text-sm font-semibold italic text-warn">{slide.kicker}</span>
+        <span className="font-display text-sm font-semibold text-warn">{slide.kicker}</span>
         <p className="m-0 font-display text-[26px] font-bold leading-tight text-tint-ink sm:text-3xl wide:text-5xl [@media(max-height:560px)]:text-3xl">{slide.title}</p>
         <p className="m-0 border-l-2 border-tint-ink/40 pl-2 text-sm text-muted wide:text-base">{slide.sub}</p>
       </div>

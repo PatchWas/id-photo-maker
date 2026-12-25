@@ -1,5 +1,6 @@
 // The app's own illustrations and icons (plain SVG), plus the realistic example photos.
 // The photos are AI-generated pictures of a fictional person (not a real individual).
+import { t } from '../i18n';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import heroAfter from '../assets/examples/hero-after.webp';
 import heroBefore from '../assets/examples/hero-before.webp';
@@ -206,11 +207,11 @@ export function HeroArt() {
     <div className="relative h-full w-full" aria-hidden="true">
       <div className="absolute right-[30%] top-[6%] w-[46%] rotate-[-5deg] rounded-md bg-paper p-1.5 pb-4 shadow-xl">
         <Photo src={PHOTOS.heroAfter} className="block aspect-[5/6] w-full rounded-sm" fallback={<Person bg="#BFD6F6" className="block aspect-[5/6] w-full rounded-sm" />} />
-        <span className="absolute -left-2 -top-3 rotate-[-8deg] rounded bg-amber-200 px-1.5 text-[10px] font-semibold text-amber-950">After</span>
+        <span className="absolute -left-2 -top-3 rotate-[-8deg] rounded bg-amber-200 px-1.5 text-[10px] font-semibold text-amber-950">{t.after}</span>
       </div>
       <div className="absolute bottom-[4%] right-[4%] w-[34%] rotate-[6deg] rounded-md bg-paper p-1 pb-3 shadow-lg">
         <Photo src={PHOTOS.heroBefore} className="block aspect-[5/6] w-full rounded-sm" fallback={<Person bg="#D9CBB8" shirt="tee" className="block aspect-[5/6] w-full rounded-sm" />} />
-        <span className="absolute -right-1 -top-3 rotate-[6deg] rounded bg-paper px-1.5 text-[10px] font-semibold text-slate-800 shadow">Before</span>
+        <span className="absolute -right-1 -top-3 rotate-[6deg] rounded bg-paper px-1.5 text-[10px] font-semibold text-slate-800 shadow">{t.before}</span>
       </div>
     </div>
   );
@@ -260,6 +261,19 @@ export const Icon = {
     <svg viewBox="0 0 24 24" className={p.className ?? 'size-5'} aria-hidden="true" {...stroke}>
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+    </svg>
+  ),
+  camera: (p: { className?: string }) => (
+    <svg viewBox="0 0 24 24" className={p.className ?? 'size-5'} aria-hidden="true" {...stroke}>
+      <path d="M4 8h3l1.7-2.5h6.6L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.6" />
+    </svg>
+  ),
+  image: (p: { className?: string }) => (
+    <svg viewBox="0 0 24 24" className={p.className ?? 'size-5'} aria-hidden="true" {...stroke}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M4 17l4.5-4 3 2.5L16 11l4.5 4.5" />
     </svg>
   ),
   lock: (p: { className?: string }) => (

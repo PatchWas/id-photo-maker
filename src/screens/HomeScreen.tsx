@@ -5,6 +5,7 @@ import { CATEGORIES, type AllFilter } from '../lib/categories';
 import { AppMark, Icon, Person, Photo, PHOTOS } from '../components/Art';
 import HeroCarousel from '../components/HeroCarousel';
 import Notice from '../components/Notice';
+import PhotoThumb from '../components/PhotoThumb';
 import { lens } from '../lib/liquidGlass';
 import ThemeToggle from '../components/ThemeToggle';
 import { cloudOutfitConfigured } from '../lib/cloudOutfit';
@@ -17,6 +18,8 @@ interface Props {
   onOpenAll: (filter: AllFilter, opts?: { search?: boolean; custom?: boolean }) => void;
   onTips: () => void;
   onToggleLang: () => void;
+  /** The photo still open in the editor, so going back here never loses it. */
+  resume?: { photo: HTMLCanvasElement; preset: Preset; onOpen: () => void } | null;
 }
 
 const byId = (id: string) => PRESETS.find((p) => p.id === id);
@@ -26,7 +29,7 @@ const r = (n: number) => +n.toFixed(1);
 export const sizeLine = (p: Preset) => `${r(p.width_mm)}×${r(p.height_mm)}mm`;
 export const pxLine = (p: Preset) => `${p.width_px}×${p.height_px}px`;
 
-export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: Props) {
+export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang, resume }: Props) {
   const [cat, setCat] = useState('popular');
   const one = byId('th-1in')!;
   const two = byId('th-2in')!;
@@ -68,82 +71,96 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
         </div>
       </div>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pb-10 pt-3 wide:grid wide:max-w-7xl 2xl:max-w-[1600px] wide:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] wide:content-start wide:gap-x-10 wide:px-8 wide:pt-7">
-        <div className="flex flex-col gap-6">
-        {/* Big tiles */}
-        <div className="grid grid-cols-[1.45fr_1fr] gap-3">
-          <button className="group relative row-span-2 flex min-h-44 items-center gap-3 overflow-hidden rounded-[28px] frost p-3 text-left" onClick={() => onPick(one)}>
-            <span className="w-[46%] shrink-0 rotate-[-4deg] rounded-lg bg-paper p-1 shadow-md transition-transform group-hover:rotate-0">
-              <Photo src={PHOTOS.tile1inch} className="block aspect-[5/6] w-full rounded" fallback={<Person shirt="tee" bg="#F3F6FB" className="block aspect-[5/6] w-full rounded" />} />
-            </span>
-            <span className="flex flex-1 flex-col items-center">
-              <span className="text-2xl font-bold">{t.tileInch('1')}</span>
-              <span className="text-sm text-muted">{sizeLine(one)}</span>
-            </span>
-          </button>
-          <button className="flex min-h-20 flex-col items-center justify-center rounded-[28px] frost p-3" onClick={() => onPick(two)}>
-            <span className="text-xl font-bold">{t.tileInch('2')}</span>
-            <span className="text-sm text-muted">{sizeLine(two)}</span>
-          </button>
-          <button className="flex min-h-20 flex-col items-center justify-center rounded-[28px] frost p-3" onClick={() => onOpenAll('travel')}>
-            <span className="text-xl font-bold">{t.tilePassport}</span>
-          </button>
-        </div>
-
-        {/* Quick actions */}
-        <nav className="grid grid-cols-4 gap-1" aria-label={t.allSpecs}>
-          <Quick icon={<Icon.custom />} label={t.quickCustom} onClick={() => onOpenAll('all', { custom: true })} />
-          <Quick icon={<Icon.grid />} label={t.quickAll} onClick={() => onOpenAll('popular')} />
-          <Quick icon={<Icon.plane />} label={t.quickVisa} onClick={() => onOpenAll('travel')} />
-          <Quick icon={<Icon.bulb />} label={t.quickTips} onClick={onTips} />
-        </nav>
-        </div>
-
-        {/* Category tabs */}
-        <section className="flex flex-col gap-3" aria-label={t.catLabel}>
-          <div className="flex items-center gap-1">
-            <div role="tablist" aria-label={t.catLabel} className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
-              {CATS.map((c) => (
-                <button
-                  key={c.id}
-                  role="tab"
-                  aria-selected={cat === c.id}
-                  className={`min-h-11 shrink-0 rounded-full px-3 text-[17px] ${cat === c.id ? 'bg-track font-bold text-ink' : 'text-muted hover:bg-panel hover:text-ink'}`}
-                  onClick={() => setCat(c.id)}
-                >
-                  {cat === c.id && c.id === 'popular' ? '🔥' : ''}
-                  {c.label()}
-                </button>
-              ))}
-            </div>
-            <button className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted hover:text-ink" onClick={() => onOpenAll(cat as AllFilter)}>
-              {t.seeAll} <Icon.chevron className="size-4" />
+      <main className="flex-1 px-4 pb-10 pt-3 wide:px-8 wide:pt-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 wide:grid wide:max-w-7xl 2xl:max-w-[1600px] wide:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] wide:content-start wide:gap-x-10">
+          <div className="flex flex-col gap-6">
+          {resume && (
+            <button className="flex items-center gap-3 frost rounded-3xl p-2.5 text-left" onClick={resume.onOpen}>
+              <PhotoThumb src={resume.photo} className="size-14 rounded-2xl" />
+              <span className="flex flex-1 flex-col">
+                <span className="font-semibold text-tint-ink">{t.resumeTitle}</span>
+                <span className="truncate text-sm text-muted">{presetLabel(resume.preset)}</span>
+              </span>
+              <Icon.chevron className="mr-1 size-5 shrink-0 text-muted" />
+            </button>
+          )}
+          <h2 className="m-0 -mb-3 text-xl font-bold">{t.presetTitle}</h2>
+          {/* Big tiles */}
+          <div className="grid grid-cols-[1.45fr_1fr] gap-3">
+            <button className="group relative row-span-2 flex min-h-44 items-center gap-3 overflow-hidden rounded-[28px] frost p-3 text-left" onClick={() => onPick(one)}>
+              <span className="w-[46%] shrink-0 rotate-[-4deg] rounded-lg bg-paper p-1 shadow-md transition-transform group-hover:rotate-0">
+                <Photo src={PHOTOS.tile1inch} className="block aspect-[5/6] w-full rounded" fallback={<Person shirt="tee" bg="#F3F6FB" className="block aspect-[5/6] w-full rounded" />} />
+              </span>
+              <span className="flex flex-1 flex-col items-center">
+                <span className="text-2xl font-bold">{t.tileInch('1')}</span>
+                <span className="text-sm text-muted">{sizeLine(one)}</span>
+              </span>
+            </button>
+            <button className="flex min-h-20 flex-col items-center justify-center rounded-[28px] frost p-3" onClick={() => onPick(two)}>
+              <span className="text-xl font-bold">{t.tileInch('2')}</span>
+              <span className="text-sm text-muted">{sizeLine(two)}</span>
+            </button>
+            <button className="flex min-h-20 flex-col items-center justify-center rounded-[28px] frost p-3" onClick={() => onOpenAll('travel')}>
+              <span className="text-xl font-bold">{t.tilePassport}</span>
+              <span className="text-sm text-muted">{t.tilePassportSub}</span>
             </button>
           </div>
-          <div role="tabpanel" className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-5 pt-1 wide:mx-0 wide:grid wide:grid-cols-2 wide:overflow-visible wide:px-0 2xl:grid-cols-3">
-            {groups.map((g, i) => (
-              <ul key={i} className="m-0 flex w-[78%] max-w-sm shrink-0 snap-start list-none flex-col gap-1 rounded-[28px] frost p-2 sm:w-[46%] wide:w-auto wide:max-w-none">
-                {g.map((p) => (
-                  <li key={p.id}>
-                    <button className="flex w-full flex-col rounded-[20px] px-3 py-2.5 text-left hover:bg-tint active:bg-tint-hover" onClick={() => onPick(p)}>
-                      <span className="truncate text-[17px] font-semibold">{presetLabel(p)}</span>
-                      <span className="text-sm text-muted">
-                        {sizeLine(p)} <span className="mx-1 text-line">|</span> {pxLine(p)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ))}
-          </div>
-        </section>
 
-        <div className="wide:col-span-2">
-          <Notice>{t.disclaimer}</Notice>
+          {/* Quick actions */}
+          <nav className="grid grid-cols-4 gap-1" aria-label={t.allSpecs}>
+            <Quick icon={<Icon.custom />} label={t.quickCustom} onClick={() => onOpenAll('all', { custom: true })} />
+            <Quick icon={<Icon.grid />} label={t.quickAll} onClick={() => onOpenAll('popular')} />
+            <Quick icon={<Icon.plane />} label={t.quickVisa} onClick={() => onOpenAll('travel')} />
+            <Quick icon={<Icon.bulb />} label={t.quickTips} onClick={onTips} />
+          </nav>
+          </div>
+
+          {/* Category tabs */}
+          <section className="flex flex-col gap-3" aria-label={t.catLabel}>
+            <div className="flex items-center gap-1">
+              <div role="tablist" aria-label={t.catLabel} className="no-scrollbar flex flex-1 gap-1 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] wide:pr-0 wide:[mask-image:none]">
+                {CATS.map((c) => (
+                  <button
+                    key={c.id}
+                    role="tab"
+                    aria-selected={cat === c.id}
+                    className={`min-h-11 shrink-0 rounded-full px-3 text-base ${cat === c.id ? 'bg-track font-bold text-ink' : 'text-muted hover:bg-panel hover:text-ink'}`}
+                    onClick={() => setCat(c.id)}
+                  >
+                    {cat === c.id && c.id === 'popular' ? '🔥 ' : ''}
+                    {c.label()}
+                  </button>
+                ))}
+              </div>
+              <button className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-tint-ink hover:text-ink" onClick={() => onOpenAll(cat as AllFilter)}>
+                {t.seeAll} <Icon.chevron className="size-4" />
+              </button>
+            </div>
+            <div role="tabpanel" className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-5 pt-1 wide:mx-0 wide:grid wide:grid-cols-2 wide:overflow-visible wide:px-0 2xl:grid-cols-3">
+              {groups.map((g, i) => (
+                <ul key={i} className="m-0 flex w-[78%] max-w-sm shrink-0 snap-start list-none flex-col gap-1 rounded-[28px] frost p-2 sm:w-[46%] wide:w-auto wide:max-w-none">
+                  {g.map((p) => (
+                    <li key={p.id}>
+                      <button className="flex w-full flex-col rounded-[20px] px-3 py-2.5 text-left hover:bg-tint active:bg-tint-hover" onClick={() => onPick(p)}>
+                        <span className="truncate text-[17px] font-semibold">{presetLabel(p)}</span>
+                        <span className="text-sm text-muted">
+                          {sizeLine(p)} <span className="mx-1 text-line">|</span> {pxLine(p)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </section>
+
+          <div className="wide:col-span-2">
+            <Notice>{t.disclaimer}</Notice>
+          </div>
+          <p className="m-0 flex items-center justify-center gap-2 text-center text-sm text-muted wide:col-span-2">
+            <Icon.lock className="size-4 shrink-0" /> {cloudOutfitConfigured() || aiEnhanceConfigured() ? t.privacyCloud : t.privacy}
+          </p>
         </div>
-        <p className="m-0 flex items-center justify-center gap-2 text-center text-sm text-muted wide:col-span-2">
-          <Icon.lock /> {cloudOutfitConfigured() || aiEnhanceConfigured() ? t.privacyCloud : t.privacy}
-        </p>
       </main>
     </div>
   );
@@ -151,7 +168,7 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang }: 
 
 function Quick({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button className="group flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center text-sm" onClick={onClick}>
+    <button className="group flex min-h-20 flex-col items-center justify-start gap-1.5 rounded-2xl px-1 text-center text-sm" onClick={onClick}>
       <span className="lit frost grid size-13 place-items-center rounded-full text-ink transition-colors group-hover:bg-tint-hover">{icon}</span>
       <span className="leading-tight">{label}</span>
     </button>

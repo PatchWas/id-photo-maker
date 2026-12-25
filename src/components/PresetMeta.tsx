@@ -9,9 +9,9 @@ export function Badges({ p }: { p: Preset }) {
         <span className="rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent">{t.editsNo}</span>
       )}
       {p.digital_edits_allowed === 'unknown' && (
-        <span className="rounded-full bg-warn/12 px-2 py-0.5 text-xs font-semibold text-warn">{t.editsUnknown}</span>
+        <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-medium text-muted">{t.editsUnknown}</span>
       )}
-      {!p.verified && <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-semibold text-muted">{t.unverified}</span>}
+      {!p.verified && <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-medium text-muted">{t.unverified}</span>}
     </span>
   );
 }

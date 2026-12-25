@@ -23,6 +23,8 @@ import BottomSheet from './components/BottomSheet';
 import PhotoExamples from './components/PhotoExamples';
 import ProcessingDialog from './components/ProcessingDialog';
 import Camera from './components/Camera';
+import PhotoThumb from './components/PhotoThumb';
+import { Icon } from './components/Art';
 import { startGlassTouch } from './lib/glassTouch';
 import { useThemeSync } from './components/ThemeToggle';
 
@@ -78,6 +80,8 @@ export default function App() {
   // Download of the background model (first time only), shown in the progress popup.
   const [download, setDownload] = useState<{ loaded: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The size picked for the next photo. The open photo and its edits stay until a new photo has loaded.
+  const [picked, setPicked] = useState<Preset | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useThemeSync();
   useEffect(startGlassTouch, []);
@@ -193,7 +197,7 @@ export default function App() {
       back();
       return;
     }
-    setState((s) => applyPreset({ ...s, photo: null, markers: null, mask: null, touch: null, framing: null, note: null, aiEnhance: initialAiEnhance }, p));
+    setPicked(p);
     setError(null);
     setSheet('upload');
     // start loading the on-device face tools while the user picks a photo
@@ -201,7 +205,16 @@ export default function App() {
     void preloadMatting();
   }
 
+  /** Same photo, new size: keeps the edits, like switching size in the editor. */
+  function reusePhoto() {
+    if (!picked) return;
+    setState((s) => applyPreset(s, picked));
+    setSheet('none');
+    go({ name: 'editor' });
+  }
+
   async function process(make: () => Promise<Photo>) {
+    const target = picked ?? preset;
     setSheet('none');
     setError(null);
     setProgress(0.05);
@@ -216,7 +229,8 @@ export default function App() {
       // let the counter reach 100% and keep the popup up long enough to read
       await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
       setState((s) => {
-        const next = { ...s, ...res, touch: null, aiEnhance: initialAiEnhance } as AppState;
+        const base = target ? applyPreset({ ...s, photo: null, markers: null, mask: null, touch: null, framing: null, note: null, aiEnhance: initialAiEnhance }, target) : s;
+        const next = { ...base, ...res, touch: null, aiEnhance: initialAiEnhance } as AppState;
         const done = { ...next, ...autoSharpen(next), ...refit(next) };
         return { ...done, note: done.note ?? (ph.trimmed ? t.frameTrimmed : null) };
       });
@@ -237,17 +251,48 @@ export default function App() {
       setError(t.errNotImage);
       return;
     }
+    const target = picked ?? preset;
     process(async () => {
       const img = await loadImage(file);
-      return toPhoto(img, img.naturalWidth, img.naturalHeight, file.name, !doNotCrop);
+      return toPhoto(img, img.naturalWidth, img.naturalHeight, file.name, !(target && isDoNotCrop(target)));
     });
   }
 
-  const editorReady = screen.name === 'editor' && preset && photo && spec && state.framing;
+  // Dropping a photo on the page works while the photo popup is open. Anywhere else the drop is
+  // ignored: by default the browser would leave the site to show the file, and the edits would be lost.
+  const dropFile = useRef<(f: File | undefined) => void>(() => {});
+  dropFile.current = (f) => sheet === 'upload' && !camera && onFile(f);
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    const over = (e: DragEvent) => hasFiles(e) && e.preventDefault();
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dropFile.current(e.dataTransfer?.files[0]);
+    };
+    addEventListener('dragover', over);
+    addEventListener('drop', drop);
+    return () => {
+      removeEventListener('dragover', over);
+      removeEventListener('drop', drop);
+    };
+  }, []);
+
+  const canEdit = preset && photo && spec && state.framing;
+  const editorReady = screen.name === 'editor' && canEdit;
+  const home = (
+    <HomeScreen
+      onPick={pickPreset}
+      onOpenAll={(filter, o) => go({ name: 'all', filter, ...o, from: 'home' })}
+      onTips={() => setSheet('tips')}
+      onToggleLang={toggleLang}
+      resume={canEdit ? { photo: photo.src, preset, onOpen: () => go({ name: 'editor' }) } : null}
+    />
+  );
 
   return (
     <div className="min-h-dvh" data-lang={lang}>
-      {screen.name === 'home' && <HomeScreen onPick={pickPreset} onOpenAll={(filter, o) => go({ name: 'all', filter, ...o, from: 'home' })} onTips={() => setSheet('tips')} onToggleLang={toggleLang} />}
+      {screen.name === 'home' && home}
       {screen.name === 'all' && (
         <AllSpecsScreen key={`${screen.filter}-${screen.search}-${screen.custom}`} initialFilter={screen.filter} focusSearch={screen.search} openCustom={screen.custom} onBack={back} onPick={pickPreset} />
       )}
@@ -265,18 +310,20 @@ export default function App() {
             aiEnhance={aiEnhance}
             edits={edits}
             onBack={back}
+            onAnother={() => go({ name: 'home' })}
             onPickPreset={(p) => setState((s) => applyPreset(s, p))}
             onOpenAll={(custom) => go({ name: 'all', filter: custom ? 'sizes' : 'popular', custom, from: 'editor' })}
           />
         ) : (
-          <HomeScreen onPick={pickPreset} onOpenAll={(filter, o) => go({ name: 'all', filter, ...o, from: 'home' })} onTips={() => setSheet('tips')} onToggleLang={toggleLang} />
+          home
         ))}
 
       {/* Photo examples + take / import */}
       <BottomSheet
         open={sheet === 'upload' || sheet === 'tips'}
         onClose={() => setSheet('none')}
-        title={t.sheetExampleTitle}
+        title={sheet === 'upload' ? t.uploadTitle : t.sheetExampleTitle}
+        subtitle={sheet === 'upload' && picked ? presetLabel(picked) : undefined}
         footer={
           sheet === 'upload' ? (
             <div className="flex flex-col gap-2">
@@ -285,15 +332,24 @@ export default function App() {
                   {error}
                 </p>
               )}
-              {preset && <p className="m-0 truncate text-center text-sm text-muted">{presetLabel(preset)}</p>}
+              {photo && (
+                <button className="btn-ghost justify-start rounded-2xl px-2 text-left" onClick={reusePhoto}>
+                  <PhotoThumb src={photo.src} className="size-10 rounded-xl" />
+                  <span className="flex-1 text-sm">{t.reusePhoto}</span>
+                  <Icon.chevron className="size-5 shrink-0 text-muted" />
+                </button>
+              )}
               <div className="grid grid-cols-2 gap-3">
-                <button className="btn-ghost min-h-13 rounded-full text-lg text-tint-ink" onClick={() => setCamera(true)}>
+                <button className="btn-ghost min-h-13 gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base text-tint-ink" onClick={() => setCamera(true)}>
+                  <Icon.camera className="size-5 shrink-0" />
                   {t.takePhoto}
                 </button>
-                <button className="btn-primary min-h-13 rounded-full text-lg" onClick={() => fileRef.current?.click()}>
+                <button className="btn-primary min-h-13 gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base" onClick={() => fileRef.current?.click()}>
+                  <Icon.image className="size-5 shrink-0" />
                   {t.importPhoto}
                 </button>
               </div>
+              <p className="m-0 hidden text-center text-xs text-muted [@media(hover:hover)_and_(pointer:fine)]:block">{t.dropHint}</p>
             </div>
           ) : (
             <button className="btn-ghost min-h-12 w-full rounded-full" onClick={() => setSheet('none')}>
@@ -302,7 +358,7 @@ export default function App() {
           )
         }
       >
-        <PhotoExamples warning={sheet === 'upload' && preset?.digital_edits_allowed === 'no' ? t.bgEditWarning : null} />
+        <PhotoExamples warning={sheet === 'upload' && picked?.digital_edits_allowed === 'no' ? t.bgEditWarning : null} />
       </BottomSheet>
 
       <input

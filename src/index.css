@@ -161,7 +161,8 @@ button, summary, [role='button'] {
   [style*='--lit']::after { transition-duration: 120ms; }
 }
 button:disabled, button[aria-disabled='true'] { cursor: not-allowed; opacity: 0.5; transform: none; }
-input, select, button { font: inherit; }
+/* In the base layer, so a text size or weight class on the control itself still applies */
+@layer base { input, select, button { font: inherit; } }
 input { accent-color: var(--color-brand); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
