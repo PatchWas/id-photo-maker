@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Claude's design skills are full of example class names: keep them out of the site's CSS */
+@source not "../.claude";
 
 /* Screens at least as wide as they are tall (desktop, tablet or phone in landscape) */
 @custom-variant wide (@media (min-width: 640px) and (min-aspect-ratio: 1/1));

@@ -22,6 +22,11 @@ own script or from the URL its project publishes.
 
 Build-only tools (not shipped as code): Vite (MIT), Tailwind CSS (MIT), TypeScript (Apache-2.0), Vitest (MIT).
 
+Development guidance only (not shipped, Markdown files in `.claude/skills/` that Claude reads when working on this
+repository): 11 UX design skills by Wondel.ai sp. z o.o. (MIT, read 25 Dec 2026; license text in
+`.claude/skills/LICENSE-wondelai.txt`), copied unchanged from `plugins/ux-design/skills` of
+https://github.com/wondelai/skills at commit `a776f903bea1f87be70abc8dc23a8ab066906518`.
+
 Training only (not shipped, used in `training/outfit/` to make the AI outfit model, read 17-18 Dec 2026):
 FLUX.2 [klein] 4B (`black-forest-labs/FLUX.2-klein-4B`, Apache-2.0; the 9B variant is non-commercial and is not used),
 DINOv2-small (`facebook/dinov2-small`, Apache-2.0), MediaPipe Face Landmarker (Apache-2.0), PyTorch (BSD-3-Clause),
