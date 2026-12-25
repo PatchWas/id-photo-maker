@@ -19,6 +19,8 @@ export default function BottomSheet({ open, onClose, title, subtitle, hideTitle,
   const [shown, setShown] = useState(false);
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
+  /** The pointer moved far enough to be a drag, so the click that follows it is not a press of the close button. */
+  const dragged = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
 
@@ -70,16 +72,24 @@ export default function BottomSheet({ open, onClose, title, subtitle, hideTitle,
 
   const handle = {
     onPointerDown: (e: React.PointerEvent) => {
-      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      // Captured by what was pressed, not by the whole handle: a mouse click goes to the capturing element,
+      // so capturing on the handle would keep the click from the close button inside it.
+      (e.target as Element).setPointerCapture(e.pointerId);
       start.current = e.clientY;
+      dragged.current = false;
     },
     onPointerMove: (e: React.PointerEvent) => {
-      if (start.current != null) setDrag(Math.max(0, e.clientY - start.current));
+      if (start.current == null) return;
+      const by = e.clientY - start.current;
+      if (Math.abs(by) > 6) dragged.current = true;
+      setDrag(Math.max(0, by));
     },
     onPointerUp: () => {
       if (drag > 90) onClose();
       start.current = null;
       setDrag(0);
+      // after the click of this same press, so a later key press on the button still closes
+      setTimeout(() => (dragged.current = false));
     },
     onPointerCancel: () => {
       start.current = null;
@@ -100,7 +110,7 @@ export default function BottomSheet({ open, onClose, title, subtitle, hideTitle,
         style={{ transform: shown ? `translateY(${drag}px)` : 'translateY(calc(100% + 60px))', transitionDuration: drag ? '0ms' : undefined }}
       >
         <div className="flex cursor-grab touch-none justify-center pb-1 pt-3 active:cursor-grabbing" {...handle}>
-          <button className="flex h-8 w-16 items-center justify-center rounded-full hover:bg-panel" onClick={onClose} aria-label={`${t.close} (${t.dragToClose})`}>
+          <button className="flex h-8 w-16 items-center justify-center rounded-full hover:bg-panel" onClick={() => !dragged.current && onClose()} aria-label={`${t.close} (${t.dragToClose})`}>
             <svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true">
               <path d="M3 3l14 6 14-6" fill="none" stroke="var(--color-muted)" opacity="0.6" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
