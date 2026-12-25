@@ -53,14 +53,17 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
             <h1 className="m-0 flex-1 text-center text-lg font-semibold">{t.allSpecsTitle}</h1>
             <ThemeToggle className="size-11" />
           </div>
-          <label ref={lens} className="glass flex min-h-12 items-center gap-2 rounded-full px-4">
+          <label ref={lens} className="glass flex min-h-12 items-center gap-2 rounded-full px-4 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus">
             <Icon.search />
             <span className="sr-only">{t.presetSearch}</span>
-            <input ref={search} id="preset-search" type="search" className="min-h-11 flex-1 bg-transparent outline-none" value={q} placeholder={t.presetSearchPlaceholder} onChange={(e) => setQ(e.target.value)} />
+            <input ref={search} id="preset-search" type="search" className="min-h-11 flex-1 bg-transparent text-base outline-none! placeholder:text-muted" value={q} placeholder={t.presetSearchPlaceholder} onChange={(e) => setQ(e.target.value)} />
           </label>
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-3 pt-1" role="group" aria-label={t.filterLabel}>
             {CATEGORIES.map((f) => (
-              <button key={f.id} className="chip shrink-0" aria-pressed={!q.trim() && filter === f.id} onClick={() => setFilter(f.id)}>
+              <button key={f.id} className="chip shrink-0" aria-pressed={!q.trim() && filter === f.id} onClick={() => {
+                  setQ(''); // a search covers every size, so picking a group ends it
+                  setFilter(f.id);
+                }}>
                 {f.label()}
               </button>
             ))}
@@ -90,7 +93,21 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
               </button>
             </li>
           ))}
-          {!list.length && <li className="text-muted">{t.noResults}</li>}
+          {!list.length && (
+            <li className="flex flex-col items-center gap-3 px-4 py-8 text-center wide:col-span-full">
+              <p className="m-0 text-muted">{t.noResults}</p>
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  custom.current!.open = true;
+                  custom.current!.scrollIntoView({ block: 'start' });
+                  document.getElementById('custom-w')?.focus({ preventScroll: true });
+                }}
+              >
+                {t.customSize}
+              </button>
+            </li>
+          )}
         </ul>
 
         <details ref={custom} className="frost scroll-mt-52 rounded-3xl p-4" open={openCustom}>
@@ -125,6 +142,11 @@ export default function AllSpecsScreen({ initialFilter, focusSearch, openCustom,
             <button className="btn-primary col-span-2 rounded-full sm:col-span-4" disabled={!customOk}>
               {t.useCustom}
             </button>
+            {!customOk && (
+              <p className="col-span-2 m-0 text-sm text-warn sm:col-span-4" role="status">
+                {t.customRange}
+              </p>
+            )}
           </form>
         </details>
         <Notice>{t.disclaimer}</Notice>

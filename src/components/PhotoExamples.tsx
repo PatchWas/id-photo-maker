@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { Person, Photo, PHOTOS, ShieldIcon, Verdict, type PersonVariant } from './Art';
+import { Person, Photo, PHOTOS, Icon, Verdict, type PersonVariant } from './Art';
 import { cloudOutfitConfigured } from '../lib/cloudOutfit';
 import { aiEnhanceConfigured } from '../lib/aiEnhance';
 
@@ -14,7 +14,8 @@ const BAD: { v: Exclude<PersonVariant, 'good'>; label: () => string }[] = [
 export default function PhotoExamples({ warning }: { warning?: string | null }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-[1.25fr_1fr_1fr] gap-x-3 gap-y-2">
+      {warning && <p className="m-0 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">{warning}</p>}
+      <div className="grid grid-cols-[1.25fr_1fr_1fr] gap-x-3 gap-y-2 wide:mx-auto wide:w-3/4">
         <figure className="row-span-2 m-0 flex flex-col items-center gap-2">
           <div className="relative w-full">
             <Photo src={PHOTOS.good} className="block aspect-[5/7] w-full rounded-xl ring-1 ring-line" fallback={<Person className="block aspect-[5/7] w-full rounded-xl ring-1 ring-line" />} />
@@ -38,22 +39,20 @@ export default function PhotoExamples({ warning }: { warning?: string | null }) 
           </figure>
         ))}
       </div>
-      <ul className="m-0 grid gap-1 pl-5 text-sm text-muted">
+      <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
         {t.tips.slice(0, 3).map((tip) => (
-          <li key={tip}>{tip}</li>
+          <li key={tip} className="flex gap-2">
+            <svg viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            {tip}
+          </li>
         ))}
       </ul>
-      {warning && <p className="m-0 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">{warning}</p>}
-      <div className="flex gap-3 frost rounded-3xl p-4">
-        <span className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-tint text-brand">
-          <ShieldIcon className="size-6" />
-        </span>
-        <div className="flex flex-col gap-0.5">
-          <p className="m-0 font-semibold text-tint-ink">{t.sheetCheckTitle}</p>
-          <p className="m-0 text-sm leading-snug text-muted">{t.disclaimer}</p>
-          <p className="m-0 mt-1 flex items-center gap-1.5 text-sm text-muted">{cloudOutfitConfigured() || aiEnhanceConfigured() ? t.privacyCloud : t.privacy}</p>
-        </div>
-      </div>
+      <p className="m-0 flex gap-2 frost rounded-2xl px-4 py-3 text-sm leading-snug text-muted">
+        <Icon.lock className="mt-0.5 size-4 shrink-0 text-tint-ink" />
+        {cloudOutfitConfigured() || aiEnhanceConfigured() ? t.privacyCloud : t.privacy}
+      </p>
     </div>
   );
 }

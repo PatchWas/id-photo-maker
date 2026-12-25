@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n';
 import type { AppState } from '../state';
 import type { FrameStats } from '../lib/geometry';
-import { isDoNotCrop } from '../lib/presets';
+import { isDoNotCrop, presetLabel } from '../lib/presets';
 import { encode, newCanvas, type Format } from '../lib/render';
 import { LIGHT_KEYS, MAKEUP_KEYS, SHAPE_KEYS, SKIN_KEYS, anyOn } from '../lib/retouch';
 import { drawSheet, layoutSheet, type Paper } from '../lib/sheet';
 import { jpegToPdf } from '../lib/pdf';
-import { runChecks, type Status } from '../lib/checks';
+import { runChecks, type Check, type Status } from '../lib/checks';
 import { checkAccess } from '../lib/exportGate';
 import { downloadsApi, inArtifact, saveFile } from '../lib/save';
 import BottomSheet from './BottomSheet';
 import Notice from './Notice';
+import PhotoThumb from './PhotoThumb';
+import { Icon } from './Art';
 import { OfficialLink } from './PresetMeta';
 
 interface Props {
@@ -25,10 +27,12 @@ interface Props {
   cutGuides: boolean;
   stats: FrameStats | null;
   bg: string | null;
+  /** After saving: back to the sizes, with this photo kept. */
+  onAnother: () => void;
 }
 
 /** Save sheet: format, pre-export checklist, compliance notice and the download button. */
-export default function ExportSheet({ open, onClose, mode, state, single, paper, copies, cutGuides, stats, bg }: Props) {
+export default function ExportSheet({ open, onClose, mode, state, single, paper, copies, cutGuides, stats, bg, onAnother }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -37,12 +41,16 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
+  const [saved, setSaved] = useState(false);
   const [canSave, setCanSave] = useState(true);
 
   useEffect(() => {
     if (inArtifact()) downloadsApi().then((d) => setCanSave(!!d));
   }, []);
-  useEffect(() => setMsg(null), [open, mode]);
+  useEffect(() => {
+    setMsg(null);
+    setSaved(false);
+  }, [open, mode, fmt]);
   // PDF is offered for print sheets only.
   useEffect(() => {
     if (mode === 'single' && fmt === 'pdf') setFmt(p.digital?.format === 'png' ? 'png' : 'jpeg');
@@ -88,8 +96,15 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     quality: state.quality,
   });
 
+  // What needs a look comes first; the checks that passed are one tap away.
+  const RANK: Record<Status, number> = { fail: 0, warn: 1, manual: 2, pass: 3 };
+  const review = checks.filter((c) => c.status !== 'pass').sort((a, b) => RANK[a.status] - RANK[b.status]);
+  const passed = checks.filter((c) => c.status === 'pass');
+  const unresolved = review.filter((c) => !(c.status === 'manual' && confirmed[c.id]));
+
   async function download() {
     setBusy(true);
+    setSaved(false);
     setMsg(null);
     try {
       const access = await checkAccess(mode);
@@ -113,6 +128,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
       const mime = fmt === 'png' ? 'image/png' : fmt === 'pdf' ? 'application/pdf' : 'image/jpeg';
       const name = mode === 'sheet' ? `${p.id}-sheet-${paper.id}.${ext}` : `${p.id}-${canvas.width}x${canvas.height}.${ext}`;
       const res = await saveFile(name, bytes, mime);
+      setSaved(res === 'saved');
       setMsg(res === 'saved' ? t.saved : res === 'declined' ? t.saveDeclined : t.saveUnavailable);
     } catch {
       setMsg(t.errSave);
@@ -132,9 +148,17 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
       footer={
         <div className="flex flex-col gap-2">
           {msg && (
-            <p className="m-0 text-center text-sm font-semibold" role="status">
-              {msg}
-            </p>
+            <div className="flex min-h-11 items-center justify-center gap-2">
+              <p className={`m-0 flex items-center gap-2 text-sm font-semibold ${saved ? 'text-ok' : ''}`} role="status">
+                {saved && <span aria-hidden="true">✓</span>}
+                {msg}
+              </p>
+              {saved && (
+                <button className="min-h-11 rounded-full px-3 text-sm font-semibold text-tint-ink underline underline-offset-4 hover:bg-tint" onClick={onAnother}>
+                  {t.makeAnother}
+                </button>
+              )}
+            </div>
           )}
           <button className="btn-primary min-h-13 w-full rounded-full text-lg" disabled={busy || !canSave || (mode === 'sheet' && !layout.cells.length)} onClick={download}>
             {busy ? t.downloading : `${t.download} ${FMT_LABEL[fmt]}`}
@@ -143,6 +167,16 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
       }
     >
       <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <PhotoThumb src={single} whole className="max-h-24 max-w-24 shadow-md ring-1 ring-line" />
+          <div className="flex flex-1 flex-col gap-0.5">
+            <p className="m-0 font-semibold leading-snug">{presetLabel(p)}</p>
+            <p className="m-0 text-sm text-muted">
+              {outW} × {outH} px · {p.dpi} DPI{mode === 'single' && kb != null ? ` · ${Math.round(kb)} KB` : ''}
+            </p>
+            {mode === 'sheet' && <p className="m-0 text-sm text-muted">{t.layoutCount(layout.cells.length, paper.label)}</p>}
+          </div>
+        </div>
         <div className={`grid gap-2 ${mode === 'sheet' ? 'grid-cols-3' : 'grid-cols-2'}`} role="radiogroup" aria-label={t.format}>
           {(mode === 'sheet' ? (['jpeg', 'png', 'pdf'] as const) : (['jpeg', 'png'] as const)).map((f) => (
             <button key={f} role="radio" aria-checked={fmt === f} className="chip justify-center" onClick={() => setFmt(f)}>
@@ -152,31 +186,23 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
         </div>
         {p.digital?.format === 'jpeg' && fmt === 'png' && <p className="m-0 text-sm text-warn">{t.wantsJpeg}</p>}
         {fmt === 'pdf' && <p className="m-0 text-sm text-muted">{t.pdfHint}</p>}
-        <p className="m-0 text-center text-sm text-muted">
-          {t.fileInfo}: {outW} × {outH} px · {p.dpi} DPI{mode === 'single' && kb != null ? ` · ${Math.round(kb)} KB` : ''}
-          {mode === 'sheet' ? ` · ${t.layoutCount(layout.cells.length, paper.label)}` : ''}
-        </p>
         {!canSave && <p className="m-0 text-sm text-muted">{t.saveUnavailable}</p>}
 
-        <div className="flex flex-col gap-2 frost rounded-3xl p-4">
-          <h3 className="m-0 text-lg font-bold">{t.checklistTitle}</h3>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {checks.map((c) => (
-              <li key={c.id} className="flex gap-3">
-                <StatusIcon s={c.status === 'manual' && confirmed[c.id] ? 'pass' : c.status} />
-                <div className="flex flex-col">
-                  <span className="font-medium">{c.label}</span>
-                  {c.detail && <span className="text-sm text-muted">{c.detail}</span>}
-                  {c.status === 'manual' && (
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <input id={`confirm-${c.id}`} type="checkbox" className="size-5" checked={!!confirmed[c.id]} onChange={(e) => setConfirmed({ ...confirmed, [c.id]: e.target.checked })} />
-                      {t.confirmManual}
-                    </label>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+        <div className="flex flex-col gap-3 frost rounded-3xl p-4">
+          <h3 className="m-0 flex items-center gap-2 text-base font-semibold" role="status">
+            <StatusIcon s={unresolved.some((c) => c.status === 'fail') ? 'fail' : unresolved.length ? 'warn' : 'pass'} />
+            {unresolved.length ? t.checksToReview(unresolved.length) : t.checksClear}
+          </h3>
+          {review.length > 0 && <CheckList checks={review} confirmed={confirmed} onConfirm={(id, on) => setConfirmed({ ...confirmed, [id]: on })} />}
+          {passed.length > 0 && (
+            <details className="group border-t border-line pt-1">
+              <summary className="flex min-h-11 list-none items-center justify-between rounded-xl text-sm font-medium text-muted [&::-webkit-details-marker]:hidden">
+                {t.checksPassed(passed.length)}
+                <Icon.chevron className="size-4 rotate-90 transition-transform group-open:-rotate-90" />
+              </summary>
+              <CheckList checks={passed} confirmed={confirmed} />
+            </details>
+          )}
         </div>
         <Notice>{t.disclaimer}</Notice>
         <OfficialLink p={p} />
@@ -193,6 +219,28 @@ const ICON: Record<Status, { ch: string; cls: string; sr: () => string }> = {
   fail: { ch: '✕', cls: 'bg-accent text-on-fill', sr: () => t.fail },
   manual: { ch: '?', cls: 'bg-panel text-ink ring-1 ring-muted', sr: () => t.manualCheck },
 };
+
+function CheckList({ checks, confirmed, onConfirm }: { checks: Check[]; confirmed: Record<string, boolean>; onConfirm?: (id: string, on: boolean) => void }) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      {checks.map((c) => (
+        <li key={c.id} className="flex gap-3">
+          <StatusIcon s={c.status === 'manual' && confirmed[c.id] ? 'pass' : c.status} />
+          <div className="flex flex-col">
+            <span className="font-medium">{c.label}</span>
+            {c.detail && <span className="text-sm text-muted">{c.detail}</span>}
+            {c.status === 'manual' && onConfirm && (
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input id={`confirm-${c.id}`} type="checkbox" className="size-5" checked={!!confirmed[c.id]} onChange={(e) => onConfirm(c.id, e.target.checked)} />
+                {t.confirmManual}
+              </label>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function StatusIcon({ s }: { s: Status }) {
   const i = ICON[s];

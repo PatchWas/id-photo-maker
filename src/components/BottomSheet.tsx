@@ -5,6 +5,8 @@ interface Props {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Second line under the title, such as the size that was picked. */
+  subtitle?: string;
   /** Hide the visible title (it is still read by screen readers). */
   hideTitle?: boolean;
   children: ReactNode;
@@ -12,7 +14,7 @@ interface Props {
 }
 
 /** Sheet that slides up from the bottom, with a drag handle (drag down or tap outside to close). */
-export default function BottomSheet({ open, onClose, title, hideTitle, children, footer }: Props) {
+export default function BottomSheet({ open, onClose, title, subtitle, hideTitle, children, footer }: Props) {
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
   const [drag, setDrag] = useState(0);
@@ -41,7 +43,20 @@ export default function BottomSheet({ open, onClose, title, hideTitle, children,
 
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose();
+      if (e.key !== 'Tab' || !panel.current) return;
+      // Tab stays inside the sheet: the page behind it can't be seen or used
+      const all = [...panel.current.querySelectorAll<HTMLElement>('button, a[href], input, select, summary')].filter((n) => !n.matches(':disabled, [tabindex="-1"]') && n.getClientRects().length);
+      const [first, last] = [all[0], all[all.length - 1]];
+      const at = document.activeElement;
+      // another dialog on top (camera, file check) handles its own keys
+      if (!first || (at && at !== document.body && !panel.current.contains(at))) return;
+      if (e.shiftKey ? at === first || at === panel.current : at === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
     addEventListener('keydown', k);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -91,7 +106,8 @@ export default function BottomSheet({ open, onClose, title, hideTitle, children,
             </svg>
           </button>
         </div>
-        <h2 className={hideTitle ? 'sr-only' : 'm-0 px-6 pb-3 text-center text-xl font-semibold'}>{title}</h2>
+        <h2 className={hideTitle ? 'sr-only' : 'm-0 px-6 text-center text-xl font-semibold'}>{title}</h2>
+        <p className="m-0 truncate px-6 pb-3 pt-0.5 text-center text-sm text-muted empty:pt-0">{subtitle}</p>
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-1 [mask-image:linear-gradient(black_calc(100%-24px),transparent)]">{children}</div>
         {footer && <div className="px-5 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>{footer}</div>}
       </div>

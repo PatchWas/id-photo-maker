@@ -140,7 +140,7 @@ export function runChecks(i: CheckInput): Check[] {
     label: t.checkEdits,
     status: !edits ? 'pass' : p.digital_edits_allowed === 'no' ? 'fail' : p.digital_edits_allowed === 'unknown' ? 'warn' : 'pass',
     detail: edits
-      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt, i.sharpenOn && t.editSharpen, i.aiEnhanceOn && t.editAiEnhance, i.retouchOn && t.editRetouch, i.shapeOn && t.editShape, i.makeupOn && t.editMakeup, i.lightOn && t.editLight, i.outfitOn && t.editOutfit].filter(Boolean).join(', ')}`
+      ? `${t.editsApplied}: ${[i.bg && t.editBg, i.adjustOn && t.editAdjust, i.rotated && t.editTilt, i.sharpenOn && t.editSharpen, i.aiEnhanceOn && t.editAiEnhance, i.retouchOn && t.editRetouch, i.shapeOn && t.editShape, i.makeupOn && t.editMakeup, i.lightOn && t.editLight, i.outfitOn && t.editOutfit].filter(Boolean).join(', ')}${p.digital_edits_allowed === 'no' ? `. ${t.editsNo}.` : p.digital_edits_allowed === 'unknown' ? `. ${t.editsAsk}` : ''}`
       : t.noEdits,
   });
 
