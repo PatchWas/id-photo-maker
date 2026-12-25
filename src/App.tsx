@@ -339,12 +339,12 @@ export default function App() {
                   <Icon.chevron className="size-5 shrink-0 text-muted" />
                 </button>
               )}
-              <div className="grid grid-cols-2 gap-3">
-                <button className="btn-ghost min-h-13 gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base text-tint-ink" onClick={() => setCamera(true)}>
+              <div className="flex flex-wrap gap-x-3 gap-y-2">
+                <button className="btn-ghost min-h-13 flex-[1_0_7rem] min-w-max gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base text-tint-ink" onClick={() => setCamera(true)}>
                   <Icon.camera className="size-5 shrink-0" />
                   {t.takePhoto}
                 </button>
-                <button className="btn-primary min-h-13 gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base" onClick={() => fileRef.current?.click()}>
+                <button className="btn-primary min-h-13 flex-[1_0_7rem] min-w-max gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base" onClick={() => fileRef.current?.click()}>
                   <Icon.image className="size-5 shrink-0" />
                   {t.importPhoto}
                 </button>

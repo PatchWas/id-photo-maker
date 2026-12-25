@@ -1,4 +1,5 @@
 // A sideways-scrolling row with left/right arrow buttons, for mice without a touchpad or a horizontal wheel.
+// Touch screens swipe instead: there the arrows would only cover the tiles.
 // Each arrow shows only while the row can still scroll that way, so it disappears at that end.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
@@ -58,7 +59,7 @@ const ScrollRow = forwardRef<HTMLDivElement, Props>(function ScrollRow({ childre
 
   // Tiles fade out at an end that can still scroll.
   const fade = canLeft || canRight ? `linear-gradient(to right, ${canLeft ? 'transparent, black 32px' : 'black'}, ${canRight ? 'black calc(100% - 32px), transparent' : 'black'})` : undefined;
-  const arrow = 'absolute top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full glass text-ink';
+  const arrow = 'absolute top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full glass text-ink pointer-coarse:hidden';
   return (
     <div className={`relative min-w-0 ${wrapClassName}`}>
       {/* A scrolling box also cuts off what sticks out above and below, so leave room there for the tiles' rings. */}

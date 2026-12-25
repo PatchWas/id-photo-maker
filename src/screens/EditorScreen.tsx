@@ -222,13 +222,17 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const editsNo = p.digital_edits_allowed === 'no';
 
   return (
-    <div className="flex h-dvh w-full flex-col wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,440px)] wide:grid-rows-[auto_minmax(0,1fr)]">
+    // Phones: fills the screen, and scrolls when large text needs more room than that
+    <div className="flex min-h-dvh w-full flex-col wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,440px)] wide:grid-rows-[auto_1fr] roomy:h-dvh roomy:grid-rows-[auto_minmax(0,1fr)]">
       {/* Top bar */}
       <header className="flex flex-col gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] wide:col-span-2 wide:flex-row wide:flex-wrap wide:items-center wide:gap-3 wide:pb-1">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 wide:order-1 wide:gap-3">
-          <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" onClick={onBack} aria-label={t.back}>
-            <Icon.back />
-          </button>
+        {/* The sides are equally wide, so the switch is centred. With large text, "Original" moves to a line of its own. */}
+        <div className="flex flex-wrap items-center gap-2 wide:order-1 wide:gap-3">
+          <div className="flex min-w-max flex-[1_1_0px]">
+            <button ref={lens} className="glass inline-flex size-11 items-center justify-center rounded-full" onClick={onBack} aria-label={t.back}>
+              <Icon.back />
+            </button>
+          </div>
           <div className="seg" role="radiogroup" aria-label={t.modeLabel}>
             <GlassThumb index={view === 'photo' ? 0 : 1} />
             {(['photo', 'layout'] as const).map((v) => (
@@ -244,28 +248,30 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
               </button>
             ))}
           </div>
-          <button
-            ref={lens}
-            className={`min-h-11 justify-self-end rounded-full px-4 text-sm font-medium select-none ${view === 'layout' ? 'invisible wide:hidden' : ''} ${original ? 'bg-brand text-brand-ink' : 'glass'}`}
-            aria-pressed={original}
-            title={t.compareHint}
-            onPointerDown={(e) => e.button === 0 && compare.press()}
-            onPointerUp={compare.release}
-            onPointerLeave={compare.release}
-            onPointerCancel={compare.release}
-            onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && compare.press()}
-            onKeyUp={compare.release}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            {t.compare}
-          </button>
+          <div className="flex min-w-max flex-[1_1_0px] justify-end">
+            <button
+              ref={lens}
+              className={`min-h-11 rounded-full px-4 text-sm font-medium select-none ${view === 'layout' ? 'hidden' : ''} ${original ? 'bg-brand text-brand-ink' : 'glass'}`}
+              aria-pressed={original}
+              title={t.compareHint}
+              onPointerDown={(e) => e.button === 0 && compare.press()}
+              onPointerUp={compare.release}
+              onPointerLeave={compare.release}
+              onPointerCancel={compare.release}
+              onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && compare.press()}
+              onKeyUp={compare.release}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              {t.compare}
+            </button>
+          </div>
         </div>
         {/* Spec bar */}
         <button className="flex items-center gap-2 frost rounded-3xl px-4 py-2.5 text-left wide:order-2 wide:min-w-0 wide:flex-1" onClick={() => setSpecOpen(true)}>
           <span className="flex flex-1 flex-col">
             <span className="flex items-center gap-1.5 font-semibold text-tint-ink">
               <ShieldIcon className="size-4 shrink-0" />
-              <span className="truncate">{presetLabel(p)}</span>
+              <span className="leading-snug wrap-anywhere">{presetLabel(p)}</span>
             </span>
             <span className="text-sm text-muted">
               {sizeLine(p)} · {pxLine(p)}
@@ -285,7 +291,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
       </header>
 
       {/* Stage area */}
-      <div className="relative flex min-h-0 flex-1 flex-col items-center px-3 py-2 wide:px-6">
+      <div className="relative flex flex-1 flex-col items-center px-3 py-2 wide:px-6 roomy:min-h-0">
         {/* Beside the photo, so undo is in reach from every tab. The print layout on phones has no edits to undo. */}
         <div role="group" aria-label={t.undoGroup} className={`absolute left-3 top-2 z-10 flex flex-col gap-2 wide:left-6 ${view === 'layout' ? 'phone:hidden' : ''}`}>
           <RoundBtn label={t.undo} show={edits.canUndo} onClick={edits.undo}>
@@ -295,29 +301,32 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
             <Icon.redo />
           </RoundBtn>
         </div>
-        <div ref={areaRef} className="flex min-h-0 w-full flex-1 items-center justify-center">
-          {view === 'photo' ? (
-            <PhotoWithRulers box={besideUndo} spec={spec} p={p}>
-              {(w) => (
-                <Stage
-                  state={state}
-                  spec={spec}
-                  cut={cut}
-                  outfitLayer={outfitLayer}
-                  light={light}
-                  skinMap={skinMap}
-                  width={w}
-                  flat
-                  guides={guides && !doNotCrop && !original}
-                  original={original}
-                  interactive={!doNotCrop}
-                  onFraming={(framing) => set({ framing })}
-                />
-              )}
-            </PhotoWithRulers>
-          ) : (
-            <SheetPreview single={single} paper={paper} p={p} copies={copies} cutGuides={cutGuides} box={box.w > 600 ? besideUndo : box} />
-          )}
+        {/* The photo is sized to this box, so it is taken out of the flow: it can't hold the box open. */}
+        <div ref={areaRef} className="relative min-h-[170px] w-full flex-1 wide:h-55 wide:flex-none roomy:h-auto roomy:min-h-0 roomy:flex-1">
+          <div className="absolute inset-0 flex items-center justify-center">
+            {view === 'photo' ? (
+              <PhotoWithRulers box={besideUndo} spec={spec} p={p}>
+                {(w) => (
+                  <Stage
+                    state={state}
+                    spec={spec}
+                    cut={cut}
+                    outfitLayer={outfitLayer}
+                    light={light}
+                    skinMap={skinMap}
+                    width={w}
+                    flat
+                    guides={guides && !doNotCrop && !original}
+                    original={original}
+                    interactive={!doNotCrop}
+                    onFraming={(framing) => set({ framing })}
+                  />
+                )}
+              </PhotoWithRulers>
+            ) : (
+              <SheetPreview single={single} paper={paper} p={p} copies={copies} cutGuides={cutGuides} box={box.w > 600 ? besideUndo : box} />
+            )}
+          </div>
         </div>
         {view === 'photo' ? (
           <div className="flex flex-col items-center gap-1 pt-2">
@@ -338,7 +347,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
               )}
             </div>
             {!doNotCrop && stats && (
-              <p className={`m-0 flex min-h-6 items-center gap-1.5 text-xs font-medium ${headOk ? 'text-ok' : 'text-warn'}`}>
+              <p className={`m-0 flex min-h-6 items-center gap-1.5 text-center text-xs font-medium ${headOk ? 'text-ok' : 'text-warn'}`}>
                 <span>
                   <span aria-hidden="true">{headOk ? '✓ ' : '! '}</span>
                   {(headOk ? t.headOk : stats.headPct < head[0] ? t.headSmall : t.headBig)(`${r1(stats.headPct)}%`, `${head[0]}–${head[1]}%${p.head_height_pct ? '' : ` ${t.appDefault}`}`)}
@@ -393,9 +402,9 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
               <p className="m-0 mb-2 text-center text-xs text-muted" role={printMsg ? 'status' : undefined}>
                 {printMsg ?? t.printHint}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
-                  className="btn-ghost min-h-13 shrink-0 gap-2 rounded-full px-6 text-lg"
+                  className="btn-ghost min-h-13 flex-[1_0_auto] gap-2 rounded-full px-6 text-lg"
                   aria-label={t.printSheetLabel}
                   disabled={printBusy || !single || !sheetLayout.cells.length}
                   onClick={doPrint}
@@ -403,7 +412,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
                   <Icon.printer />
                   {printBusy ? t.printing : t.printSheet}
                 </button>
-                <button className="btn-primary min-h-13 flex-1 rounded-full text-lg" onClick={() => setSaveOpen(true)}>
+                <button className="btn-primary min-h-13 flex-[999_1_9rem] rounded-full text-lg" onClick={() => setSaveOpen(true)}>
                   {t.saveSheet}
                 </button>
               </div>
@@ -491,15 +500,15 @@ function PhotoWithRulers({ box, spec, p, children }: { box: { w: number; h: numb
   const mm = (n: number) => +n.toFixed(1);
   return (
     <div className="grid" style={{ gridTemplateColumns: `${RULER}px ${w}px ${RULER}px`, gridTemplateRows: `${h}px ${RULER}px` }}>
-      <div className="relative mr-1.5 flex items-center justify-center" aria-hidden="true">
+      <div className="relative mr-1.5 flex items-center justify-end" aria-hidden="true">
         <span className="absolute inset-y-0 right-1 flex w-px flex-col justify-between">
           <span className="h-[calc(50%-58px)] bg-muted/40" />
           <span className="h-[calc(50%-58px)] bg-muted/40" />
         </span>
         <span className="absolute right-0 top-0 h-px w-2 bg-muted/40" />
         <span className="absolute bottom-0 right-0 h-px w-2 bg-muted/40" />
-        <span className="relative whitespace-nowrap py-1 text-[11px] text-muted [writing-mode:vertical-rl] rotate-180">
-          {mm(p.height_mm)}mm / {spec.H}px
+        <span className="relative shrink-0 whitespace-nowrap py-1 text-[11px] text-muted [writing-mode:vertical-rl] rotate-180">
+          {h < 150 ? '' : `${mm(p.height_mm)}mm / `}{spec.H}px
         </span>
       </div>
       <div>{children(w)}</div>
@@ -513,7 +522,7 @@ function PhotoWithRulers({ box, spec, p, children }: { box: { w: number; h: numb
         <span className="absolute left-0 top-0 h-2 w-px bg-muted/40" />
         <span className="absolute right-0 top-0 h-2 w-px bg-muted/40" />
         <span className="relative whitespace-nowrap px-1 text-[11px] leading-none text-muted">
-          {mm(p.width_mm)}mm / {spec.W}px
+          {w < 115 ? '' : `${mm(p.width_mm)}mm / `}{spec.W}px
         </span>
       </div>
     </div>
@@ -654,7 +663,12 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
   const list = quick.some((p) => p.id === cur.id) ? quick : [cur, ...quick];
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    row.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    // Sideways only: scrollIntoView would also scroll the panel and the page, away from the photo
+    const box = row.current?.getBoundingClientRect();
+    const tile = row.current?.querySelector('[aria-checked="true"]')?.getBoundingClientRect();
+    if (!box || !tile) return;
+    const by = tile.left < box.left ? tile.left - box.left : Math.max(0, Math.min(tile.right - box.right, tile.left - box.left));
+    if (by) row.current!.scrollBy({ left: by, behavior: 'smooth' });
   }, [cur.id]);
   // Short names on the tiles, but keep the size in the name when two tiles would read the same (e.g. two 2-inch sizes).
   const shortCount = new Map<string, number>();
@@ -666,16 +680,17 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
   return (
     <div className="flex flex-col gap-3">
       {/* On desktop, Custom/All sit in one row above the tiles so the tile row gets the panel's full width. */}
-      <div className="flex gap-2 wide:flex-col">
-        <div className="flex shrink-0 flex-col gap-2 wide:flex-row">
-          <button className="flex min-h-11 items-center gap-1.5 rounded-2xl frost px-3 text-sm wide:flex-1" onClick={() => onOpenAll(true)}>
+      {/* On phones they are stacked beside the tiles. With large text there is no room for that: they go above, side by side. */}
+      <div className="flex flex-wrap gap-2 wide:flex-col wide:flex-nowrap">
+        <div className="flex min-w-min flex-[1_0_min-content] flex-wrap gap-2 wide:flex-none">
+          <button className="flex min-h-11 flex-[1_0_auto] items-center gap-1.5 whitespace-nowrap rounded-2xl frost px-3 text-sm" onClick={() => onOpenAll(true)}>
             <Icon.custom className="size-4" /> {t.quickCustom}
           </button>
-          <button className="flex min-h-11 items-center gap-1.5 rounded-2xl frost px-3 text-sm wide:flex-1" onClick={() => onOpenAll(false)}>
+          <button className="flex min-h-11 flex-[1_0_auto] items-center gap-1.5 whitespace-nowrap rounded-2xl frost px-3 text-sm" onClick={() => onOpenAll(false)}>
             <Icon.grid className="size-4" /> {t.seeAll}
           </button>
         </div>
-        <ScrollRow ref={row} wrapClassName="flex-1" className="flex snap-x snap-mandatory gap-2 scroll-px-11" role="radiogroup" aria-label={t.presetsLabel}>
+        <ScrollRow ref={row} wrapClassName="flex-[999_1_180px] wide:flex-none" className="flex snap-x snap-mandatory gap-2 scroll-px-11" role="radiogroup" aria-label={t.presetsLabel}>
           {list.map((p) => {
             const on = p.id === cur.id;
             return (
@@ -683,7 +698,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
                 key={p.id}
                 role="radio"
                 aria-checked={on}
-                className={`flex w-32 shrink-0 snap-start flex-col items-center justify-center rounded-2xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line bg-panel hover:border-brand/40 hover:bg-tint'}`}
+                className={`flex w-32 min-w-min shrink-0 snap-start flex-col items-center justify-center rounded-2xl border px-2 py-2 text-center ${on ? 'border-brand bg-tint text-tint-ink' : 'border-line bg-panel hover:border-brand/40 hover:bg-tint'}`}
                 onClick={() => !on && onPickPreset(p)}
               >
                 <span className="line-clamp-3 text-sm font-semibold leading-snug" title={presetLabel(p)}>{tileLabel(p)}</span>
@@ -920,8 +935,8 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
       {/* On <body>: inside the glass panel it would open under the buttons on the photo */}
       {asking !== null &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(null)}>
-            <div role="alertdialog" aria-modal="true" aria-labelledby="cloud-title" aria-describedby="cloud-body" className="flex w-full max-w-sm flex-col gap-3 glass-thick rounded-[36px] p-6">
+          <div className="fixed inset-0 z-50 flex overflow-y-auto bg-black/30 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(null)}>
+            <div role="alertdialog" aria-modal="true" aria-labelledby="cloud-title" aria-describedby="cloud-body" className="m-auto flex w-full max-w-sm flex-col gap-3 glass-thick rounded-[36px] p-6">
               {/* a mistaken tap: close without answering, so the outfit and the cloud choice stay as they were */}
               <button className="-mt-2 -ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-full pr-4 pl-2 text-sm font-semibold hover:bg-tint" onClick={() => setAsking(null)} autoFocus>
                 <Icon.back className="size-5" />
@@ -933,7 +948,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
               <p id="cloud-body" className="m-0 text-sm text-muted">
                 {t.outfitCloudConsentBody}
               </p>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button className="btn-ghost rounded-full text-sm" onClick={() => answer(false)}>
                   {t.outfitCloudCancel}
                 </button>

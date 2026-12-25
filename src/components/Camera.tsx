@@ -81,12 +81,12 @@ export default function Camera({ onClose, onCapture, onUnavailable }: { onClose:
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t.takePhoto} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="flex w-full max-w-lg flex-col gap-3 glass-thick rounded-[36px] p-4">
+    <div role="dialog" aria-modal="true" aria-label={t.takePhoto} className="fixed inset-0 z-50 flex overflow-y-auto bg-black/70 p-4">
+      <div className="m-auto flex w-full max-w-lg flex-col gap-3 glass-thick rounded-[36px] p-4">
         {failed ? (
           <>
             <p className="m-0">{t.cameraUnavailable}</p>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button
                 className="btn-primary"
                 onClick={() => {
@@ -129,9 +129,9 @@ export default function Camera({ onClose, onCapture, onUnavailable }: { onClose:
             <p role="status" className={note ? 'm-0 text-sm text-muted' : 'sr-only'}>
               {note}
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button
-                className="btn-primary flex-1"
+                className="btn-primary flex-[1_0_auto]"
                 autoFocus
                 disabled={switching}
                 onClick={() => {

@@ -310,9 +310,9 @@ export default function AreaBrush({ src, base, touch, bgColor, onCancel, onApply
 
   const cursorR = screenRadius(size);
   return (
-    <div role="dialog" aria-modal="true" aria-label={t.tabArea} className="ambient fixed inset-0 z-50 flex flex-col wide:flex-row">
-      {/* Photo */}
-      <div className="relative flex min-h-0 flex-1 flex-col">
+    <div role="dialog" aria-modal="true" aria-label={t.tabArea} className="ambient fixed inset-0 z-50 flex flex-col overflow-y-auto wide:flex-row wide:overflow-hidden">
+      {/* Photo. When large text makes the controls tall it keeps half the screen, and the page scrolls. */}
+      <div className="relative flex min-h-[50dvh] flex-1 flex-col wide:min-h-0">
         <div
           ref={boxRef}
           className="relative min-h-0 flex-1 touch-none overflow-hidden select-none"
@@ -348,7 +348,7 @@ export default function AreaBrush({ src, base, touch, bgColor, onCancel, onApply
           )}
         </div>
         {/* Floating tools over the photo */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between gap-2 p-3 pt-[max(12px,env(safe-area-inset-top))]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap justify-between gap-2 p-3 pt-[max(12px,env(safe-area-inset-top))]">
           <div className="pointer-events-auto flex gap-2">
             <ToolBtn label={t.undo} disabled={!undoN} onClick={undo}>
               <path d="M9 14L4 9l5-5" />
@@ -385,7 +385,7 @@ export default function AreaBrush({ src, base, touch, bgColor, onCancel, onApply
 
       {/* Controls */}
       <section
-        className="flex flex-col gap-3 glass-thick m-2 mt-0 rounded-[32px] px-5 pt-5 wide:m-3 wide:w-[clamp(300px,30vw,400px)] wide:justify-end"
+        className="flex flex-col gap-3 glass-thick m-2 mt-0 shrink-0 rounded-[32px] px-5 pt-5 wide:overflow-y-auto wide:m-3 wide:w-[clamp(300px,30vw,400px)] wide:justify-end"
         style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
         aria-label={t.areaTools}
       >
@@ -460,7 +460,7 @@ function pastePatch(layer: Float32Array, W: number, p: Patch) {
 
 function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 *:first:w-22 *:first:min-w-max">
       {htmlFor ? (
         <label htmlFor={htmlFor} className="text-sm text-muted">
           {label}
@@ -468,7 +468,7 @@ function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; ch
       ) : (
         <span className="text-sm text-muted">{label}</span>
       )}
-      <div className="flex">{children}</div>
+      <div className="flex flex-[1_1_9rem]">{children}</div>
     </div>
   );
 }

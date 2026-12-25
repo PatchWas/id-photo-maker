@@ -31,12 +31,12 @@ interface Drag {
 const Slide = memo(function Slide({ slide, at }: { slide: HeroSlide; at: number }) {
   return (
     <div
-      className="absolute inset-0 grid grid-cols-[1.1fr_1fr] items-center gap-2 px-4 pb-8 wide:grid-cols-[1.4fr_1fr] wide:gap-10 wide:px-8 wide:pb-8"
+      className="grid [grid-area:1/1] grid-cols-[1.1fr_1fr] items-center gap-2 px-4 pb-8 wide:grid-cols-[1.4fr_1fr] wide:gap-10 wide:px-8 wide:pb-8"
       style={{ transform: `translateX(${at * 100}%)` }}
     >
       <div className="flex flex-col gap-1.5">
         <span className="font-display text-sm font-semibold text-warn">{slide.kicker}</span>
-        <p className="m-0 font-display text-[26px] font-bold leading-tight text-tint-ink sm:text-3xl wide:text-5xl [@media(max-height:560px)]:text-3xl">{slide.title}</p>
+        <p className="m-0 font-display text-[clamp(20px,7.3vw,26px)] font-bold leading-tight text-tint-ink sm:text-3xl wide:text-5xl [@media(max-height:560px)]:text-3xl">{slide.title}</p>
         <p className="m-0 border-l-2 border-tint-ink/40 pl-2 text-sm text-muted wide:text-base">{slide.sub}</p>
       </div>
       <HeroArt />
@@ -105,7 +105,7 @@ export default function HeroCarousel({ slides }: { slides: readonly HeroSlide[] 
 
   return (
     <div
-      className={`relative -mx-4 h-56 touch-pan-y select-none overflow-x-clip wide:-mx-8 wide:h-72 [@media(max-height:560px)]:h-52 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+      className={`relative -mx-4 touch-pan-y select-none overflow-x-clip wide:-mx-8 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
       role="group"
       aria-roledescription="carousel"
       aria-label={t.heroLabel}
@@ -128,10 +128,11 @@ export default function HeroCarousel({ slides }: { slides: readonly HeroSlide[] 
       <p className="sr-only" aria-live="polite">
         {slides[current].kicker}. {slides[current].title}. {slides[current].sub}
       </p>
+      {/* The slides share one grid cell: the banner is as tall as its tallest slide, so large text can't run out of it. */}
       <div
         ref={track}
         aria-hidden="true"
-        className={`absolute inset-0 ${dragging ? '' : 'transition-transform duration-[350ms] ease-out'}`}
+        className={`grid min-h-56 wide:min-h-72 [@media(max-height:560px)]:min-h-52 ${dragging ? '' : 'transition-transform duration-[350ms] ease-out'}`}
         style={{ transform: `translateX(calc(${-pos * 100}% + ${offset}px))` }}
       >
         {AROUND.map((n) => (

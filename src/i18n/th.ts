@@ -196,8 +196,9 @@ export const th: Strings = {
   editAdjust: 'ความสว่าง/คอนทราสต์',
   editTilt: 'การหมุน',
   mm: 'มม.',
+  // \u200b allows a line break, \u2060 forbids one: browsers would split ขนาด in two
   heroSlides: [
-    { kicker: 'รูปติดบัตร', title: 'ครบทุกขนาด พร้อมพิมพ์', sub: 'รูป 1 นิ้ว 2 นิ้ว พาสปอร์ต และวีซ่า' },
+    { kicker: 'รูปติดบัตร', title: 'ครบทุก\u200bข\u2060นาด พร้อมพิมพ์', sub: 'รูป 1 นิ้ว 2 นิ้ว พาสปอร์ต และวีซ่า' },
     { kicker: 'ปลอดภัย', title: 'รูปของคุณอยู่ในเครื่องนี้เท่านั้น', sub: 'ไม่มีการอัปโหลด ทุกขั้นตอนประมวลผลในเบราว์เซอร์' },
     { kicker: 'พิมพ์', title: 'จัดเรียงลงกระดาษ A4 และ 4×6', sub: 'วางหลายรูปพร้อมเส้นตัด ใช้กับเครื่องพิมพ์รูปได้ทันที' },
   ],
@@ -207,7 +208,7 @@ export const th: Strings = {
   tilePassport: 'พาสปอร์ต',
   tilePassportSub: 'เลือกประเทศ',
   quickCustom: 'กำหนดเอง',
-  quickAll: 'ทุกขนาด',
+  quickAll: 'ทุก\u200bข\u2060นาด',
   quickVisa: 'วีซ่า',
   quickTips: 'วิธีถ่าย',
   catPopular: 'นิยมใช้',

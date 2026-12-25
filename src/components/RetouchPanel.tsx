@@ -174,7 +174,7 @@ function OptionBody({ id, state, set, light }: { id: OptionId; state: AppState; 
             key={l}
             role="radio"
             aria-checked={level === l}
-            className={`min-h-11 rounded-2xl px-1 text-sm leading-tight ${level === l ? 'bg-tint font-semibold text-tint-ink ring-2 ring-brand' : 'frost'}`}
+            className={`min-h-11 rounded-2xl px-1 text-sm wrap-anywhere leading-tight ${level === l ? 'bg-tint font-semibold text-tint-ink ring-2 ring-brand' : 'frost'}`}
             onClick={() => setR(BEAUTY_LEVELS[l])}
           >
             {t.beautyLevels[l]}
@@ -305,15 +305,15 @@ function AiEnhanceBlock({ state, editsNo, run }: { state: AppState; editsNo: boo
       {/* On <body>: inside the glass panel it would open under the buttons on the photo */}
       {asking &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
-            <div role="alertdialog" aria-modal="true" aria-labelledby="enhance-title" aria-describedby="enhance-body" className="flex w-full max-w-sm flex-col gap-3 glass-thick rounded-[36px] p-6">
+          <div className="fixed inset-0 z-50 flex overflow-y-auto bg-black/30 p-4" onKeyDown={(e) => e.key === 'Escape' && setAsking(false)}>
+            <div role="alertdialog" aria-modal="true" aria-labelledby="enhance-title" aria-describedby="enhance-body" className="m-auto flex w-full max-w-sm flex-col gap-3 glass-thick rounded-[36px] p-6">
               <h2 id="enhance-title" className="m-0 text-lg font-bold">
                 {t.outfitCloudConsentTitle}
               </h2>
               <p id="enhance-body" className="m-0 text-sm text-muted">
                 {t.aiEnhanceConsentBody}
               </p>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button className="btn-ghost rounded-full text-sm" onClick={() => setAsking(false)} autoFocus>
                   {t.aiEnhanceCancel}
                 </button>

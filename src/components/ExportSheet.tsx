@@ -148,7 +148,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
       footer={
         <div className="flex flex-col gap-2">
           {msg && (
-            <div className="flex min-h-11 items-center justify-center gap-2">
+            <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-2">
               <p className={`m-0 flex items-center gap-2 text-sm font-semibold ${saved ? 'text-ok' : ''}`} role="status">
                 {saved && <span aria-hidden="true">✓</span>}
                 {msg}
@@ -170,7 +170,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
         <div className="flex items-center gap-4">
           <PhotoThumb src={single} whole className="max-h-24 max-w-24 shadow-md ring-1 ring-line" />
           <div className="flex flex-1 flex-col gap-0.5">
-            <p className="m-0 font-semibold leading-snug">{presetLabel(p)}</p>
+            <p className="m-0 font-semibold leading-snug wrap-anywhere">{presetLabel(p)}</p>
             <p className="m-0 text-sm text-muted">
               {outW} × {outH} px · {p.dpi} DPI{mode === 'single' && kb != null ? ` · ${Math.round(kb)} KB` : ''}
             </p>
