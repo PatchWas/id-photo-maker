@@ -1,8 +1,8 @@
-import { toOutput, toSource, type Framing, type Markers } from './geometry';
+import { toOutput, toSource, type Framing, type Markers, type Pt } from './geometry';
 import { padJpeg, setJpegDpi, setPngDpi } from './dpi';
 import { MEASURE_HEAD_PX, sharpen } from './enhance';
-import { postureMove, turnedFace, type FacePt, type Room } from './posture';
-import { MAKEUP_KEYS, POSTURE_KEYS, SHAPE_KEYS, SKIN_KEYS, MESH_POINTS, anyOn, retouchColour, shapeShift, stillEdges, warp, type Retouch } from './retouch';
+import { postureMove, type Room } from './posture';
+import { MAKEUP_KEYS, SHAPE_KEYS, SKIN_KEYS, MESH_POINTS, anyOn, retouchColour, shapeShift, stillEdges, warp, type Retouch } from './retouch';
 
 export interface RenderInput {
   src: HTMLCanvasElement; // working copy of the photo
@@ -13,7 +13,7 @@ export interface RenderInput {
   bg: string | null; // replacement colour, or null to keep the original background
   retouch: Retouch;
   /** Face mesh, 0..1 of `src`: needed for every retouch tool but brightness and contrast. */
-  face?: FacePt[] | null;
+  face?: Pt[] | null;
   /** Where the skin is (src/lib/useSkinMap.ts), stretched over the whole of `src`. */
   skinMap?: HTMLCanvasElement | null;
   /** Head markers in source pixels: the size of the head sets the sharpening radius. */
@@ -30,7 +30,7 @@ export interface RenderInput {
 export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number, r: RenderInput, original = false) {
   const face = !original && r.face && r.face.length >= MESH_POINTS;
   const shaped = face && anyOn(r.retouch, SHAPE_KEYS);
-  const posed = face && anyOn(r.retouch, POSTURE_KEYS);
+  const posed = face && r.retouch.shoulders !== 0;
   if (!shaped && !posed) {
     paint(ctx, W, H, r, original);
     if (!original) brightnessContrast(ctx, W, H, r.retouch);
@@ -48,12 +48,11 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   const [big, bctx] = newCanvas(w + 2 * pad, h + 2 * pad);
   paint(bctx, big.width, big.height, scaled, false);
   let px: Uint8ClampedArray = bctx.getImageData(0, 0, big.width, big.height).data;
-  let pts = outputFace(scaled, w, h)!;
+  const pts = outputFace(scaled, w, h)!;
   if (posed) {
-    const move = postureMove(pts, r.retouch, roomAround(scaled, w, h)) ?? (() => [0, 0] as [number, number]);
+    const move = postureMove(pts, r.retouch.shoulders, roomAround(scaled, w, h)) ?? (() => [0, 0] as [number, number]);
     // straight to the final size, unless the face shape still has to change
     px = warp(px, big.width, big.height, shaped ? w : W, shaped ? h : H, move, null, pad);
-    pts = turnedFace(pts, r.retouch.turn);
   }
   if (shaped) {
     const slims = r.retouch.slim || r.retouch.jaw;
@@ -65,9 +64,9 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   brightnessContrast(ctx, W, H, r.retouch);
 }
 
-/** The face mesh in output pixels. Depth is scaled like the rest. */
-const outputFace = (r: RenderInput, W: number, H: number): FacePt[] | null =>
-  r.face?.map((p) => ({ ...toOutput(r.framing, W, H, { x: p.x * r.src.width, y: p.y * r.src.height }), z: p.z == null ? undefined : p.z * r.src.width * r.framing.s })) ?? null;
+/** The face mesh in output pixels. */
+const outputFace = (r: RenderInput, W: number, H: number): Pt[] | null =>
+  r.face?.map((p) => toOutput(r.framing, W, H, { x: p.x * r.src.width, y: p.y * r.src.height })) ?? null;
 
 /** How far the photo reaches beyond a point of the output, in output pixels. */
 function roomAround(r: RenderInput, W: number, H: number): Room {

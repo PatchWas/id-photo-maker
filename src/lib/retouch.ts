@@ -11,7 +11,6 @@ import type { Retouch, RetouchKey } from './retouchSettings';
 export * from './retouchSettings';
 
 export const SHAPE_KEYS = ['slim', 'jaw', 'eyes', 'nose'] as const satisfies readonly RetouchKey[];
-export const POSTURE_KEYS = ['turn', 'shoulders'] as const satisfies readonly RetouchKey[];
 export const SKIN_KEYS = ['whiten', 'tone', 'smooth', 'even', 'darkCircles', 'brightEyes'] as const satisfies readonly RetouchKey[];
 export const MAKEUP_KEYS = ['lips', 'blush', 'brows'] as const satisfies readonly RetouchKey[];
 export const LIGHT_KEYS = ['brightness', 'contrast'] as const satisfies readonly RetouchKey[];

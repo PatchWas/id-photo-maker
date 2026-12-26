@@ -18,11 +18,15 @@ export function refit(s: AppState): Partial<AppState> {
   };
 }
 
+/** The head as it is in the photo, before the posture correction. */
+export const unpose = (s: AppState): Partial<AppState> => (s.posed ? { ...s.posed.before, posed: null } : {});
+
 /** Switch preset: edits start off for presets whose authority refuses edited photos. */
 export function applyPreset(prev: AppState, p: Preset): AppState {
   const editsOff = p.digital_edits_allowed === 'no' || isDoNotCrop(p);
   // back to the uploaded photo first, so everything below works on its size
-  const s = editsOff ? { ...prev, ...showEnhanced(prev, false) } : prev;
+  const own = editsOff ? { ...prev, ...unpose(prev) } : prev;
+  const s = editsOff ? { ...own, ...showEnhanced(own, false) } : own;
   const next: AppState = {
     ...s,
     preset: p,

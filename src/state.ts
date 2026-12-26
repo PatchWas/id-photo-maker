@@ -1,6 +1,5 @@
 import type { Preset } from './lib/presets';
-import type { Framing, Markers } from './lib/geometry';
-import type { FacePt } from './lib/posture';
+import type { Framing, Markers, Pt } from './lib/geometry';
 import type { Mask } from './lib/mask';
 import { initialRetouch, type Retouch } from './lib/retouchSettings';
 import type { FaceQuality } from './lib/faceQuality';
@@ -49,6 +48,12 @@ export interface AiEnhanceState {
   base: { src: HTMLCanvasElement; score: number | null; sharpen: boolean } | null;
 }
 
+/** Posture was corrected: `photo.src` is a copy with the head redrawn. */
+export interface PosedState {
+  /** What to go back to. */
+  before: Pick<AppState, 'photo' | 'markers' | 'markerSource' | 'mask' | 'face' | 'quality' | 'framing' | 'touch' | 'enhance' | 'aiEnhance'>;
+}
+
 export interface AppState {
   preset: Preset | null;
   photo: Photo | null;
@@ -65,6 +70,8 @@ export interface AppState {
   enhance: EnhanceState;
   /** AI enhance (optional, cloud, not for official documents). */
   aiEnhance: AiEnhanceState;
+  /** Posture correction (optional, not for official documents). null = the head is the photo's own. */
+  posed: PosedState | null;
   outfit: OutfitState;
   /** Studio light (optional, not for official documents): evens out the light on the person. */
   light: LightState;
@@ -72,8 +79,8 @@ export interface AppState {
   note: string | null;
   /** Head pose and expression from on-device detection. Guidance only; never stored or sent. */
   quality: FaceQuality | null;
-  /** Face mesh for the retouch tools, 0..1 of the photo's width and height (z: of its width). On this device only. */
-  face: FacePt[] | null;
+  /** Face mesh for the retouch tools, 0..1 of the photo's width and height. On this device only. */
+  face: Pt[] | null;
 }
 
 export const initialAiEnhance: AiEnhanceState = { on: false, result: null, base: null };
@@ -90,6 +97,7 @@ export const initialState: AppState = {
   retouch: initialRetouch,
   enhance: { on: false, amount: 0, score: null },
   aiEnhance: initialAiEnhance,
+  posed: null,
   outfit: initialOutfit,
   light: { on: false, strength: 60 },
   ai: 'idle',

@@ -142,7 +142,7 @@ export function matchBackground(out: Uint8ClampedArray, input: Uint8ClampedArray
 }
 
 /** 1 on and just around everything that isn't `wall`. */
-function offWall(wall: Float32Array, w: number, h: number): Float32Array {
+export function offWall(wall: Float32Array, w: number, h: number): Float32Array {
   const use = maxFilter(wall.map((v) => 1 - v), w, h, Math.round(w / 40));
   gaussian(use, w, h, 3);
   return use;
