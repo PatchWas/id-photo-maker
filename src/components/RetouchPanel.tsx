@@ -10,7 +10,8 @@ import { BEAUTY_KEYS, BEAUTY_LEVELS, LIGHT_KEYS, LIP_COLORS, MAKEUP_KEYS, beauty
 import { BLUR } from '../lib/enhance';
 import { studioLightAvailable } from '../lib/studioLight';
 import type { StudioLightRun } from '../lib/useStudioLight';
-import { aiEnhanceConfigured, enhanceConsent, giveEnhanceConsent } from '../lib/aiEnhance';
+import { aiEnhanceConfigured } from '../config/cloud';
+import { enhanceConsent, giveEnhanceConsent } from '../lib/aiEnhance';
 import type { AiEnhanceRun } from '../lib/useAiEnhance';
 import { Icon } from './Art';
 import { OptionalTag, Slider } from './Controls';

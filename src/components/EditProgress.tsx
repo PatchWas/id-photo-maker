@@ -12,6 +12,7 @@ const HINT: Record<EditKind, () => string> = {
   enhance: () => t.aiEnhanceWorking,
   outfit: () => t.outfitAiWorking,
   outfitCloud: () => t.outfitCloudWorking,
+  background: () => t.bgWorking,
   light: () => t.lightWorking,
 };
 
@@ -53,7 +54,7 @@ export default function EditProgress({ job, succeeded, onCancel }: { job: EditJo
       seconds={EDIT_SECONDS[shown.kind]}
       hint={HINT[shown.kind]()}
       download={download}
-      downloadHint={shown.kind === 'light' ? t.lightLoading : t.outfitAiLoading}
+      downloadHint={shown.kind === 'light' ? t.lightLoading : shown.kind === 'background' ? t.bgLoading : t.outfitAiLoading}
       onCancel={() => onCancel(shown.kind)}
     />
   );

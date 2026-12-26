@@ -12,12 +12,15 @@ import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { printSheet } from '../lib/print';
 import { checkAccess } from '../lib/exportGate';
 import { AI_OUTFITS, OUTFIT_CATALOG, OUTFIT_GROUPS, groupOf, isAiOutfit, onDevice, outfitParts, type OutfitGroup, type OutfitId, cloudConsent, setCloudConsent } from '../lib/outfit';
-import { cloudOutfitConfigured, cloudPaused } from '../lib/cloudOutfit';
+import { cloudOutfitConfigured } from '../config/cloud';
+import { cloudPaused } from '../lib/cloudOutfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { dressedOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import type { LitImages, StudioLightRun } from '../lib/useStudioLight';
 import { plainWallMask } from '../lib/upload';
 import type { AiEnhanceRun } from '../lib/useAiEnhance';
+import type { FineMaskRun } from '../lib/useFineMask';
+import type { Mask } from '../lib/mask';
 import type { EditHistory } from '../lib/useHistory';
 import { editJob, type EditKind } from '../lib/editJob';
 import Stage, { useStats } from '../components/Stage';
@@ -34,8 +37,11 @@ import { OptionalTag, Slider } from '../components/Controls';
 import { SKIN_KEYS, anyOn } from '../lib/retouch';
 import { useSkinMap } from '../lib/useSkinMap';
 import { Badges, OfficialLink, specLine } from '../components/PresetMeta';
-import { Icon, Photo, PHOTOS, ShieldIcon } from '../components/Art';
+import { Icon, Photo, ShieldIcon } from '../components/Art';
 import { pxLine, sizeLine } from './HomeScreen';
+import outfitNavy from '../assets/examples/outfit-navy.webp';
+import outfitBlack from '../assets/examples/outfit-black.webp';
+import outfitWhite from '../assets/examples/outfit-white.webp';
 
 interface Props {
   state: AppState;
@@ -47,6 +53,11 @@ interface Props {
   baseCut: HTMLCanvasElement | null;
   /** The AI outfit run (when an AI outfit is picked). */
   aiOutfit: AiOutfitRun;
+  /** The high-quality cut-out for a new background. Cancelling it keeps the standard one. */
+  fineMask: FineMaskRun;
+  onCancelFineMask: () => void;
+  /** How the cut-out in use was made. */
+  maskMethod: Mask['method'] | null;
   /** Studio light run and the relit images (when it is on). */
   studioLight: { run: StudioLightRun; lit: LitImages };
   /** AI enhance run (cloud, optional). */
@@ -87,7 +98,7 @@ const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const TAP_MS = 350;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, studioLight, aiEnhance, edits, onBack, onAnother, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, fineMask, onCancelFineMask, maskMethod, studioLight, aiEnhance, edits, onBack, onAnother, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -133,10 +144,11 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   // outfit in the background, and the popup would interrupt the drag.
   const { id: outfitId, cloud: outfitCloud } = state.outfit;
   const outfitBy = outfitCloud && cloudOutfitConfigured() && !cloudPaused() && cloudConsent() === 'yes' ? 'cloud' : isAiOutfit(outfitId) && onDevice(outfitId) ? 'device' : null;
-  const job = markersOpen ? null : editJob({ outfit: aiOutfit, outfitBy, light: studioLight.run, enhance: aiEnhance.status });
-  const editSucceeded = (k: EditKind) => !markersOpen && (k === 'enhance' ? state.aiEnhance.on : k === 'light' ? studioLight.run.status === 'done' : aiOutfit.status === 'done');
+  const job = markersOpen ? null : editJob({ outfit: aiOutfit, outfitBy, background: fineMask, light: studioLight.run, enhance: aiEnhance.status });
+  const editSucceeded = (k: EditKind) => !markersOpen && (k === 'enhance' ? state.aiEnhance.on : k === 'light' ? studioLight.run.status === 'done' : k === 'background' ? fineMask.status === 'done' : aiOutfit.status === 'done');
   const cancelEdit = (k: EditKind) => {
     if (k === 'enhance') aiEnhance.toggle(false);
+    else if (k === 'background') onCancelFineMask();
     else if (k === 'light') edits.amend((s) => ({ light: { ...s.light, on: false } }));
     else edits.amend((s) => ({ outfit: { ...s.outfit, id: 'none' } }));
   };
@@ -389,7 +401,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           ) : tab === 'size' ? (
             <SizePanel state={state} set={set} refit={refit} onPickPreset={onPickPreset} onOpenAll={onOpenAll} onMarkers={() => setMarkersOpen(true)} doNotCrop={doNotCrop} />
           ) : tab === 'background' ? (
-            <BackgroundPanel state={state} set={set} />
+            <BackgroundPanel state={state} set={set} method={maskMethod} />
           ) : tab === 'retouch' ? (
             <RetouchPanel state={state} set={set} editsNo={editsNo} light={studioLight.run} aiEnhance={aiEnhance} />
           ) : (
@@ -732,7 +744,7 @@ function SizePanel({ state, set, refit, onPickPreset, onOpenAll, onMarkers, doNo
   );
 }
 
-function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => void }) {
+function BackgroundPanel({ state, set, method }: { state: AppState; set: (p: Patch) => void; method: Mask['method'] | null }) {
   const p = state.preset!;
   const bg = state.bg;
   const setBg = (patch: Partial<AppState['bg']>) => set((s) => ({ bg: { ...s.bg, ...patch } }));
@@ -779,15 +791,15 @@ function BackgroundPanel({ state, set }: { state: AppState; set: (p: Patch) => v
           {t.bgCustom}
         </label>
       </div>
-      {bg.mode === 'replace' && <EdgePanel state={state} set={set} />}
+      {bg.mode === 'replace' && <EdgePanel state={state} set={set} method={method} />}
     </div>
   );
 }
 
-function EdgePanel({ state, set }: { state: AppState; set: (p: Patch) => void }) {
+function EdgePanel({ state, set, method }: { state: AppState; set: (p: Patch) => void; method: Mask['method'] | null }) {
   const bg = state.bg;
   const setBg = (patch: Partial<AppState['bg']>) => set((s) => ({ bg: { ...s.bg, ...patch } }));
-  const edge = state.mask?.method === 'edge';
+  const edge = method === 'edge';
   useEffect(() => {
     if (!edge || bg.mode !== 'replace') return;
     const id = setTimeout(() => set({ mask: plainWallMask(state.photo!.src, bg.tolerance) }), 150);
@@ -805,9 +817,9 @@ function EdgePanel({ state, set }: { state: AppState; set: (p: Patch) => void })
         {edge && <Slider id="bg-tol" label={t.edgeTolerance} min={0} max={100} step={1} value={bg.tolerance} onChange={(v) => setBg({ tolerance: v })} help={t.edgeToleranceHelp} />}
         <Slider id="bg-soft" label={t.edgeSoftness} min={0} max={12} step={0.5} value={bg.softness} onChange={(v) => setBg({ softness: v })} />
         <Slider id="bg-tight" label={t.edgeTighten} min={-1} max={1} step={0.05} value={bg.tighten} onChange={(v) => setBg({ tighten: v })} />
-        {state.mask?.method !== 'birefnet' && <Slider id="bg-hair" label={t.edgeHair} min={0} max={100} step={5} value={bg.hair} onChange={(v) => setBg({ hair: v })} help={t.edgeHairHelp} />}
+        {method !== 'birefnet' && <Slider id="bg-hair" label={t.edgeHair} min={0} max={100} step={5} value={bg.hair} onChange={(v) => setBg({ hair: v })} help={t.edgeHairHelp} />}
         <p className="m-0 text-xs text-muted">
-          {state.mask?.method === 'birefnet' ? t.maskMethodHq : edge ? t.maskMethodEdge : t.maskMethodAi}
+          {method === 'birefnet' ? t.maskMethodHq : edge ? t.maskMethodEdge : t.maskMethodAi}
           {state.touch ? ` · ${t.areaEdited}` : ''}
         </p>
       </div>
@@ -970,7 +982,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
 // Tile pictures: clothes alone, made with FLUX.2 [klein] 4B (see THIRD_PARTY_NOTICES.md).
 const TILES = import.meta.glob('../assets/outfits/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const OUTFIT_PHOTO = (id: Exclude<OutfitId, 'none'>): string | undefined =>
-  id === 'ai_navy' ? PHOTOS.outfitNavy : id === 'ai_black' ? PHOTOS.outfitBlack : id === 'ai_white' ? PHOTOS.outfitWhite : TILES[`../assets/outfits/${id}.webp`];
+  id === 'ai_navy' ? outfitNavy : id === 'ai_black' ? outfitBlack : id === 'ai_white' ? outfitWhite : TILES[`../assets/outfits/${id}.webp`];
 
 /** Tile picture for an outfit: the clothes alone (no head or neck). "None" is a dashed outline. */
 function OutfitThumb({ id }: { id: OutfitId }) {

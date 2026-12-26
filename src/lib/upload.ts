@@ -8,13 +8,9 @@ import { insideFrame } from './photoFrame';
 import { newCanvas } from './render';
 import { t } from '../i18n';
 import { measureFace, suggestAmount } from './enhance';
-import { matte } from './birefnet';
+import { mattingStatus, matte } from './birefnet';
 
 const MAX_SIDE = 1600;
-
-export function isImageFile(file: File) {
-  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
-}
 
 export async function loadImage(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
@@ -72,12 +68,12 @@ export function plainWallMask(src: HTMLCanvasElement, tolerance: number) {
 }
 
 /**
- * Person mask for a photo that wears a new outfit, made with the same method as the mask of the
- * photo itself (`like`), so both cut-outs look alike. The new clothes have their own outline, so
- * the first mask doesn't fit them.
+ * Person mask for a photo that wears a new outfit. The new clothes have their own outline, so the mask of
+ * the photo itself (`like`) doesn't fit them. `replacing`: the background is being replaced, so use the
+ * high-quality model if it is loaded already (otherwise useFineMask loads it when needed).
  */
-export async function personMask(src: HTMLCanvasElement, like: Mask | null, tolerance: number): Promise<Mask> {
-  const hq = like?.method === 'birefnet' ? await matte(src) : null;
+export async function personMask(src: HTMLCanvasElement, like: Mask | null, tolerance: number, replacing: boolean): Promise<Mask> {
+  const hq = replacing && mattingStatus() === 'ready' ? await matte(src) : null;
   if (hq) return hq;
   const soft = like?.method === 'edge' ? null : (await detect(src))?.mask;
   return soft ?? plainWallMask(src, tolerance);
@@ -87,7 +83,7 @@ export async function personMask(src: HTMLCanvasElement, like: Mask | null, tole
 export async function analyse(
   photo: Photo,
   tolerance: number,
-  progress: (p: number, download?: { loaded: number; total: number }) => void,
+  progress: (p: number) => void,
 ): Promise<Partial<AppState>> {
   progress(0.2);
   const tools = await preloadTools();
@@ -102,10 +98,9 @@ export async function analyse(
   else if (det.faces > 1) note = t.multipleFaces;
   else if (det.quality?.issues.some((i) => i === 'turned' || i === 'tilted')) note = t.faceCameraRetake;
   const markers = det?.markers ?? guessMarkers(photo.src.width, photo.src.height);
-  // Background: BiRefNet where the device can run it (the model downloads once, the first
-  // time), else the MediaPipe person mask, else the plain wall.
-  const hq = await matte(photo.src, (loaded, total) => progress(0.95, { loaded, total }));
-  const mask = hq ?? det?.mask ?? plainWallMask(photo.src, tolerance);
+  // Background: the MediaPipe person mask, else the plain wall. The better one (BiRefNet) is a large
+  // download, so it is made when a new background is picked (useFineMask).
+  const mask = det?.mask ?? plainWallMask(photo.src, tolerance);
   // How soft the face looks at the size it will be printed. Only measured on a detected face.
   const score = det?.markers ? measureFace(photo.src, det.markers) : null;
   return {

@@ -1,7 +1,6 @@
 import { t } from '../i18n';
 import { Person, Photo, PHOTOS, Icon, Verdict, type PersonVariant } from './Art';
-import { cloudOutfitConfigured } from '../lib/cloudOutfit';
-import { aiEnhanceConfigured } from '../lib/aiEnhance';
+import { aiEnhanceConfigured, cloudOutfitConfigured } from '../config/cloud';
 
 const BAD: { v: Exclude<PersonVariant, 'good'>; label: () => string }[] = [
   { v: 'covered', label: () => t.exCovered },

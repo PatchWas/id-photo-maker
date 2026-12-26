@@ -7,8 +7,8 @@ import type { Markers, Framing } from './geometry';
 import type { AppState } from '../state';
 import { BLUR, measureFace } from './enhance';
 import { newCanvas } from './render';
+import { CLOUD_ENHANCE_URL as URL_ } from '../config/cloud';
 
-const URL_ = (import.meta.env.VITE_CLOUD_ENHANCE_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
 const CONSENT_KEY = 'idp.cloudEnhanceConsent';
 /** Limits of the service (cloud/enhance-space/app.py). */
 const MAX_IN = 1024;
@@ -19,9 +19,6 @@ const MAX_SIDE = 1600;
 const HEAD_SOFT = 260;
 const HEAD_SHARP = 360;
 const TIMEOUT_MS = 150_000;
-
-/** True when this site was built with an AI enhance service. */
-export const aiEnhanceConfigured = () => URL_ !== '';
 
 /** True once the user has agreed to send photos for AI enhance. A "no" is not kept: the switch is off by default, so they are asked only when they turn it on. */
 export function enhanceConsent(): boolean {
