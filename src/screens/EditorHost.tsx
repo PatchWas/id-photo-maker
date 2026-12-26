@@ -8,7 +8,7 @@ import type { Spec } from '../lib/geometry';
 import { applyPreset, refit } from '../lib/editing';
 import { cutout, refineMask } from '../lib/mask';
 import { useFineMask } from '../lib/useFineMask';
-import { useHairGaps } from '../lib/useHairGaps';
+import { useCutCheck } from '../lib/useCutCheck';
 import { touchedCutout } from '../lib/touchup';
 import { dressedOf, useAiOutfit } from '../lib/useAiOutfit';
 import { useAiEnhance } from '../lib/useAiEnhance';
@@ -71,10 +71,11 @@ export default function EditorHost({ state, set, visible, onBack, onAnother, onO
     () => (cutSrc && cutMask && bgSettings.mode === 'replace' && !doNotCrop ? refineMask(cutMask, cutSrc.width, cutSrc.height, bgSettings.softness, bgSettings.tighten) : null),
     [cutSrc, cutMask, bgSettings.mode, bgSettings.softness, bgSettings.tighten, doNotCrop],
   );
-  const openAlpha = useHairGaps(cutSrc ?? null, alpha, hq || bgSettings.hair > 0 ? head : null);
+  // Ears and hair that the cut-out left out are found and put back before the result is shown.
+  const { result: checked, checking, skip: skipCheck } = useCutCheck(cutSrc, alpha, hq || bgSettings.hair > 0 ? head : null, hq);
   const baseCut = useMemo(
-    () => (cutSrc && openAlpha ? cutout(cutSrc, openAlpha, hq ? 0 : bgSettings.hair / 100, head, hq) : null),
-    [cutSrc, openAlpha, hq, bgSettings.hair, head],
+    () => (cutSrc && checked ? cutout(cutSrc, checked.alpha, hq ? 0 : bgSettings.hair / 100, head, hq, checked.skin) : null),
+    [cutSrc, checked, hq, bgSettings.hair, head],
   );
   // The user's brush edits ("Edit area") go on top of the model's cut-out.
   const cut = useMemo(() => (baseCut && cutSrc && state.touch ? touchedCutout(baseCut, cutSrc, state.touch) : baseCut), [baseCut, cutSrc, state.touch]);
@@ -93,8 +94,8 @@ export default function EditorHost({ state, set, visible, onBack, onAnother, onO
       cut={cut}
       baseCut={baseCut}
       aiOutfit={aiOutfit}
-      fineMask={fineMask.run}
-      onCancelFineMask={fineMask.cancel}
+      fineMask={checking ? { status: 'working' } : checked && fineMask.run.status === 'off' ? { status: 'done' } : fineMask.run}
+      onCancelFineMask={checking ? skipCheck : fineMask.cancel}
       maskMethod={cutMask?.method ?? null}
       studioLight={studioLight}
       aiEnhance={aiEnhance}

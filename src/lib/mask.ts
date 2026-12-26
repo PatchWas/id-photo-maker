@@ -266,6 +266,7 @@ export function localMean(vals: Float32Array[], w: Float32Array, W: number, H: n
  *    F̂ = F + α·(I − αF − (1−α)B), so a half-transparent hair pixel keeps hair colour, not wall colour.
  *
  * `px` is RGBA (as from getImageData); `alpha` is 0..1 per pixel; `strength` 0..1 (0 = off).
+ * `skin` 0..1 marks known skin beside the face (ears, neck), where alpha is never changed.
  * Returns new RGBA pixels with the cleaned colours and alpha.
  */
 /** Top of the head in image pixels: centre x, crown y, eye-line y, crown-to-chin length. */
@@ -276,7 +277,7 @@ export interface HeadTop {
   u: number;
 }
 
-export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: Float32Array, strength = 1, head: HeadTop | null = null): Uint8ClampedArray {
+export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: Float32Array, strength = 1, head: HeadTop | null = null, skin: Float32Array | null = null): Uint8ClampedArray {
   const n = W * H;
   const out = new Uint8ClampedArray(px);
   if (strength <= 0) {
@@ -324,6 +325,19 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
     return c;
   });
   const F = localMean(I, wF, W, H, rCol);
+  // At the rim of an ear the average colour nearby is mostly hair, and light skin then looks like
+  // wall. Next to known skin, use the colour of the skin instead, and leave the alpha alone.
+  const bare = skin && Float32Array.from(skin);
+  if (skin && bare) {
+    const wS = new Float32Array(n);
+    for (let i = 0; i < n; i++) wS[i] = skin[i] > 0.9 && alpha[i] >= 0.98 ? 1 : 0;
+    const Fs = localMean(I, wS, W, H, rCol);
+    boxBlur(bare, W, H, Math.max(1, Math.round(S * 0.003)));
+    for (let i = 0; i < n; i++) {
+      bare[i] = Math.max(skin[i], smooth(0.02, 0.2, bare[i]));
+      for (let c = 0; c < 3; c++) F[c][i] += (Fs[c][i] - F[c][i]) * bare[i];
+    }
+  }
   const B = localMean(I, wB, W, H, rCol);
   const drop = Math.min(1, strength * 1.5);
 
@@ -445,6 +459,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
       const aboveShoulders = smooth(chinY + head.u * 0.4, chinY + head.u * 0.25, y);
       gz *= Math.min(topOfHead, faceAndEars) * aboveShoulders;
     }
+    if (bare) gz *= 1 - bare[i];
     if (gz > 0) {
       const h0 = Fh[0][i] - Bw[0][i],
         h1 = Fh[1][i] - Bw[1][i],
@@ -608,6 +623,7 @@ export function cleanEdges(px: Uint8ClampedArray, W: number, H: number, alpha: F
         out[o + c] = Math.round(out[o + c] + (fixed - out[o + c]) * gap);
       }
     }
+    if (bare) a += (a0 - a) * bare[i];
     out[o + 3] = Math.round(a * 255);
   }
   return out;
@@ -684,16 +700,16 @@ export function estimateForeground(px: Uint8ClampedArray, W: number, H: number, 
 /**
  * The person on a transparent background. `hair` is the colour-based hair cleanup for the coarse
  * masks; `foreground` instead estimates the person's own colours at see-through edges (for
- * BiRefNet's detailed matte).
+ * BiRefNet's detailed matte). `skin`: where skin is known to be (cutCheck.ts).
  */
-export function cutout(src: HTMLCanvasElement, alpha: Float32Array, hair = 1, head: HeadTop | null = null, foreground = false): HTMLCanvasElement {
+export function cutout(src: HTMLCanvasElement, alpha: Float32Array, hair = 1, head: HeadTop | null = null, foreground = false, skin: Float32Array | null = null): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = src.width;
   c.height = src.height;
   const ctx = c.getContext('2d')!;
   ctx.drawImage(src, 0, 0);
   const id = ctx.getImageData(0, 0, c.width, c.height);
-  id.data.set(foreground ? estimateForeground(id.data, c.width, c.height, alpha) : cleanEdges(id.data, c.width, c.height, alpha, hair, head));
+  id.data.set(foreground ? estimateForeground(id.data, c.width, c.height, alpha) : cleanEdges(id.data, c.width, c.height, alpha, hair, head, skin));
   ctx.putImageData(id, 0, 0);
   return c;
 }
