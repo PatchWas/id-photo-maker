@@ -52,6 +52,8 @@ export function useAiOutfit(state: AppState): AiOutfitRun {
   const id = state.outfit.id;
   const cloud = state.outfit.cloud;
   const [run, setRun] = useState<AiOutfitRun>({ status: 'off' });
+  const replacing = useRef(false);
+  replacing.current = state.bg.mode === 'replace';
   // The last few outfits for this photo, newest last (each is two photo-sized pictures).
   const kept = useRef<{ full: HTMLCanvasElement | null; list: Kept[] }>({ full: null, list: [] });
   const full = photo?.full ?? null;
@@ -80,7 +82,7 @@ export function useAiOutfit(state: AppState): AiOutfitRun {
         const [c, ctx] = newCanvas(src.width, src.height);
         ctx.drawImage(src, 0, 0);
         ctx.drawImage(layer, 0, 0);
-        const m = await personMask(c, mask, state.bg.tolerance);
+        const m = await personMask(c, mask, state.bg.tolerance, replacing.current);
         if (!live) return;
         const dressed: Dressed = { layer, photo: c, mask: m, src };
         kept.current.list = [...kept.current.list, { by, id, markers, dressed }].slice(tooLittleMemory() ? -2 : -4);

@@ -19,6 +19,8 @@ let status: MattingStatus = 'idle';
 let onLoad: ((loaded: number, total: number) => void) | null = null;
 
 export const mattingStatus = () => status;
+/** False where the model can't run, or has failed. Without a GPU this is known only after the first try. */
+export const mattingPossible = () => status !== 'unavailable' && supported();
 
 const supported = () => __AI_MODE__ === 'local' && typeof Worker !== 'undefined' && 'gpu' in navigator && !tooLittleMemory();
 
@@ -59,30 +61,7 @@ function reply(types: string[]): Promise<{ type: string; [k: string]: unknown }>
   });
 }
 
-let fetched: Promise<boolean> | null = null;
-/**
- * Download the model in the background (when the site opens), without setting it up on the
- * GPU yet. Resolves to false where it can't run here.
- */
-export function preloadMatting(): Promise<boolean> {
-  if (fetched) return fetched;
-  if (!supported()) {
-    status = 'unavailable';
-    return (fetched = Promise.resolve(false));
-  }
-  status = 'loading';
-  const done = reply(['fetched']);
-  getWorker().postMessage({ type: 'fetch', cfg: cfg() });
-  fetched = done.then((m) => {
-    if (m.ok) return true;
-    if (m.type === 'crash' || m.error !== 'Error: no-webgpu') console.warn('High-quality background model could not download:', m.error);
-    stop();
-    return false;
-  });
-  return fetched;
-}
-
-/** Set the model up on the GPU (first photo only). Downloads it first if that hasn't happened. */
+/** Download the model (the browser keeps it for later visits) and set it up on the GPU. */
 function start(): Promise<Runner | null> {
   if (!supported()) {
     status = 'unavailable';
@@ -123,24 +102,37 @@ function start(): Promise<Runner | null> {
   });
 }
 
+/** Stop a download or a run the user no longer wants. The next `matte` starts again; finished parts of the download are kept. */
+export function cancelMatting() {
+  worker?.terminate();
+  worker = null;
+  listeners.clear();
+  onLoad = null;
+  runner = null;
+  status = 'idle';
+}
+
 /**
- * Person mask from BiRefNet, or null if it can't run here. `progress` gets the download
- * progress (0..1) while the model is fetched the first time.
+ * Person mask from BiRefNet, or null if it can't run here. The first call downloads the model, so
+ * call it only when the user picks something that needs it. `progress` gets the download progress.
+ * After `cancelMatting` a call that was waiting never settles.
  */
 export async function matte(canvas: HTMLCanvasElement, progress?: (loaded: number, total: number) => void): Promise<Mask | null> {
-  onLoad = progress ?? null;
+  const mine = progress ?? null;
+  onLoad = mine;
+  const loading = (runner ??= start());
   try {
-    const r = await (runner ??= start());
-    onLoad = null;
+    const r = await loading;
     if (!r) return null;
     // A slow or small GPU shouldn't hold the user up: after 90 s use the standard model instead.
     return await Promise.race([r.run(canvas), new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 90000))]);
   } catch (e) {
+    if (runner !== loading) return null; // cancelled, and perhaps started again since
     // e.g. the GPU lacks a feature the model needs: don't try again on this device, and free the GPU
     console.warn('High-quality background model failed, using the standard one:', e);
     stop();
     return null;
   } finally {
-    onLoad = null;
+    if (onLoad === mine) onLoad = null;
   }
 }

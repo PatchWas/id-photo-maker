@@ -27,8 +27,6 @@ export default function App() {
   const [sheet, setSheet] = useState<'none' | 'upload' | 'tips'>('none');
   const [camera, setCamera] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  // Download of the background model (first time only), shown in the progress popup.
-  const [download, setDownload] = useState<{ loaded: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The size picked for the next photo. The open photo and its edits stay until a new photo has loaded.
   const [picked, setPicked] = useState<Preset | null>(null);
@@ -51,26 +49,26 @@ export default function App() {
     return e;
   }, []);
 
-  // The on-device models: face tools + background cut-out.
-  const modelsStarted = useRef(false);
-  const startModels = useCallback(async () => {
-    if (modelsStarted.current) return;
-    modelsStarted.current = true;
+  // The on-device face tools every photo needs (about 8 MB). The larger models (background, outfit, light)
+  // download only when their option is picked in the editor.
+  const toolsStarted = useRef(false);
+  const startTools = useCallback(async () => {
+    if (toolsStarted.current) return;
+    toolsStarted.current = true;
     set((s) => (s.ai === 'idle' ? { ai: 'loading' } : {}));
     try {
-      const { preloadTools, preloadMatting } = await getEditor();
-      void preloadMatting();
+      const { preloadTools } = await getEditor();
       const tools = await preloadTools();
       set((s) => (s.ai === 'loading' ? { ai: tools ? 'ready' : 'unavailable' } : {}));
     } catch {
       // The connection dropped: try again when a size or a photo is picked
-      modelsStarted.current = false;
+      toolsStarted.current = false;
       set((s) => (s.ai === 'loading' ? { ai: 'idle' } : {}));
     }
   }, [set, getEditor]);
-  // Once the page has loaded and gone idle, get the rest of the app. The models follow at once, so they
-  // are ready by the time a photo is picked, but not on a slow connection or a weak computer: there up to
-  // 100 MB of downloads and the setup would hold up the page, so they wait until a size is picked.
+  // Once the page has loaded and gone idle, get the rest of the app. The face tools follow at once, so
+  // they are ready by the time a photo is picked, but not on a slow connection or a weak computer: there
+  // they would hold up the page, so they wait until a size is picked.
   // With the browser's data saver on, everything waits for that.
   useEffect(() => {
     if (savesData()) return;
@@ -78,7 +76,7 @@ export default function App() {
     const go = () => {
       if (cancelled) return;
       if (slowConnection() || weakDevice()) getEditor().catch(() => {});
-      else void startModels();
+      else void startTools();
     };
     const idle = () => ('requestIdleCallback' in window ? window.requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 500));
     if (document.readyState === 'complete') idle();
@@ -87,7 +85,7 @@ export default function App() {
       cancelled = true;
       window.removeEventListener('load', idle);
     };
-  }, [startModels, getEditor]);
+  }, [startTools, getEditor]);
 
   // Browser back button moves between screens.
   const go = useCallback((s: Screen) => {
@@ -114,8 +112,8 @@ export default function App() {
     setPicked(p);
     setError(null);
     setSheet('upload');
-    // start loading the on-device models while the user picks a photo
-    void startModels();
+    // start loading the on-device face tools while the user picks a photo
+    void startTools();
   }
 
   /** Same photo, new size: keeps the edits, like switching size in the editor. */
@@ -136,10 +134,7 @@ export default function App() {
     try {
       const ed = (e = await getEditor());
       const ph = await make(ed);
-      const res = await ed.analyse(ph, state.bg.tolerance, (v, dl) => {
-        setProgress(v);
-        setDownload(dl ?? null);
-      });
+      const res = await ed.analyse(ph, state.bg.tolerance, setProgress);
       setProgress(1);
       // let the counter reach 100% and keep the popup up long enough to read
       await new Promise((r) => setTimeout(r, Math.max(450, 1300 - (performance.now() - started))));
@@ -150,11 +145,9 @@ export default function App() {
         return { ...done, note: done.note ?? (ph.trimmed ? t.frameTrimmed : null) };
       });
       setProgress(null);
-      setDownload(null);
       go({ name: 'editor' });
     } catch {
       setProgress(null);
-      setDownload(null);
       setError(e ? t.errOpen : t.errLoad);
       setSheet('upload');
     }
@@ -289,7 +282,7 @@ export default function App() {
           onUnavailable={() => fileRef.current?.click()}
         />
       )}
-      {progress != null && <ProcessingDialog target={progress} download={download} />}
+      {progress != null && <ProcessingDialog target={progress} />}
     </div>
   );
 }

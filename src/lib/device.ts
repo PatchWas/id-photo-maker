@@ -31,7 +31,7 @@ const connection = () => (navigator as Navigator & { connection?: Connection }).
 /** The browser's data saver is on. */
 export const savesData = () => connection()?.saveData === true;
 
-/** Under about 5 Mbit/s, where the models take minutes to download. False in browsers that don't tell (Safari, Firefox). */
+/** Under about 5 Mbit/s, where the on-device tools take a while to download. False in browsers that don't tell (Safari, Firefox). */
 export function slowConnection(c: Connection | undefined = connection()): boolean {
   if (!c) return false;
   return (c.effectiveType !== undefined && c.effectiveType !== '4g') || (typeof c.downlink === 'number' && c.downlink < 5);

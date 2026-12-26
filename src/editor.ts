@@ -5,4 +5,3 @@ export { default as Camera } from './components/Camera';
 export { applyPreset, autoSharpen, refit } from './lib/editing';
 export { analyse, loadImage, toPhoto } from './lib/upload';
 export { preloadTools } from './lib/detect';
-export { preloadMatting } from './lib/birefnet';

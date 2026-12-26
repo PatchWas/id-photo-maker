@@ -244,6 +244,8 @@ export const en = {
   dragToClose: 'Drag down to close',
   processing: (pct: number) => `Processing… ${pct}%`,
   processingHint: 'Please keep this page open.',
+  bgWorking: 'Cutting you out of the background…',
+  bgLoading: (mb: number, total: number) => `Downloading the background model, first time only (${mb} of ${total} MB). To use the quicker, simpler cut-out now, press Cancel.`,
   modelDownload: (mb: number, total: number) => `Downloading the background model, first time only (${mb} of ${total} MB).`,
   modePhoto: 'Photo',
   modeLayout: 'Layout',

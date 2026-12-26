@@ -7,6 +7,7 @@ import { FALLBACK_HEAD_PCT, isDoNotCrop, presetPixels, type Preset } from '../li
 import type { Spec } from '../lib/geometry';
 import { applyPreset, refit } from '../lib/editing';
 import { cutout, refineMask } from '../lib/mask';
+import { useFineMask } from '../lib/useFineMask';
 import { useHairGaps } from '../lib/useHairGaps';
 import { touchedCutout } from '../lib/touchup';
 import { dressedOf, useAiOutfit } from '../lib/useAiOutfit';
@@ -52,10 +53,13 @@ export default function EditorHost({ state, set, visible, onBack, onAnother, onO
   })();
   // With an outfit on, the photo wearing it is cut out, along the outline of the new clothes.
   const cutSrc = dressed?.photo ?? photo?.src ?? null;
-  const cutMask = useMemo(
+  const baseMask = useMemo(
     () => (dressed?.mask.method === 'edge' ? plainWallMask(dressed.photo, bgSettings.tolerance) : (dressed?.mask ?? state.mask)),
     [dressed, state.mask, bgSettings.tolerance],
   );
+  // The high-quality cut-out, made when a new background is picked. Its large model downloads only then.
+  const fineMask = useFineMask(cutSrc, baseMask, bgSettings.mode === 'replace' && !doNotCrop);
+  const cutMask = fineMask.mask;
   // BiRefNet's matte is detailed already: it only needs the wall colour taken out of its
   // see-through hair. The colour-based hair cleanup is for the other methods.
   const hq = cutMask?.method === 'birefnet';
@@ -89,6 +93,9 @@ export default function EditorHost({ state, set, visible, onBack, onAnother, onO
       cut={cut}
       baseCut={baseCut}
       aiOutfit={aiOutfit}
+      fineMask={fineMask.run}
+      onCancelFineMask={fineMask.cancel}
+      maskMethod={cutMask?.method ?? null}
       studioLight={studioLight}
       aiEnhance={aiEnhance}
       edits={edits}

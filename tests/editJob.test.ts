@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { editJob, type EditRuns } from '../src/lib/editJob';
 
-const idle: EditRuns = { outfit: { status: 'off' }, outfitBy: 'cloud', light: { status: 'off' }, enhance: 'idle' };
+const idle: EditRuns = { outfit: { status: 'off' }, outfitBy: 'cloud', background: { status: 'off' }, light: { status: 'off' }, enhance: 'idle' };
 
 describe('editJob', () => {
   it('shows nothing when no edit is running', () => {
@@ -14,6 +14,10 @@ describe('editJob', () => {
   });
   it('shows nothing for an outfit that cannot be made now', () => {
     expect(editJob({ ...idle, outfitBy: null, outfit: { status: 'working' } })).toBeNull();
+  });
+  it('shows the background model download', () => {
+    expect(editJob({ ...idle, background: { status: 'loading', loaded: 1, total: 4 } })).toEqual({ kind: 'background', download: { loaded: 1, total: 4 } });
+    expect(editJob({ ...idle, background: { status: 'done' } })).toBeNull();
   });
   it('shows AI enhance first, then the outfit, then the light', () => {
     const all: EditRuns = { ...idle, outfit: { status: 'working' }, light: { status: 'working' }, enhance: 'working' };

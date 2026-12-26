@@ -234,6 +234,8 @@ export const th: Strings = {
   dragToClose: 'ลากลงเพื่อปิด',
   processing: (pct: number) => `กำลังดำเนินการ… ${pct}%`,
   processingHint: 'โปรดอย่าปิดหน้านี้',
+  bgWorking: 'กำลังตัดพื้นหลัง…',
+  bgLoading: (mb: number, total: number) => `กำลังดาวน์โหลดโมเดลพื้นหลัง เฉพาะครั้งแรก (${mb} จาก ${total} MB) หากต้องการใช้การตัดพื้นหลังแบบเร็วตอนนี้ ให้กดยกเลิก`,
   modelDownload: (mb: number, total: number) => `กำลังดาวน์โหลดโมเดลพื้นหลัง เฉพาะครั้งแรก (${mb} จาก ${total} MB)`,
   modePhoto: 'รูปเดี่ยว',
   modeLayout: 'รูปจัดเรียง',

@@ -11,7 +11,7 @@ in a Web Worker (`src/lib/detect.worker.ts`; falls back to the main thread if a 
 The app works fully with no backend. Background removal runs in the browser:
 1. **BiRefNet-lite** (MIT), fine-tuned by this project on P3M-10k portraits (`training/bg-model`), by default,
    on the GPU through WebGPU with ONNX Runtime Web, in a Web Worker (`src/lib/birefnet.worker.ts`). The
-   model downloads once (94 MB where the GPU supports half precision, else 182 MB) and the browser caches it. Tested on an Intel Arc laptop GPU: about 4 s for
+   model downloads the first time a background colour is picked (94 MB where the GPU supports half precision, else 182 MB) and the browser caches it. Tested on an Intel Arc laptop GPU: about 4 s for
    the first photo after loading, then about 3 s per photo.
 2. Without WebGPU, or if that model can't load, the **MediaPipe** person model plus the colour-based
    hair edge cleanup.
@@ -66,7 +66,7 @@ refuse edited photos. Setup: [cloud/enhance-space/README.md](cloud/enhance-space
 ## Loading speed
 
 - The home page is its own small download. The editor, camera and image tools (`src/editor.ts`) load right after it, once the page is idle. Code that only the editor needs should not be imported by `App.tsx` or `HomeScreen.tsx`, or it moves back into the first download; `npm run build` lists the sizes.
-- The on-device models start downloading when the site opens. On a slow connection (3G, or under about 5 Mbit/s) or a weak computer (4 processor cores or fewer, or 4 GB of memory or less) they wait until a size is picked. The limits are in `src/lib/device.ts`.
+- The face tools every photo needs (about 8 MB) start downloading when the site opens. On a slow connection (3G, or under about 5 Mbit/s) or a weak computer (4 processor cores or fewer, or 4 GB of memory or less) they wait until a size is picked. The larger models download only when their option is picked: a background colour (94 MB or more), an AI outfit, Studio light. The limits are in `src/lib/device.ts`.
 - Weak computers also get plain frosted glass instead of the bent-edge effect (`src/lib/liquidGlass.ts`).
 
 ## Light and dark theme
