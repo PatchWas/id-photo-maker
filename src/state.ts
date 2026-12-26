@@ -1,5 +1,6 @@
 import type { Preset } from './lib/presets';
-import type { Framing, Markers, Pt } from './lib/geometry';
+import type { Framing, Markers } from './lib/geometry';
+import type { FacePt } from './lib/posture';
 import type { Mask } from './lib/mask';
 import { initialRetouch, type Retouch } from './lib/retouchSettings';
 import type { FaceQuality } from './lib/faceQuality';
@@ -71,8 +72,8 @@ export interface AppState {
   note: string | null;
   /** Head pose and expression from on-device detection. Guidance only; never stored or sent. */
   quality: FaceQuality | null;
-  /** Face mesh for the retouch tools, 0..1 of the photo's width and height. On this device only. */
-  face: Pt[] | null;
+  /** Face mesh for the retouch tools, 0..1 of the photo's width and height (z: of its width). On this device only. */
+  face: FacePt[] | null;
 }
 
 export const initialAiEnhance: AiEnhanceState = { on: false, result: null, base: null };

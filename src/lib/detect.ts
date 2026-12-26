@@ -12,6 +12,7 @@
 //                                       those, detect() returns null and the app uses manual markers.
 
 import type { Markers, Pt } from './geometry';
+import type { FacePt } from './posture';
 import { crownFromMask, type Mask } from './mask';
 import { assessFace, poseFromMatrix, type FaceQuality } from './faceQuality';
 import { createTools, runTools, type RawDetection, type VisionConfig } from './vision';
@@ -116,8 +117,8 @@ export interface Detection {
   faces: number;
   mask: Mask | null;
   quality: FaceQuality | null;
-  /** Face mesh of the largest face, 0..1 of the photo's width and height. */
-  face: Pt[] | null;
+  /** Face mesh of the largest face, 0..1 of the photo's width and height (z: of its width). */
+  face: FacePt[] | null;
 }
 
 // Face mesh indices
@@ -179,7 +180,7 @@ export async function detect(canvas: HTMLCanvasElement): Promise<Detection | nul
   const d = (chin.x - eyes.x) * ey.x + (chin.y - eyes.y) * ey.y;
   const rel = (p: Pt): Pt => ({ x: ((p.x - chin.x) * ex.x + (p.y - chin.y) * ex.y) / d, y: ((p.x - chin.x) * ey.x + (p.y - chin.y) * ey.y) / d });
   const jaw = d > 4 ? { l: rel(P(JAW_R)), r: rel(P(JAW_L)) } : undefined;
-  return { markers: { crown, eyes, chin, roll, jaw }, faces: raw.faceCount, mask, quality, face: lm.map(({ x, y }) => ({ x, y })) };
+  return { markers: { crown, eyes, chin, roll, jaw }, faces: raw.faceCount, mask, quality, face: lm.map(({ x, y, z }) => ({ x, y, z })) };
 }
 
 /** Make sure 1 = person: if the face centre reads as background, flip the mask. */

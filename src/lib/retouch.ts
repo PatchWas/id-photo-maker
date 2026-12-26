@@ -10,7 +10,8 @@ import type { Retouch, RetouchKey } from './retouchSettings';
 
 export * from './retouchSettings';
 
-export const SHAPE_KEYS = ['slim', 'jaw', 'eyes', 'nose', 'shoulders'] as const satisfies readonly RetouchKey[];
+export const SHAPE_KEYS = ['slim', 'jaw', 'eyes', 'nose'] as const satisfies readonly RetouchKey[];
+export const POSTURE_KEYS = ['turn', 'shoulders'] as const satisfies readonly RetouchKey[];
 export const SKIN_KEYS = ['whiten', 'tone', 'smooth', 'even', 'darkCircles', 'brightEyes'] as const satisfies readonly RetouchKey[];
 export const MAKEUP_KEYS = ['lips', 'blush', 'brows'] as const satisfies readonly RetouchKey[];
 export const LIGHT_KEYS = ['brightness', 'contrast'] as const satisfies readonly RetouchKey[];
@@ -500,8 +501,7 @@ export function shapeShift(pts: Pt[], r: Retouch): Shift | null {
   const slim = (r.slim / 100) * 0.075 * hw,
     jaw = (r.jaw / 100) * 0.085 * hw,
     big = (r.eyes / 100) * 0.17,
-    thin = (r.nose / 100) * 0.2,
-    slope = (r.shoulders / 50) * 0.14;
+    thin = (r.nose / 100) * 0.2;
 
   return (x, y) => {
     const p = local({ x, y });
@@ -536,11 +536,6 @@ export function shapeShift(pts: Pt[], r: Retouch): Shift | null {
         ny = (p.y - (nose.y * 0.7 + tip.y * 0.3)) / (faceH * 0.2);
       const q = nx * nx + ny * ny;
       if (q < 1) dx += (p.x - nose.x) * thin * (1 - q) * (1 - q);
-    }
-    if (slope) {
-      // Only lowers the higher shoulder: raising one would need photo from below the frame.
-      const out = Math.max(0, ax * Math.sign(slope) - hw * 0.45);
-      dy -= Math.abs(slope) * out * smoothstep(chin.y, chin.y + faceH * 0.4, p.y);
     }
     return [dx * cos - dy * sin, dx * sin + dy * cos];
   };
@@ -647,13 +642,15 @@ function sample(src: Uint8ClampedArray, sw: number, sh: number, x: number, y: nu
  * Move pixels by `shift` and scale down by `k` at the same time: `src` is k times the size of
  * the result, so the moved parts stay sharp. (x, y) passed to `shift` are in `src` pixels.
  *
+ * `pad`: `src` has this many extra pixels on every side, and `shift` gets coordinates without them.
+ *
  * With `still`, hair and background beside the face don't move. The strip a narrower face
  * uncovers is filled with the hair (or wall) right next to it, mirrored so strands run on.
  */
-export function warp(src: Uint8ClampedArray, sw: number, sh: number, W: number, H: number, shift: Shift, still: StillEdges | null = null): Uint8ClampedArray<ArrayBuffer> {
+export function warp(src: Uint8ClampedArray, sw: number, sh: number, W: number, H: number, shift: Shift, still: StillEdges | null = null, pad = 0): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(W * H * 4);
-  const kx = sw / W,
-    ky = sh / H;
+  const kx = (sw - 2 * pad) / W,
+    ky = (sh - 2 * pad) / H;
   const moved = new Float32Array(4),
     behind = new Float32Array(4);
   const row = (y: number) => Math.min(sh - 1, Math.max(0, Math.round(y)));
@@ -664,7 +661,7 @@ export function warp(src: Uint8ClampedArray, sw: number, sh: number, W: number, 
       const [dx, dy] = shift(cx, cy);
       const px = cx - 0.5,
         py = cy - 0.5;
-      sample(src, sw, sh, px + dx, py + dy, moved);
+      sample(src, sw, sh, px + dx + pad, py + dy + pad, moved);
       if (still && (dx || dy)) {
         const dir = px < still.mid ? -1 : 1;
         const edge = dir < 0 ? still.left : still.right;

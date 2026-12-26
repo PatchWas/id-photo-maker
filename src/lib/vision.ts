@@ -16,8 +16,8 @@ export interface Tools {
 }
 
 export interface RawFace {
-  /** Normalised 0–1 landmark positions. */
-  landmarks: { x: number; y: number }[];
+  /** Normalised 0–1 landmark positions. z is the depth, on the same scale as x (smaller = closer). */
+  landmarks: { x: number; y: number; z: number }[];
   /** 4×4 facial transformation matrix, column-major, or null. */
   matrix: number[] | null;
   /** Blendshape scores by name, or null. */
@@ -107,7 +107,7 @@ export function runTools(tools: Tools, image: Source): RawDetection {
   return {
     faceCount: all.length,
     face: {
-      landmarks: all[best].map((p) => ({ x: p.x, y: p.y })),
+      landmarks: all[best].map((p) => ({ x: p.x, y: p.y, z: p.z })),
       matrix: mx ? Array.from(mx.data) : null,
       blend: bs ? Object.fromEntries(bs.map((c) => [c.categoryName, c.score])) : null,
     },

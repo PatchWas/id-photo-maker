@@ -4,7 +4,7 @@ import type { AppState } from '../state';
 import type { FrameStats } from '../lib/geometry';
 import { isDoNotCrop, presetLabel } from '../lib/presets';
 import { encode, newCanvas, type Format } from '../lib/render';
-import { LIGHT_KEYS, MAKEUP_KEYS, SHAPE_KEYS, SKIN_KEYS, anyOn } from '../lib/retouch';
+import { LIGHT_KEYS, MAKEUP_KEYS, POSTURE_KEYS, SHAPE_KEYS, SKIN_KEYS, anyOn } from '../lib/retouch';
 import { drawSheet, layoutSheet, type Paper } from '../lib/sheet';
 import { jpegToPdf } from '../lib/pdf';
 import { runChecks, type Check, type Status } from '../lib/checks';
@@ -103,7 +103,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     bg: doNotCrop ? null : bg,
     adjustOn: !doNotCrop && anyOn(state.retouch, LIGHT_KEYS),
     retouchOn: !doNotCrop && !!state.face && anyOn(state.retouch, SKIN_KEYS),
-    shapeOn: !doNotCrop && !!state.face && anyOn(state.retouch, SHAPE_KEYS),
+    shapeOn: !doNotCrop && !!state.face && anyOn(state.retouch, [...SHAPE_KEYS, ...POSTURE_KEYS]),
     makeupOn: !doNotCrop && !!state.face && anyOn(state.retouch, MAKEUP_KEYS),
     outfitOn: !doNotCrop && state.outfit.id !== 'none',
     sharpenOn: !doNotCrop && state.enhance.on && state.enhance.amount > 0,
