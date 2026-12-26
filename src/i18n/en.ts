@@ -217,8 +217,6 @@ export const en = {
   heroLabel: 'Highlights',
   heroDot: (n: number) => `Show slide ${n}`,
   searchOpen: 'Search sizes',
-  tilePassport: 'Passport',
-  tilePassportSub: 'By country',
   quickCustom: 'Custom size',
   quickAll: 'All sizes',
   quickVisa: 'Visa',

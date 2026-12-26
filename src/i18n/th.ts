@@ -207,8 +207,6 @@ export const th: Strings = {
   heroLabel: 'ไฮไลต์',
   heroDot: (n: number) => `แสดงสไลด์ที่ ${n}`,
   searchOpen: 'ค้นหาขนาด',
-  tilePassport: 'พาสปอร์ต',
-  tilePassportSub: 'เลือกประเทศ',
   quickCustom: 'กำหนดเอง',
   quickAll: 'ทุก\u200bข\u2060นาด',
   quickVisa: 'วีซ่า',

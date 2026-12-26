@@ -31,7 +31,10 @@ export const pxLine = (p: Preset) => `${p.width_px}×${p.height_px}px`;
 export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang, resume }: Props) {
   const [cat, setCat] = useState('popular');
   const one = byId('th-1in')!;
-  const two = byId('th-2in')!;
+  const sideTiles = [
+    { inch: '1.5', preset: byId('th-1_5in')! },
+    { inch: '2', preset: byId('th-2in')! },
+  ];
   const list = CATS.find((c) => c.id === cat)!.list();
   const groups: Preset[][] = [];
   for (let i = 0; i < list.length; i += 3) groups.push(list.slice(i, i + 3));
@@ -97,14 +100,12 @@ export default function HomeScreen({ onPick, onOpenAll, onTips, onToggleLang, re
               </span>
             </button>
             <div className="flex min-w-max flex-[1_1_0px] flex-col gap-3">
-              <button className="flex min-h-20 flex-1 flex-col items-center justify-center rounded-[28px] frost p-3" onClick={() => onPick(two)}>
-                <span className="text-xl font-bold">{t.tileInch('2')}</span>
-                <span className="text-sm text-muted">{sizeLine(two)}</span>
-              </button>
-              <button className="flex min-h-20 flex-1 flex-col items-center justify-center rounded-[28px] frost p-3" onClick={() => onOpenAll('travel')}>
-                <span className="text-xl font-bold">{t.tilePassport}</span>
-                <span className="text-sm text-muted">{t.tilePassportSub}</span>
-              </button>
+              {sideTiles.map(({ inch, preset }) => (
+                <button key={preset.id} className="flex min-h-20 flex-1 flex-col items-center justify-center rounded-[28px] frost p-3" onClick={() => onPick(preset)}>
+                  <span className="text-xl font-bold">{t.tileInch(inch)}</span>
+                  <span className="text-sm text-muted">{sizeLine(preset)}</span>
+                </button>
+              ))}
             </div>
           </div>
 
