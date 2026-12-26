@@ -451,7 +451,7 @@ export const en = {
   postureShoulders: 'shoulders levelled',
   postureDone: (fixed: string[]) => `Corrected: ${fixed.join(', ')}.`,
   postureCheck: 'Compare with Original: AI redrew the head, so small details can differ.',
-  postureFailed: 'The face could not be straightened. Check your connection and try again; it may also need a newer device.',
+  postureFailed: 'The head could not be straightened. Check your connection and try again; it may also need a newer device.',
   postureStraight: 'The face and shoulders are already straight, so nothing was changed.',
   postureFaceStraight: 'The face is already straight.',
   postureUnseen: 'The shoulders can’t be seen clearly enough to level them automatically. You can use Level shoulders instead.',

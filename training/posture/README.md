@@ -9,7 +9,7 @@ detector (non-commercial) is not used; the app's own MediaPipe face mesh finds t
    its `pretrained_weights/` folder.
 2. `python3 export.py /path/to/LivePortrait out`. It prints the size and SHA-256 of each file, and how far the
    result is from the original on one of LivePortrait's example photos (0.56 of 255 on average).
-3. Upload the files to a new GitHub release, and put its address, version and hashes in `POSTURE` in
+3. Zip the files as `posture-model.zip`, upload it to a new GitHub release, and put its address, version and hashes in `POSTURE` in
    `scripts/fetch-models.mjs`.
 
 How the app uses it: `src/lib/headModel.ts` (framing and key points), `src/lib/headTurn.worker.ts` (runs the

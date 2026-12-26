@@ -248,12 +248,12 @@ else {
 }
 
 // Head model of the Posture button (optional feature, "not for official documents"): LivePortrait (MIT),
-// made ready for browsers with training/posture/export.py and published as release assets of this repository
-// (never committed). Each file is checked against its SHA-256. If one can't be fetched the build goes
-// on, and the app says the face can't be straightened. POSTURE_DIR=/path uses local files.
+// made ready for browsers with training/posture/export.py and published as a release asset of this repository
+// (never committed). Each file in it is checked against its SHA-256. If it can't be fetched the build goes
+// on, and the app says the face can't be straightened. POSTURE_ZIP=/path/posture-model.zip uses a local copy.
 const POSTURE = {
   version: 'v1',
-  url: 'https://github.com/PatchWas/id-photo-maker/releases/download/posture-model-v1/',
+  url: 'https://github.com/PatchWas/id-photo-maker/releases/download/posture-model-v1/posture-model.zip',
   // in the order they run
   files: {
     motion: '97923252e2cd0c02ae4987b4e412b1cafd41a06bbed23f8f29803e0ace1ab857',
@@ -274,16 +274,16 @@ else {
   try {
     await rm(pOut, { recursive: true, force: true });
     await mkdir(join(pOut, POSTURE.version), { recursive: true });
+    let zip;
+    if (process.env.POSTURE_ZIP) zip = await readFile(process.env.POSTURE_ZIP);
+    else {
+      const res = await fetch(POSTURE.url);
+      if (!res.ok) throw new Error(`download failed: ${res.status} ${POSTURE.url}`);
+      zip = Buffer.from(await res.arrayBuffer());
+    }
     const manifest = { dir: POSTURE.version, bytes: 0, files: {} };
     for (const [name, sha256] of Object.entries(POSTURE.files)) {
-      let buf;
-      if (process.env.POSTURE_DIR) buf = await readFile(join(process.env.POSTURE_DIR, `${name}.onnx`));
-      else {
-        const url = `${POSTURE.url}${name}.onnx`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`download failed: ${res.status} ${url}`);
-        buf = Buffer.from(await res.arrayBuffer());
-      }
+      const buf = unzipOne(zip, `${name}.onnx`);
       const hash = createHash('sha256').update(buf).digest('hex');
       if (hash !== sha256) throw new Error(`checksum mismatch for ${name} (${hash})`);
       manifest.bytes += buf.length;

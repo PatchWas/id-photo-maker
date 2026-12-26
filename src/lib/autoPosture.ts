@@ -1,6 +1,7 @@
 // "Posture" in one click. It measures how far the head and shoulders are off, has the head redrawn so it
 // faces the camera and sits straight on the shoulders, and turns the whole photo until all is level.
 // Nothing is bent, so the wall and the clothes keep their shape. Everything runs on this device.
+import { t } from '../i18n';
 import type { AppState } from '../state';
 import { detect } from './detect';
 import { refit } from './editing';
@@ -77,6 +78,7 @@ export async function correctPosture(s: AppState, signal: AbortSignal, progress:
         mask,
         face: f,
         quality: q,
+        note: now.note === t.faceCameraRetake ? null : now.note, // no need to retake it now
         touch: null, // brushed along the old outline of the head
         retouch: { ...now.retouch, shoulders: 0 },
         enhance: { ...now.enhance, score: measureFace(drawn, m) },
