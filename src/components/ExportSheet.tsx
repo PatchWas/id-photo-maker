@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import type { AppState } from '../state';
 import type { FrameStats } from '../lib/geometry';
@@ -9,7 +9,7 @@ import { drawSheet, layoutSheet, type Paper } from '../lib/sheet';
 import { jpegToPdf } from '../lib/pdf';
 import { runChecks, type Check, type Status } from '../lib/checks';
 import { checkAccess } from '../lib/exportGate';
-import { downloadsApi, inArtifact, saveFile } from '../lib/save';
+import { FOLDERS, canChooseFolder, downloadsApi, inArtifact, saveFile, saveFileAs, type Folder } from '../lib/save';
 import BottomSheet from './BottomSheet';
 import Notice from './Notice';
 import PhotoThumb from './PhotoThumb';
@@ -31,7 +31,13 @@ interface Props {
   onAnother: () => void;
 }
 
-/** Save sheet: format, pre-export checklist, compliance notice and the download button. */
+interface ReadyFile {
+  name: string;
+  bytes: Uint8Array;
+  mime: string;
+}
+
+/** Save sheet: format, pre-export checklist and compliance notice, then a last step with the folder to save to. */
 export default function ExportSheet({ open, onClose, mode, state, single, paper, copies, cutGuides, stats, bg, onAnother }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
@@ -43,6 +49,13 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState(false);
   const [canSave, setCanSave] = useState(true);
+  /** The finished file. Having one shows the last step: where to save it. */
+  const [file, setFile] = useState<ReadyFile | null>(null);
+  const [folder, setFolder] = useState<Folder>('desktop');
+  const choose = canChooseFolder();
+  const saveButton = useRef<HTMLButtonElement>(null);
+  /** Goes up when the sheet closes or the format changes, so a file still being made for the old choice is dropped. */
+  const run = useRef(0);
 
   useEffect(() => {
     if (inArtifact()) downloadsApi().then((d) => setCanSave(!!d));
@@ -50,7 +63,13 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
   useEffect(() => {
     setMsg(null);
     setSaved(false);
+    setFile(null);
+    run.current++;
   }, [open, mode, fmt]);
+  // The button that was pressed is gone in the last step, so keyboard focus moves to the new one.
+  useEffect(() => {
+    if (file) saveButton.current?.focus({ preventScroll: true });
+  }, [file]);
   // PDF is offered for print sheets only.
   useEffect(() => {
     if (mode === 'single' && fmt === 'pdf') setFmt(p.digital?.format === 'png' ? 'png' : 'jpeg');
@@ -102,9 +121,10 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
   const passed = checks.filter((c) => c.status === 'pass');
   const unresolved = review.filter((c) => !(c.status === 'manual' && confirmed[c.id]));
 
-  async function download() {
+  /** Makes the file before the last step, so the save window can open right on the click there. */
+  async function prepare() {
+    const id = run.current;
     setBusy(true);
-    setSaved(false);
     setMsg(null);
     try {
       const access = await checkAccess(mode);
@@ -127,14 +147,36 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
       const ext = fmt === 'png' ? 'png' : fmt === 'pdf' ? 'pdf' : 'jpg';
       const mime = fmt === 'png' ? 'image/png' : fmt === 'pdf' ? 'application/pdf' : 'image/jpeg';
       const name = mode === 'sheet' ? `${p.id}-sheet-${paper.id}.${ext}` : `${p.id}-${canvas.width}x${canvas.height}.${ext}`;
-      const res = await saveFile(name, bytes, mime);
-      setSaved(res === 'saved');
-      setMsg(res === 'saved' ? t.saved : res === 'declined' ? t.saveDeclined : t.saveUnavailable);
+      if (id === run.current) setFile({ name, bytes, mime });
+    } catch {
+      if (id === run.current) setMsg(t.errSave);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!file) return;
+    setBusy(true);
+    setSaved(false);
+    setMsg(null);
+    try {
+      const { result, name } = choose
+        ? await saveFileAs(file.name, file.bytes, file.mime, folder)
+        : { result: await saveFile(file.name, file.bytes, file.mime), name: undefined };
+      setSaved(result === 'saved');
+      setMsg(result === 'saved' ? (name ? t.savedAs(name) : inArtifact() ? t.saved : t.savedToDownloads) : result === 'declined' ? t.saveDeclined : t.saveUnavailable);
     } catch {
       setMsg(t.errSave);
     } finally {
       setBusy(false);
     }
+  }
+
+  function back() {
+    setFile(null);
+    setMsg(null);
+    setSaved(false);
   }
 
   const outW = mode === 'sheet' ? layout.sheetW : single.width;
@@ -144,12 +186,12 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={mode === 'sheet' ? t.saveSheet : t.saveDigital}
+      title={file ? t.whereTitle : mode === 'sheet' ? t.saveSheet : t.saveDigital}
       footer={
         <div className="flex flex-col gap-2">
           {msg && (
             <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-2">
-              <p className={`m-0 flex items-center gap-2 text-sm font-semibold ${saved ? 'text-ok' : ''}`} role="status">
+              <p className={`m-0 flex items-center gap-2 text-sm font-semibold wrap-anywhere ${saved ? 'text-ok' : ''}`} role="status">
                 {saved && <span aria-hidden="true">✓</span>}
                 {msg}
               </p>
@@ -160,54 +202,102 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
               )}
             </div>
           )}
-          <button className="btn-primary min-h-13 w-full rounded-full text-lg" disabled={busy || !canSave || (mode === 'sheet' && !layout.cells.length)} onClick={download}>
-            {busy ? t.downloading : `${t.download} ${FMT_LABEL[fmt]}`}
-          </button>
+          {file ? (
+            <div className="flex gap-2">
+              <button className="btn-ghost min-h-13 rounded-full px-5" disabled={busy} onClick={back}>
+                {t.whereBack}
+              </button>
+              <button ref={saveButton} className="btn-primary min-h-13 flex-1 rounded-full text-lg" disabled={busy} onClick={save}>
+                {choose ? t.saveTo(t.folders[folder]) : t.saveNow}
+              </button>
+            </div>
+          ) : (
+            <button className="btn-primary min-h-13 w-full rounded-full text-lg" disabled={busy || !canSave || (mode === 'sheet' && !layout.cells.length)} onClick={prepare}>
+              {busy ? t.downloading : t.whereToSave}
+            </button>
+          )}
         </div>
       }
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-4">
-          <PhotoThumb src={single} whole className="max-h-24 max-w-24 shadow-md ring-1 ring-line" />
-          <div className="flex flex-1 flex-col gap-0.5">
-            <p className="m-0 font-semibold leading-snug wrap-anywhere">{presetLabel(p)}</p>
-            <p className="m-0 text-sm text-muted">
-              {outW} × {outH} px · {p.dpi} DPI{mode === 'single' && kb != null ? ` · ${Math.round(kb)} KB` : ''}
-            </p>
-            {mode === 'sheet' && <p className="m-0 text-sm text-muted">{t.layoutCount(layout.cells.length, paper.label)}</p>}
+      {file ? (
+        <WhereToSave file={file} thumb={single} choose={choose} folder={folder} onFolder={setFolder} disabled={busy} />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <PhotoThumb src={single} whole className="max-h-24 max-w-24 shadow-md ring-1 ring-line" />
+            <div className="flex flex-1 flex-col gap-0.5">
+              <p className="m-0 font-semibold leading-snug wrap-anywhere">{presetLabel(p)}</p>
+              <p className="m-0 text-sm text-muted">
+                {outW} × {outH} px · {p.dpi} DPI{mode === 'single' && kb != null ? ` · ${Math.round(kb)} KB` : ''}
+              </p>
+              {mode === 'sheet' && <p className="m-0 text-sm text-muted">{t.layoutCount(layout.cells.length, paper.label)}</p>}
+            </div>
           </div>
-        </div>
-        <div className={`grid gap-2 ${mode === 'sheet' ? 'grid-cols-3' : 'grid-cols-2'}`} role="radiogroup" aria-label={t.format}>
-          {(mode === 'sheet' ? (['jpeg', 'png', 'pdf'] as const) : (['jpeg', 'png'] as const)).map((f) => (
-            <button key={f} role="radio" aria-checked={fmt === f} className="chip justify-center" onClick={() => setFmt(f)}>
-              {FMT_LABEL[f]}
-            </button>
-          ))}
-        </div>
-        {p.digital?.format === 'jpeg' && fmt === 'png' && <p className="m-0 text-sm text-warn">{t.wantsJpeg}</p>}
-        {fmt === 'pdf' && <p className="m-0 text-sm text-muted">{t.pdfHint}</p>}
-        {!canSave && <p className="m-0 text-sm text-muted">{t.saveUnavailable}</p>}
+          <div className={`grid gap-2 ${mode === 'sheet' ? 'grid-cols-3' : 'grid-cols-2'}`} role="radiogroup" aria-label={t.format}>
+            {(mode === 'sheet' ? (['jpeg', 'png', 'pdf'] as const) : (['jpeg', 'png'] as const)).map((f) => (
+              <button key={f} role="radio" aria-checked={fmt === f} className="chip justify-center" onClick={() => setFmt(f)}>
+                {FMT_LABEL[f]}
+              </button>
+            ))}
+          </div>
+          {p.digital?.format === 'jpeg' && fmt === 'png' && <p className="m-0 text-sm text-warn">{t.wantsJpeg}</p>}
+          {fmt === 'pdf' && <p className="m-0 text-sm text-muted">{t.pdfHint}</p>}
+          {!canSave && <p className="m-0 text-sm text-muted">{t.saveUnavailable}</p>}
 
-        <div className="flex flex-col gap-3 frost rounded-3xl p-4">
-          <h3 className="m-0 flex items-center gap-2 text-base font-semibold" role="status">
-            <StatusIcon s={unresolved.some((c) => c.status === 'fail') ? 'fail' : unresolved.length ? 'warn' : 'pass'} />
-            {unresolved.length ? t.checksToReview(unresolved.length) : t.checksClear}
-          </h3>
-          {review.length > 0 && <CheckList checks={review} confirmed={confirmed} onConfirm={(id, on) => setConfirmed({ ...confirmed, [id]: on })} />}
-          {passed.length > 0 && (
-            <details className="group border-t border-line pt-1">
-              <summary className="flex min-h-11 list-none items-center justify-between rounded-xl text-sm font-medium text-muted [&::-webkit-details-marker]:hidden">
-                {t.checksPassed(passed.length)}
-                <Icon.chevron className="size-4 rotate-90 transition-transform group-open:-rotate-90" />
-              </summary>
-              <CheckList checks={passed} confirmed={confirmed} />
-            </details>
-          )}
+          <div className="flex flex-col gap-3 frost rounded-3xl p-4">
+            <h3 className="m-0 flex items-center gap-2 text-base font-semibold" role="status">
+              <StatusIcon s={unresolved.some((c) => c.status === 'fail') ? 'fail' : unresolved.length ? 'warn' : 'pass'} />
+              {unresolved.length ? t.checksToReview(unresolved.length) : t.checksClear}
+            </h3>
+            {review.length > 0 && <CheckList checks={review} confirmed={confirmed} onConfirm={(id, on) => setConfirmed({ ...confirmed, [id]: on })} />}
+            {passed.length > 0 && (
+              <details className="group border-t border-line pt-1">
+                <summary className="flex min-h-11 list-none items-center justify-between rounded-xl text-sm font-medium text-muted [&::-webkit-details-marker]:hidden">
+                  {t.checksPassed(passed.length)}
+                  <Icon.chevron className="size-4 rotate-90 transition-transform group-open:-rotate-90" />
+                </summary>
+                <CheckList checks={passed} confirmed={confirmed} />
+              </details>
+            )}
+          </div>
+          <Notice>{t.disclaimer}</Notice>
+          <OfficialLink p={p} />
         </div>
-        <Notice>{t.disclaimer}</Notice>
-        <OfficialLink p={p} />
-      </div>
+      )}
     </BottomSheet>
+  );
+}
+
+/** Last step: the file and the folder it goes to. */
+function WhereToSave({ file, thumb, choose, folder, onFolder, disabled }: { file: ReadyFile; thumb: HTMLCanvasElement; choose: boolean; folder: Folder; onFolder: (f: Folder) => void; disabled: boolean }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-4">
+        <PhotoThumb src={thumb} whole className="max-h-24 max-w-24 shadow-md ring-1 ring-line" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="m-0 font-semibold leading-snug wrap-anywhere">{file.name}</p>
+          <p className="m-0 text-sm text-muted">{Math.max(1, Math.round(file.bytes.length / 1024))} KB</p>
+        </div>
+      </div>
+      {choose ? (
+        <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={disabled}>
+          <legend className="sr-only">{t.whereTitle}</legend>
+          {FOLDERS.map((f) => (
+            <label key={f} className="frost flex min-h-13 cursor-pointer items-center gap-3 rounded-2xl px-4 font-medium has-checked:ring-2 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
+              <Icon.folder className="size-6 shrink-0 text-tint-ink" />
+              <span className="flex-1">{t.folders[f]}</span>
+              <input type="radio" name="save-folder" className="size-5 accent-brand" checked={folder === f} onChange={() => onFolder(f)} />
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p className="frost m-0 flex min-h-13 items-center gap-3 rounded-2xl px-4 font-medium">
+          <Icon.folder className="size-6 shrink-0 text-tint-ink" />
+          {t.whereFixed}
+        </p>
+      )}
+      <p className="m-0 text-sm text-muted">{choose ? t.whereHint : t.whereFixedHint}</p>
+    </div>
   );
 }
 
