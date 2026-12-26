@@ -24,29 +24,35 @@ export interface Layout {
   cells: { x: number; y: number }[]; // top-left of each photo, px
   photoW: number;
   photoH: number;
+  /** White space between columns and between rows, mm (the page margin when there is only one). */
+  gapX: number;
+  gapY: number;
   /** Box of the full grid (every row and column, used or not), px. */
   grid: { x: number; y: number; w: number; h: number };
 }
 
-/** margin and gap in mm. Picks the orientation that fits the most copies. */
-export function layoutSheet(paper: Paper, photoWmm: number, photoHmm: number, dpi: number, copies: number | null, marginMm = paper.margin_mm, gapMm = 3): Layout {
+/** Least space between two photos, mm: enough to cut between them. */
+const MIN_GAP = 1;
+
+/**
+ * Fits as many photos as the space inside the margins holds, then spreads them so the outer
+ * photos sit exactly on the margins: leftover space goes between the photos, not into a wider
+ * white border. A single row or column is centred. Sizes in mm; portrait unless `landscape`.
+ */
+export function layoutSheet(paper: Paper, photoWmm: number, photoHmm: number, dpi: number, copies: number | null, landscape = false, marginMm = paper.margin_mm): Layout {
   const px = (mm: number) => Math.round((mm * dpi) / 25.4);
-  const fit = (pw: number, ph: number) => {
-    const cols = Math.max(0, Math.floor((pw - 2 * marginMm + gapMm) / (photoWmm + gapMm) + 1e-9));
-    const rows = Math.max(0, Math.floor((ph - 2 * marginMm + gapMm) / (photoHmm + gapMm) + 1e-9));
-    return { cols, rows };
-  };
-  const p = fit(paper.w_mm, paper.h_mm);
-  const l = fit(paper.h_mm, paper.w_mm);
-  const landscape = l.cols * l.rows > p.cols * p.rows;
-  const { cols, rows } = landscape ? l : p;
   const sw = landscape ? paper.h_mm : paper.w_mm;
   const sh = landscape ? paper.w_mm : paper.h_mm;
+  const fit = (room: number, size: number) => Math.max(0, Math.floor((room + MIN_GAP) / (size + MIN_GAP) + 1e-9));
+  const cols = fit(sw - 2 * marginMm, photoWmm);
+  const rows = fit(sh - 2 * marginMm, photoHmm);
+  const gapX = cols > 1 ? (sw - 2 * marginMm - cols * photoWmm) / (cols - 1) : marginMm;
+  const gapY = rows > 1 ? (sh - 2 * marginMm - rows * photoHmm) / (rows - 1) : marginMm;
   const max = cols * rows;
   const n = copies == null ? max : Math.min(max, Math.max(1, copies));
-  const gridW = cols * photoWmm + (cols - 1) * gapMm;
+  const gridW = cols * photoWmm + (cols - 1) * gapX;
   const usedRows = Math.ceil(n / Math.max(1, cols));
-  const gridH = rows * photoHmm + (rows - 1) * gapMm;
+  const gridH = rows * photoHmm + (rows - 1) * gapY;
   const x0 = (sw - gridW) / 2;
   const y0 = (sh - gridH) / 2;
   const cells = [];
@@ -54,20 +60,21 @@ export function layoutSheet(paper: Paper, photoWmm: number, photoHmm: number, dp
     const c = i % cols,
       r = Math.floor(i / cols);
     if (r >= usedRows) break;
-    cells.push({ x: px(x0 + c * (photoWmm + gapMm)), y: px(y0 + r * (photoHmm + gapMm)) });
+    cells.push({ x: px(x0 + c * (photoWmm + gapX)), y: px(y0 + r * (photoHmm + gapY)) });
   }
-  return { landscape, sheetW: px(sw), sheetH: px(sh), cols, rows, cells, photoW: px(photoWmm), photoH: px(photoHmm), grid: { x: px(x0), y: px(y0), w: px(gridW), h: px(gridH) } };
+  return { landscape, sheetW: px(sw), sheetH: px(sh), cols, rows, cells, photoW: px(photoWmm), photoH: px(photoHmm), gapX, gapY, grid: { x: px(x0), y: px(y0), w: px(gridW), h: px(gridH) } };
 }
 
 /** Draw a sheet with copies of `photo` and thin cut guides at each photo's corners. */
-export function drawSheet(ctx: CanvasRenderingContext2D, L: Layout, photo: CanvasImageSource, guides: boolean, dpi: number, gapMm = 3) {
+export function drawSheet(ctx: CanvasRenderingContext2D, L: Layout, photo: CanvasImageSource, guides: boolean, dpi: number) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, L.sheetW, L.sheetH);
   for (const c of L.cells) ctx.drawImage(photo, c.x, c.y, L.photoW, L.photoH);
   if (!guides) return;
   const mm = (v: number) => Math.round((v * dpi) / 25.4);
-  const off = Math.max(1, mm(0.5)); // space between photo and tick
-  const mark = Math.max(2, Math.min(mm(2.5), mm(gapMm / 2) - off)); // ticks stay inside half the gap
+  const gap = Math.min(L.gapX, L.gapY);
+  const off = Math.max(1, mm(Math.min(0.5, gap / 4))); // space between photo and tick
+  const mark = Math.max(2, Math.min(mm(2.5), mm(gap / 2) - off)); // ticks stay inside half the gap
   ctx.strokeStyle = '#9a9a9a';
   ctx.lineWidth = Math.max(1, Math.round(dpi / 300));
   ctx.beginPath();

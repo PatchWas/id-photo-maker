@@ -16,13 +16,19 @@ describe('layoutSheet', () => {
   it('fits 35x45 mm photos on A5 inside the 0.5 in margins', () => {
     const l = layoutSheet(a5, 35, 45, 300, null);
     expect(l.cells.length).toBe(l.cols * l.rows);
-    expect(l.cols * l.rows).toBe(9);
+    expect(l.cols * l.rows).toBe(12);
     for (const c of l.cells) {
       expect(c.x).toBeGreaterThanOrEqual(0);
       expect(c.y).toBeGreaterThanOrEqual(0);
       expect(c.x + l.photoW).toBeLessThanOrEqual(l.sheetW);
       expect(c.y + l.photoH).toBeLessThanOrEqual(l.sheetH);
     }
+  });
+  it('is portrait unless landscape is asked for', () => {
+    const p = layoutSheet(a4, 25.4, 32.5, 300, null);
+    expect([p.landscape, p.sheetW, p.sheetH, p.cells.length]).toEqual([false, 2480, 3508, 56]);
+    const l = layoutSheet(a4, 25.4, 32.5, 300, null, true);
+    expect([l.landscape, l.sheetW, l.sheetH, l.cells.length]).toEqual([true, 3508, 2480, 50]);
   });
   it('respects a copy count', () => {
     expect(layoutSheet(a4, 35, 45, 300, 4).cells.length).toBe(4);
@@ -48,6 +54,19 @@ describe('paper margins', () => {
       expect(c.x + l.photoW).toBeLessThanOrEqual(l.sheetW - margin + 1);
       expect(c.y + l.photoH).toBeLessThanOrEqual(l.sheetH - margin + 1);
     }
+  });
+  it.each([
+    ['A5', false],
+    ['A5', true],
+    ['A4', false],
+    ['A4', true],
+  ])('puts the outer 1-inch photos on the margins: %s, landscape %s', (label, landscape) => {
+    const l = layoutSheet(PAPERS.find((p) => p.label === label)!, 25.4, 32.5, 300, null, landscape);
+    const xs = l.cells.map((c) => c.x);
+    const ys = l.cells.map((c) => c.y);
+    const borders = [Math.min(...xs), Math.min(...ys), l.sheetW - Math.max(...xs) - l.photoW, l.sheetH - Math.max(...ys) - l.photoH];
+    for (const b of borders) expect(Math.abs(b - 150)).toBeLessThanOrEqual(1);
+    expect(Math.min(l.gapX, l.gapY)).toBeGreaterThanOrEqual(1);
   });
   it('still fits a photo that fills the space inside the margins exactly', () => {
     expect(layoutSheet(a5, 122.6, 184.6, 300, null).cells.length).toBe(1);

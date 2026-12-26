@@ -112,6 +112,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   const [saveOpen, setSaveOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [paperId, setPaperId] = useState('a4');
+  const [landscape, setLandscape] = useState(false);
   const [copies, setCopies] = useState<number | null>(null);
   const [cutGuides, setCutGuides] = useState(true);
   const [printBusy, setPrintBusy] = useState(false);
@@ -195,8 +196,8 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   }, [needSingle, doNotCrop, photo, spec.W, spec.H, cut, state.framing, bg, state.retouch, state.face, skinMap, state.markers, state.outfit, outfitLayer, state.enhance, light]);
 
   // Print the sheet straight from the browser at the preset's DPI and the paper's real size.
-  const sheetLayout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies), [paper, p, copies]);
-  useEffect(() => setPrintMsg(null), [view, paperId, copies]);
+  const sheetLayout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies, landscape), [paper, p, copies, landscape]);
+  useEffect(() => setPrintMsg(null), [view, paperId, landscape, copies]);
   async function doPrint() {
     if (!single) return;
     setPrintBusy(true);
@@ -336,7 +337,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
                 )}
               </PhotoWithRulers>
             ) : (
-              <SheetPreview single={single} paper={paper} p={p} copies={copies} cutGuides={cutGuides} box={box.w > 600 ? besideUndo : box} />
+              <SheetPreview single={single} paper={paper} landscape={landscape} p={p} copies={copies} cutGuides={cutGuides} box={box.w > 600 ? besideUndo : box} />
             )}
           </div>
         </div>
@@ -373,7 +374,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
             )}
           </div>
         ) : (
-          <LayoutOptions paperId={paperId} setPaperId={setPaperId} copies={copies} setCopies={setCopies} cutGuides={cutGuides} setCutGuides={setCutGuides} p={p} />
+          <LayoutOptions paperId={paperId} setPaperId={setPaperId} landscape={landscape} setLandscape={setLandscape} copies={copies} setCopies={setCopies} cutGuides={cutGuides} setCutGuides={setCutGuides} p={p} />
         )}
       </div>
 
@@ -450,7 +451,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           <OfficialLink p={p} />
         </div>
       </BottomSheet>
-      <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} onAnother={onAnother} />
+      <ExportSheet open={saveOpen} onClose={() => setSaveOpen(false)} mode={view === 'layout' ? 'sheet' : 'single'} state={state} single={single} paper={paper} landscape={landscape} copies={copies} cutGuides={cutGuides} stats={stats} bg={bg} onAnother={onAnother} />
       {previewOpen && (
         <ResultPreview
           single={single}
@@ -541,10 +542,10 @@ function PhotoWithRulers({ box, spec, p, children }: { box: { w: number; h: numb
   );
 }
 
-function SheetPreview({ single, paper, p, copies, cutGuides, box }: { single: HTMLCanvasElement | null; paper: (typeof PAPERS)[number]; p: Preset; copies: number | null; cutGuides: boolean; box: { w: number; h: number } }) {
+function SheetPreview({ single, paper, landscape, p, copies, cutGuides, box }: { single: HTMLCanvasElement | null; paper: (typeof PAPERS)[number]; landscape: boolean; p: Preset; copies: number | null; cutGuides: boolean; box: { w: number; h: number } }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const PREVIEW_DPI = 110;
-  const layout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, PREVIEW_DPI, copies), [paper, p, copies]);
+  const layout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, PREVIEW_DPI, copies, landscape), [paper, p, copies, landscape]);
   useEffect(() => {
     const c = ref.current;
     if (!c || !single) return;
@@ -567,37 +568,52 @@ function SheetPreview({ single, paper, p, copies, cutGuides, box }: { single: HT
   );
 }
 
-function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void; copies: number | null; setCopies: (n: number | null) => void; cutGuides: boolean; setCutGuides: (b: boolean) => void; p: Preset }) {
+function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void; landscape: boolean; setLandscape: (b: boolean) => void; copies: number | null; setCopies: (n: number | null) => void; cutGuides: boolean; setCutGuides: (b: boolean) => void; p: Preset }) {
   const paper = PAPERS.find((x) => x.id === props.paperId)!;
   const max = useMemo(() => {
-    const l = layoutSheet(paper, props.p.width_mm, props.p.height_mm, 100, null);
+    const l = layoutSheet(paper, props.p.width_mm, props.p.height_mm, 100, null, props.landscape);
     return l.cols * l.rows;
-  }, [paper, props.p]);
-  const n = props.copies ?? max;
+  }, [paper, props.p, props.landscape]);
+  // A count picked for a roomier page is capped to what this one holds.
+  const n = Math.min(props.copies ?? max, max);
   const setN = (v: number) => props.setCopies(Math.max(1, Math.min(max, v)) === max ? null : Math.max(1, Math.min(max, v)));
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2 pt-2 min-[420px]:gap-x-3 text-sm">
-      <div className="seg" role="radiogroup" aria-label={t.paper}>
-        <GlassThumb index={PAPERS.findIndex((x) => x.id === props.paperId)} />
-        {PAPERS.map((x) => (
-          <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-2 min-[420px]:px-3 ${props.paperId === x.id ? 'font-semibold text-tint-ink' : 'text-muted hover:text-ink'}`} onClick={() => props.setPaperId(x.id)}>
-            {x.label}
+      {/* Two fixed groups, so the rotate button stays put when its label changes. */}
+      <div className="flex items-center gap-2 min-[420px]:gap-3">
+        <div className="seg" role="radiogroup" aria-label={t.paper}>
+          <GlassThumb index={PAPERS.findIndex((x) => x.id === props.paperId)} />
+          {PAPERS.map((x) => (
+            <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-2 min-[420px]:px-3 ${props.paperId === x.id ? 'font-semibold text-tint-ink' : 'text-muted hover:text-ink'}`} onClick={() => props.setPaperId(x.id)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="frost inline-flex min-h-9 items-center gap-1.5 rounded-full px-3"
+          onClick={() => props.setLandscape(!props.landscape)}
+          aria-label={props.landscape ? t.rotateToPortrait : t.rotateToLandscape}
+          title={props.landscape ? t.rotateToPortrait : t.rotateToLandscape}
+        >
+          <Icon.rotatePage className="size-4" />
+          {props.landscape ? t.landscape : t.portrait}
+        </button>
+      </div>
+      <div className="flex items-center gap-2 min-[420px]:gap-3">
+        <div className="flex items-center gap-1" role="group" aria-label={t.copies}>
+          <button className="frost size-9 rounded-full text-lg" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
+            −
           </button>
-        ))}
+          <CopiesInput n={n} max={max} onCommit={setN} />
+          <button className="frost size-9 rounded-full text-lg" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
+            +
+          </button>
+        </div>
+        <label className="flex min-h-9 items-center gap-2">
+          <input type="checkbox" className="size-4" checked={props.cutGuides} onChange={(e) => props.setCutGuides(e.target.checked)} />
+          {t.cutGuides}
+        </label>
       </div>
-      <div className="flex items-center gap-1" role="group" aria-label={t.copies}>
-        <button className="frost size-9 rounded-full text-lg" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label={`${t.copies} −1`}>
-          −
-        </button>
-        <CopiesInput n={n} max={max} onCommit={setN} />
-        <button className="frost size-9 rounded-full text-lg" disabled={n >= max} onClick={() => setN(n + 1)} aria-label={`${t.copies} +1`}>
-          +
-        </button>
-      </div>
-      <label className="flex min-h-9 items-center gap-2">
-        <input type="checkbox" className="size-4" checked={props.cutGuides} onChange={(e) => props.setCutGuides(e.target.checked)} />
-        {t.cutGuides}
-      </label>
       {!max && <p className="m-0 w-full text-center text-accent">{t.sheetNoFit}</p>}
     </div>
   );
