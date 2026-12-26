@@ -581,7 +581,7 @@ function LayoutOptions(props: { paperId: string; setPaperId: (s: string) => void
         <GlassThumb index={PAPERS.findIndex((x) => x.id === props.paperId)} />
         {PAPERS.map((x) => (
           <button key={x.id} role="radio" aria-checked={props.paperId === x.id} className={`min-h-9 rounded-full px-2 min-[420px]:px-3 ${props.paperId === x.id ? 'font-semibold text-tint-ink' : 'text-muted hover:text-ink'}`} onClick={() => props.setPaperId(x.id)}>
-            {x.id === 'a4' ? 'A4' : '4×6"'}
+            {x.label}
           </button>
         ))}
       </div>

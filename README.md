@@ -2,7 +2,7 @@
 
 Browser-only ID photo maker: pick a preset, add a portrait, line the head up with
 crown / eye / chin guides, optionally replace the background colour, and export a
-single photo or a 4×6 in / A4 print sheet. **No photo ever leaves the device.**
+single photo or an A5 / A4 print sheet. **No photo ever leaves the device.**
 
 Stack: React 19 + TypeScript + Vite 8 + Tailwind CSS 4. Face landmarks, head pose, expression
 scores and person segmentation: MediaPipe Tasks Vision (`@mediapipe/tasks-vision` 1.2.3), on device,
@@ -86,7 +86,7 @@ refuse edited photos. Setup: [cloud/enhance-space/README.md](cloud/enhance-space
 | Processing | "Printing" popup with a % counter driven by the real stages (load, face tools, detection) | `components/ProcessingDialog.tsx`, `lib/upload.ts`, `lib/detect.ts` |
 | Slow edits | The same popup with a magic wand animation and Cancel, while an outfit, AI enhance or studio light is made; the counter is paced by the usual time | `components/EditProgress.tsx`, `lib/editJob.ts` |
 | Editor | Spec bar, photo with size rulers, drag / pinch / wheel / arrow keys to position, guides, hold "Original" to compare. Tabs: Size, Background, Retouch (a row of icon tools: face shape, posture, whitening, auto beauty, smart light, makeup, sharpen; **off by default**), Outfit (AI outfits from an on-device model; optional). "Edit area" refines the cut-out edge | `screens/EditorScreen.tsx`, `lib/geometry.ts`, `lib/mask.ts`, `lib/render.ts`, `lib/outfit.ts`, `lib/aiOutfit.ts`, `lib/studioLight.ts` |
-| Layout | Top toggle switches to the A4 / 4×6 print sheet preview with copies and cut guides | `lib/sheet.ts` |
+| Layout | Top toggle switches to the A5 / A4 print sheet (A4 by default) preview with copies and cut guides | `lib/sheet.ts` |
 | Save | True pixel size (mm × dpi / 25.4), DPI in PNG pHYs / JPEG JFIF, JPEG quality stepped down to meet `max_file_kb`; pre-export checklist | `components/ExportSheet.tsx`, `lib/dpi.ts`, `lib/checks.ts` |
 
 **Blurry photos.** After upload the app measures how soft the face is at the size it will be printed (`lib/enhance.ts`, a no-reference blur score). If it looks blurry, a gentle sharpening (unsharp mask on brightness, with a noise gate and a halo limit) switches on by itself, a note says so, and the Retouch tab has the switch and strength slider. It is classic image processing, not AI, so it never invents facial detail. Very blurry photos also get a "please retake" note and a checklist warning. On presets that refuse edited photos it stays off and only suggests a retake. The blur limits in `BLUR` are our own tuned values.
@@ -121,5 +121,3 @@ i18n: Thai is the default language (`src/i18n/th.ts`), English in `src/i18n/en.t
 - The crown from the mask is the top of the **hair**. UK measures to the crown of the head, not hair.
   Users with high hair should drag the crown marker down. Consider a hair-aware model later.
 - Unverified preset values: see the TODO list in `docs/PRESETS.md`.
-- 2×2 in photos fit only 2 per 4×6 sheet with the 0.5 in margin and 3 mm gap (Word's Narrow margin, also used on A4). Decide whether to offer a
-  zero-margin layout (6 per sheet) for printers that support borderless.

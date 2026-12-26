@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { PAPERS, layoutSheet, marginGuides } from '../src/lib/sheet';
 
-const p4x6 = PAPERS.find((p) => p.id === '4x6')!;
+const a5 = PAPERS.find((p) => p.id === 'a5')!;
 const a4 = PAPERS.find((p) => p.id === 'a4')!;
 
 describe('layoutSheet', () => {
-  it('fits 2x2 in photos on 4x6 in', () => {
-    const l = layoutSheet(p4x6, 50.8, 50.8, 300, null);
-    expect(l.cols * l.rows).toBe(2); // 4" short side only fits one column with margins
-    expect(l.sheetW * l.sheetH).toBe(1200 * 1800);
+  it('offers A5 and A4', () => {
+    expect(PAPERS.map((p) => p.label)).toEqual(['A5', 'A4']);
   });
-  it('fits 35x45 mm photos on 4x6 in inside the 0.5 in margins', () => {
-    const l = layoutSheet(p4x6, 35, 45, 300, null);
+  it('fits 2x2 in photos on A5', () => {
+    const l = layoutSheet(a5, 50.8, 50.8, 300, null);
+    expect(l.cols * l.rows).toBe(6);
+    expect(l.sheetW * l.sheetH).toBe(1748 * 2480);
+  });
+  it('fits 35x45 mm photos on A5 inside the 0.5 in margins', () => {
+    const l = layoutSheet(a5, 35, 45, 300, null);
     expect(l.cells.length).toBe(l.cols * l.rows);
-    expect(l.cols * l.rows).toBe(4);
+    expect(l.cols * l.rows).toBe(9);
     for (const c of l.cells) {
       expect(c.x).toBeGreaterThanOrEqual(0);
       expect(c.y).toBeGreaterThanOrEqual(0);
@@ -46,8 +49,8 @@ describe('paper margins', () => {
       expect(c.y + l.photoH).toBeLessThanOrEqual(l.sheetH - margin + 1);
     }
   });
-  it('still fits a 3x4 in photo on 4x6 in when it fills the space exactly', () => {
-    expect(layoutSheet(p4x6, 76.2, 101.6, 300, null).cells.length).toBe(1);
+  it('still fits a photo that fills the space inside the margins exactly', () => {
+    expect(layoutSheet(a5, 122.6, 184.6, 300, null).cells.length).toBe(1);
   });
 });
 

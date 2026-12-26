@@ -1,4 +1,4 @@
-// Print layout sheets: tile copies of the photo on 4×6 in or A4 paper with
+// Print layout sheets: tile copies of the photo on A5 or A4 paper with
 // white margins and cut guides. Layout math is pure and unit-tested.
 
 export interface Paper {
@@ -11,7 +11,7 @@ export interface Paper {
 }
 
 export const PAPERS: Paper[] = [
-  { id: '4x6', label: '4 × 6 in (10 × 15 cm)', w_mm: 101.6, h_mm: 152.4, margin_mm: 12.7 },
+  { id: 'a5', label: 'A5', w_mm: 148, h_mm: 210, margin_mm: 12.7 },
   { id: 'a4', label: 'A4', w_mm: 210, h_mm: 297, margin_mm: 12.7 },
 ];
 

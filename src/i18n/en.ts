@@ -212,7 +212,7 @@ export const en = {
   heroSlides: [
     { kicker: 'ID photos', title: 'Every size, ready to print', sub: '1 inch, 2 inch, passport and visa sizes' },
     { kicker: 'Private', title: 'Your photo stays on this device', sub: 'Nothing is uploaded. All processing runs in your browser.' },
-    { kicker: 'Print', title: 'A4 and 4×6 print sheets', sub: 'Copies tiled with cut guides, ready for any photo printer' },
+    { kicker: 'Print', title: 'A4 and A5 print sheets', sub: 'Copies tiled with cut guides, ready to print' },
   ],
   heroLabel: 'Highlights',
   heroDot: (n: number) => `Show slide ${n}`,
