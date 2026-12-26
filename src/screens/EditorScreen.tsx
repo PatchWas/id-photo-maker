@@ -417,7 +417,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
-                  className="btn-ghost min-h-13 flex-[1_0_auto] gap-2 rounded-full px-6 text-lg"
+                  className="btn-primary min-h-13 flex-[999_1_9rem] gap-2 rounded-full text-lg"
                   aria-label={t.printSheetLabel}
                   disabled={printBusy || !single || !sheetLayout.cells.length}
                   onClick={doPrint}
@@ -425,8 +425,8 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
                   <Icon.printer />
                   {printBusy ? t.printing : t.printSheet}
                 </button>
-                <button className="btn-primary min-h-13 flex-[999_1_9rem] rounded-full text-lg" onClick={() => setSaveOpen(true)}>
-                  {t.saveSheet}
+                <button className="btn-ghost min-h-13 flex-[1_0_auto] rounded-full px-6 text-lg" aria-label={t.saveSheet} onClick={() => setSaveOpen(true)}>
+                  {t.saveNow}
                 </button>
               </div>
             </>
