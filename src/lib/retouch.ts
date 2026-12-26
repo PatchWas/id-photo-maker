@@ -621,7 +621,7 @@ export function stillEdges(d: Uint8ClampedArray, W: number, H: number, face: Fac
 }
 
 /** Bilinear sample at pixel-centre coordinates, into `out`. */
-function sample(src: Uint8ClampedArray, sw: number, sh: number, x: number, y: number, out: Float32Array) {
+export function sample(src: Uint8ClampedArray, sw: number, sh: number, x: number, y: number, out: Float32Array) {
   const fx = Math.min(sw - 1, Math.max(0, x)),
     fy = Math.min(sh - 1, Math.max(0, y));
   const x0 = Math.floor(fx),

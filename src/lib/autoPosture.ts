@@ -1,17 +1,17 @@
-// "Posture" in one click. It measures how far the head and shoulders are off, has the head redrawn so it
-// faces the camera and sits straight on the shoulders, and turns the whole photo until all is level.
-// Nothing is bent, so the wall and the clothes keep their shape. Everything runs on this device.
+// "Posture" in one click. It levels the head by turning the whole photo and evens out the shoulders. Only a
+// face that looks to one side, or a body too tilted to even out, needs the head redrawn by the AI model
+// (a large download). The wall behind the person is never bent. Everything runs on this device.
 import { t } from '../i18n';
 import type { AppState } from '../state';
 import { detect } from './detect';
 import { refit } from './editing';
 import { measureFace } from './enhance';
-import { turn as turnPhoto } from './geometry';
+import { turn as turnPhoto, type Pt } from './geometry';
 import { gaze } from './headModel';
 import { redrawHead } from './headTurn';
 import { offWall } from './outfitModel';
 import { parse } from './parsing';
-import { posturePlan, shoulderTilt } from './posture';
+import { ALIKE, evenShoulders, posturePlan, shoulderShape, shoulderTilt } from './posture';
 import { newCanvas } from './render';
 import { plainWallMask } from './upload';
 
@@ -48,49 +48,61 @@ export async function correctPosture(s: AppState, signal: AbortSignal, progress:
   const plan = posturePlan(yaw, tilt, markers.roll);
   if (signal.aborted) return null;
   const found = { head: Math.abs(framing.rot - markers.roll) > LEVEL, shouldersUnseen: tilt == null, tooFar: plan.tooFar };
-  if (!plan.face && !plan.tip) return { ...found, patch: level, face: false, shoulders: false, failed: false };
-
-  const drawn = await redrawHead(src, pts, { face: plan.face, tip: plan.tip, gaze: gaze(pts) }, signal, progress);
+  const shape = map && shoulderShape(map, pts, src.width, src.height, markers.roll, yaw ?? 0);
+  const redraw = plan.face || (plan.tip !== 0 && (!shape || shape.tooMuch));
+  const drawn = redraw ? await redrawHead(src, pts, { face: plan.face, tip: plan.tip, gaze: gaze(pts) }, signal, progress) : null;
   if (drawn) await keepWall(drawn, src);
-  const det = drawn && (await detect(drawn));
   if (signal.aborted) return null;
-  if (!drawn || !det?.markers || !det.face)
-    // without the model the shoulders can still be levelled, by bending the photo below the neck
-    return {
-      ...found,
-      patch: (now) => ({ ...level(now), retouch: { ...now.retouch, shoulders: Math.round(-plan.tip * 2) / 2 || 0 } }),
-      face: false,
-      shoulders: plan.tip !== 0,
-      failed: true,
-    };
+  let det = drawn && (await detect(drawn));
+  const head = drawn && det?.markers && det.face ? { src: drawn, face: det.face, roll: det.markers.roll, yaw: det.quality?.pose?.yaw ?? 0 } : null;
+  const redrawn = !!head;
+  const even = await balance(head ?? { src, face, roll: markers.roll, yaw: yaw ?? 0 });
+  const done = even ?? head?.src;
+  if (even) det = await detect(even);
+  if (signal.aborted) return null;
+  const failed = redraw && !redrawn;
+  if (!done || !det?.markers || !det.face) return { ...found, patch: level, face: false, shoulders: false, failed };
   const { markers: m, face: f, quality: q } = det;
-  const mask = s.mask?.method === 'edge' || !det.mask ? plainWallMask(drawn, s.bg.tolerance) : det.mask;
+  const mask = s.mask?.method === 'edge' || !det.mask ? plainWallMask(done, s.bg.tolerance) : det.mask;
   return {
     ...found,
     patch: (now) => {
       if (now.photo?.src !== src) return {};
       const next: AppState = {
         ...now,
-        posed: { before: beforeOf(now) },
-        photo: { ...photo, src: drawn },
+        posed: { before: now.posed?.before ?? beforeOf(now), head: redrawn },
+        photo: { ...photo, src: done },
         markers: m,
         markerSource: 'auto',
         mask,
         face: f,
         quality: q,
-        note: now.note === t.faceCameraRetake ? null : now.note, // no need to retake it now
-        touch: null, // brushed along the old outline of the head
+        note: redrawn && now.note === t.faceCameraRetake ? null : now.note, // no need to retake it now
+        touch: null, // brushed along the old outline
         retouch: { ...now.retouch, shoulders: 0 },
-        enhance: { ...now.enhance, score: measureFace(drawn, m) },
+        enhance: { ...now.enhance, score: measureFace(done, m) },
         aiEnhance: { on: false, result: null, base: null },
       };
       const framed = { ...next, ...refit(next) };
       return { ...framed, ...level(framed) };
     },
-    face: plan.face,
-    shoulders: plan.tip !== 0,
-    failed: false,
+    face: redrawn && plan.face,
+    shoulders: (redrawn && plan.tip !== 0) || !!even,
+    failed,
   };
+}
+
+/** A copy of the photo with both shoulders alike, or null when they already are or can't be seen. */
+export async function balance({ src, face, roll, yaw }: { src: HTMLCanvasElement; face: Pt[]; roll: number; yaw: number }): Promise<HTMLCanvasElement | null> {
+  const map = await parse(src);
+  const { width: W, height: H } = src;
+  const shape = map && shoulderShape(map, face.map((p) => ({ x: p.x * W, y: p.y * H })), W, H, roll, yaw);
+  if (!shape || shape.uneven < ALIKE) return null;
+  const [out, ctx] = newCanvas(W, H);
+  ctx.drawImage(src, 0, 0);
+  const px = ctx.getImageData(0, 0, W, H);
+  ctx.putImageData(new ImageData(evenShoulders(px.data, W, H, shape), W, H), 0, 0);
+  return out;
 }
 
 /** Side of the pictures the person is looked for in. */

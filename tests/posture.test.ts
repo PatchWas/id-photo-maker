@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../src/lib/geometry';
-import { MAX_SHOULDERS, postureMove, posturePlan, shoulderTilt, type Room } from '../src/lib/posture';
+import { ALIKE, evenShoulders, shoulderShape, MAX_SHOULDERS, postureMove, posturePlan, shoulderTilt, type Room } from '../src/lib/posture';
 
 const W = 400,
   H = 500;
@@ -96,4 +96,40 @@ describe('posturePlan', () => {
     expect(posturePlan(0, 6, (6 * Math.PI) / 180).tip).toBeCloseTo(0); // the whole person leans: turning the photo is enough
     expect(posturePlan(0, 40, 0).tip).toBe(15);
   });
+});
+
+describe('evening out the shoulders', () => {
+  /** A dark body on a light wall with a dark stripe, drawn from the same map. */
+  const photo = (m: ReturnType<typeof body>) => {
+    const px = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) px.set(m.background[i] ? (i % W === 40 ? [90, 90, 90, 255] : [230, 230, 230, 255]) : [30, 30, 30, 255], i * 4);
+    return px;
+  };
+  /** Row of the shoulder in column x. */
+  const top = (px: Uint8ClampedArray, x: number) => {
+    let y = H - 1;
+    while (y > 0 && px[(y * W + x) * 4] < 60) y--;
+    return y;
+  };
+  const m = body(7);
+  const shape = shoulderShape(m, pts, W, H, 0)!;
+  const src = photo(m);
+  const out = evenShoulders(src, W, H, shape);
+
+  it('brings both sides to the same height', () => {
+    for (const u of [70, 100, 130]) {
+      expect(Math.abs(top(src, 200 + u) - top(src, 200 - u))).toBeGreaterThan(14);
+      expect(Math.abs(top(out, 200 + u) - top(out, 200 - u))).toBeLessThan(4);
+    }
+  });
+  it('leaves the head and the wall where they are', () => {
+    for (let y = 0; y < 260; y++) for (let x = 0; x < W; x += 3) expect(out[(y * W + x) * 4]).toBe(src[(y * W + x) * 4]);
+    for (let y = 260; y < top(out, 42) - 12; y++) expect(out[(y * W + 40) * 4]).toBe(90);
+  });
+  it('finds nothing to do when they are alike', () => expect(shoulderShape(body(0), pts, W, H, 0)!.uneven).toBeLessThan(ALIKE));
+  it('says when the difference is too big', () => {
+    expect(shape.tooMuch).toBe(false);
+    expect(shoulderShape(body(20), pts, W, H, 0)!.tooMuch).toBe(true);
+  });
+  it('leaves a person seen from the side alone', () => expect(shoulderShape(m, pts, W, H, 0, 40)).toBeNull());
 });

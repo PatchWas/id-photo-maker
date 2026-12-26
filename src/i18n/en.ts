@@ -445,7 +445,7 @@ export const en = {
   postureCorrect: 'Correct posture',
   postureWorking: 'Straightening your head and shoulders…',
   postureLoading: (mb: number, total: number) => `Downloading the posture model, first time only (${mb} of ${total} MB). Press Cancel to keep the photo as it is.`,
-  postureIntro: 'Turns the face and eyes to the camera and levels the head and shoulders in one tap. An AI model redraws the head on this device; your photo is not uploaded. The first time, it downloads about 131 MB.',
+  postureIntro: 'Turns the face and eyes to the camera and levels the head and shoulders in one tap. If the face looks to one side, an AI model redraws the head on this device (about 131 MB to download, the first time only). Your photo is not uploaded.',
   postureHead: 'head levelled',
   postureFace: 'face turned to the camera',
   postureShoulders: 'shoulders levelled',

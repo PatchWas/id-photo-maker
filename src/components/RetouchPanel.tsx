@@ -245,11 +245,11 @@ function StraightenBlock({ state, posture }: { state: AppState; posture: Posture
   const done = undone ? null : result;
   const fixed = done ? [done.head && t.postureHead, done.face && t.postureFace, done.shoulders && t.postureShoulders].filter((x) => x !== false) : [];
   const says = done
-    ? [fixed.length ? t.postureDone(fixed) : !done.failed && (done.shouldersUnseen ? t.postureFaceStraight : t.postureStraight), done.shouldersUnseen && t.postureUnseen, state.posed && t.postureCheck]
+    ? [fixed.length ? t.postureDone(fixed) : !done.failed && (done.shouldersUnseen ? t.postureFaceStraight : t.postureStraight), done.shouldersUnseen && t.postureUnseen, state.posed?.head && t.postureCheck]
     : [!busy && !state.posed && t.postureIntro];
   return (
     <div className="flex flex-col gap-2">
-      {!state.posed && (
+      {(!state.posed || done?.failed) && (
         <button className="min-h-11 rounded-full frost px-4 text-sm font-semibold text-tint-ink disabled:opacity-60" disabled={busy} onClick={posture.start}>
           {busy ? t.postureWorking : t.postureCorrect}
         </button>

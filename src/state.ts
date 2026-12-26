@@ -48,10 +48,12 @@ export interface AiEnhanceState {
   base: { src: HTMLCanvasElement; score: number | null; sharpen: boolean } | null;
 }
 
-/** Posture was corrected: `photo.src` is a copy with the head redrawn. */
+/** Posture was corrected: `photo.src` is a copy with the head redrawn, the shoulders evened out, or both. */
 export interface PosedState {
   /** What to go back to. */
   before: Pick<AppState, 'photo' | 'markers' | 'markerSource' | 'mask' | 'face' | 'quality' | 'framing' | 'touch' | 'enhance' | 'aiEnhance'>;
+  /** AI redrew the head. */
+  head: boolean;
 }
 
 export interface AppState {
