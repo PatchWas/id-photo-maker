@@ -7,6 +7,10 @@ import type { Patch } from '../App';
 import type { AppState } from '../state';
 import { turn } from '../lib/geometry';
 import { BEAUTY_KEYS, BEAUTY_LEVELS, LIGHT_KEYS, LIP_COLORS, MAKEUP_KEYS, beautyLevel, initialRetouch, type BeautyLevel, type Retouch, type RetouchKey } from '../lib/retouch';
+import { MAX_SHOULDERS } from '../lib/posture';
+import { savesData } from '../lib/device';
+import { unpose } from '../lib/editing';
+import type { PostureRun } from '../lib/usePosture';
 import { BLUR } from '../lib/enhance';
 import { studioLightAvailable } from '../lib/studioLight';
 import type { StudioLightRun } from '../lib/useStudioLight';
@@ -22,17 +26,17 @@ type Tool = 'shape' | 'posture' | 'whiten' | 'beauty' | 'light' | 'makeup' | 'sh
 const TOOLS: Tool[] = ['shape', 'posture', 'whiten', 'beauty', 'light', 'makeup', 'sharpen'];
 
 /** One option of a tool: a slider, or something of its own. */
-type OptionId = RetouchKey | 'tilt' | 'auto' | 'studio';
+type OptionId = RetouchKey | 'tilt' | 'auto' | 'studio' | 'straighten';
 const OPTIONS: Record<Exclude<Tool, 'sharpen'>, OptionId[]> = {
   shape: ['slim', 'jaw', 'eyes', 'nose'],
-  posture: ['tilt', 'shoulders'],
+  posture: ['straighten', 'tilt', 'shoulders'],
   whiten: ['whiten', 'tone'],
   beauty: ['auto', ...BEAUTY_KEYS],
   light: ['studio', ...LIGHT_KEYS],
   makeup: [...MAKEUP_KEYS],
 };
 /** Sliders that go both ways from the middle. */
-const TWO_WAY: OptionId[] = ['shoulders', 'tone', 'brightness', 'contrast'];
+const TWO_WAY: OptionId[] = ['tone', 'brightness', 'contrast'];
 const NEEDS_NO_FACE: OptionId[] = ['tilt', 'studio', 'brightness', 'contrast'];
 const LEVELS = Object.keys(BEAUTY_LEVELS) as BeautyLevel[];
 
@@ -49,17 +53,21 @@ const setTilt = (deg: number) => (s: AppState): Partial<AppState> => (s.framing 
 function optionOn(s: AppState, id: OptionId): boolean {
   if (id === 'tilt') return tiltOf(s) !== 0;
   if (id === 'studio') return s.light.on;
+  if (id === 'straighten') return !!s.posed;
   if (id === 'auto') return false; // its sliders have their own dots
   return s.retouch[id] !== 0;
 }
 const toolOn = (s: AppState, tool: Tool) => (tool === 'sharpen' ? s.enhance.on || s.aiEnhance.on : OPTIONS[tool].some((o) => optionOn(s, o)));
 
 /** Put one tool back to "nothing changed". */
-const resetTool = (tool: Exclude<Tool, 'sharpen'>) => (s: AppState): Partial<AppState> => {
+const resetTool = (tool: Exclude<Tool, 'sharpen'>) => (state: AppState): Partial<AppState> => {
+  const back = tool === 'posture' ? unpose(state) : {};
+  const s = { ...state, ...back };
   const retouch: Retouch = { ...s.retouch };
-  for (const o of OPTIONS[tool]) if (o !== 'tilt' && o !== 'studio' && o !== 'auto') retouch[o] = 0;
+  for (const o of OPTIONS[tool]) if (o !== 'tilt' && o !== 'studio' && o !== 'auto' && o !== 'straighten') retouch[o] = 0;
   if (tool === 'makeup') retouch.lipColor = initialRetouch.lipColor;
   return {
+    ...back,
     retouch,
     ...(tool === 'posture' ? setTilt(0)(s) : {}),
     ...(tool === 'light' ? { light: { ...s.light, on: false } } : {}),
@@ -72,9 +80,10 @@ interface Props {
   editsNo: boolean;
   light: StudioLightRun;
   aiEnhance: AiEnhanceRun;
+  posture: PostureRun;
 }
 
-export default function RetouchPanel({ state, set, editsNo, light, aiEnhance }: Props) {
+export default function RetouchPanel({ state, set, editsNo, light, aiEnhance, posture }: Props) {
   const [tool, setTool] = useState<Tool | null>(null);
   const [picked, setPicked] = useState<Partial<Record<Tool, OptionId>>>({});
   // Keyboard and screen reader users: focus goes into the tool, and back to its icon on closing.
@@ -87,6 +96,17 @@ export default function RetouchPanel({ state, set, editsNo, light, aiEnhance }: 
     last.current = tool;
   }, [tool]);
 
+  /**
+   * Tapping Posture corrects it straight away, unless it is corrected already, this document refuses
+   * edits, or the browser saves data (the correction may download its model).
+   */
+  const open = (id: Tool) => {
+    setTool(id);
+    if (id !== 'posture' || editsNo || !state.face) return;
+    setPicked((p) => ({ ...p, posture: 'straighten' }));
+    if (!state.posed && !state.retouch.shoulders && !savesData()) posture.start();
+  };
+
   if (!tool)
     return (
       <div className="flex flex-col gap-2">
@@ -96,7 +116,7 @@ export default function RetouchPanel({ state, set, editsNo, light, aiEnhance }: 
             const on = toolOn(state, id);
             const G = GLYPHS[id];
             return (
-              <button key={id} data-tool={id} className="flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-center hover:bg-tint wide:w-auto" onClick={() => setTool(id)}>
+              <button key={id} data-tool={id} className="flex w-[76px] shrink-0 flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-center hover:bg-tint wide:w-auto" onClick={() => open(id)}>
                 <span className={`relative ${on ? 'text-tint-ink' : ''}`}>
                   <G />
                   {on && <span className="absolute -right-1.5 -top-0.5 size-2 rounded-full bg-brand" />}
@@ -120,7 +140,10 @@ export default function RetouchPanel({ state, set, editsNo, light, aiEnhance }: 
         </button>
         <h3 className="m-0 flex-1 text-base font-semibold">{t.retouchTools[tool]}</h3>
         {tool !== 'sharpen' && toolOn(state, tool) && (
-          <button className="min-h-10 rounded-full px-3 text-sm font-semibold text-tint-ink hover:bg-tint" onClick={() => set(resetTool(tool))}>
+          <button className="min-h-10 rounded-full px-3 text-sm font-semibold text-tint-ink hover:bg-tint" onClick={() => {
+              if (tool === 'posture') posture.clear();
+              set(resetTool(tool));
+            }}>
             {t.reset}
           </button>
         )}
@@ -152,7 +175,7 @@ export default function RetouchPanel({ state, set, editsNo, light, aiEnhance }: 
               </button>
             ))}
           </ScrollRow>
-          <OptionBody id={option!} state={state} set={set} light={light} />
+          <OptionBody id={option!} state={state} set={set} light={light} posture={posture} />
           {editsNo ? <Notice tone="danger">{t.bgEditWarning}</Notice> : <OptionalTag />}
         </>
       )}
@@ -160,10 +183,11 @@ export default function RetouchPanel({ state, set, editsNo, light, aiEnhance }: 
   );
 }
 
-function OptionBody({ id, state, set, light }: { id: OptionId; state: AppState; set: (p: Patch) => void; light: StudioLightRun }) {
+function OptionBody({ id, state, set, light, posture }: { id: OptionId; state: AppState; set: (p: Patch) => void; light: StudioLightRun; posture: PostureRun }) {
   const r = state.retouch;
   const setR = (patch: Partial<Retouch>) => set((s) => ({ retouch: { ...s.retouch, ...patch } }));
   if (!state.face && !NEEDS_NO_FACE.includes(id)) return <p className="m-0 text-sm text-warn">{t.retouchNoFace}</p>;
+  if (id === 'straighten') return <StraightenBlock state={state} posture={posture} />;
   if (id === 'studio') return <StudioLightBlock state={state} set={set} run={light} />;
   if (id === 'tilt') return <Slider id="rt-tilt" label={t.retouchOptions.tilt} min={-MAX_TILT} max={MAX_TILT} step={0.5} unit="°" value={tiltOf(state)} onChange={(v) => set(setTilt(v))} />;
   if (id === 'auto') {
@@ -184,6 +208,7 @@ function OptionBody({ id, state, set, light }: { id: OptionId; state: AppState; 
       </div>
     );
   }
+  if (id === 'shoulders') return <Slider id="rt-shoulders" label={t.retouchOptions.shoulders} min={-MAX_SHOULDERS} max={MAX_SHOULDERS} step={0.5} unit="°" value={r.shoulders} onChange={(v) => setR({ shoulders: v })} help={t.shouldersHelp} />;
   const twoWay = TWO_WAY.includes(id);
   return (
     <>
@@ -204,8 +229,37 @@ function OptionBody({ id, state, set, light }: { id: OptionId; state: AppState; 
           ))}
         </div>
       )}
-      <Slider id={`rt-${id}`} label={t.retouchOptions[id]} min={twoWay ? -50 : 0} max={twoWay ? 50 : 100} step={1} value={r[id]} onChange={(v) => setR({ [id]: v })} help={id === 'shoulders' ? t.shouldersHelp : undefined} />
+      <Slider id={`rt-${id}`} label={t.retouchOptions[id]} min={twoWay ? -50 : 0} max={twoWay ? 50 : 100} step={1} value={r[id]} onChange={(v) => setR({ [id]: v })} />
     </>
+  );
+}
+
+/* ---------- posture in one click ---------- */
+
+function StraightenBlock({ state, posture }: { state: AppState; posture: PostureRun }) {
+  const { run } = posture;
+  const busy = run.status === 'working' || run.status === 'loading';
+  const result = run.status === 'done' ? run.result : null;
+  // after an undo, what was corrected no longer holds
+  const undone = !!result && (result.face || result.shoulders) && !state.posed && !state.retouch.shoulders;
+  const done = undone ? null : result;
+  const fixed = done ? [done.head && t.postureHead, done.face && t.postureFace, done.shoulders && t.postureShoulders].filter((x) => x !== false) : [];
+  const says = done
+    ? [fixed.length ? t.postureDone(fixed) : !done.failed && (done.shouldersUnseen ? t.postureFaceStraight : t.postureStraight), done.shouldersUnseen && t.postureUnseen, state.posed && t.postureCheck]
+    : [!busy && !state.posed && t.postureIntro];
+  return (
+    <div className="flex flex-col gap-2">
+      {!state.posed && (
+        <button className="min-h-11 rounded-full frost px-4 text-sm font-semibold text-tint-ink disabled:opacity-60" disabled={busy} onClick={posture.start}>
+          {busy ? t.postureWorking : t.postureCorrect}
+        </button>
+      )}
+      <p className="m-0 text-sm text-muted" role="status">
+        {says.filter(Boolean).join(' ')}
+      </p>
+      {done?.failed && <p className="m-0 text-sm text-warn">{t.postureFailed}</p>}
+      {done?.tooFar && !done.failed && <p className="m-0 text-sm text-warn">{t.postureTooFar}</p>}
+    </div>
   );
 }
 

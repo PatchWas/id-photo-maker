@@ -48,6 +48,12 @@ export interface AiEnhanceState {
   base: { src: HTMLCanvasElement; score: number | null; sharpen: boolean } | null;
 }
 
+/** Posture was corrected: `photo.src` is a copy with the head redrawn. */
+export interface PosedState {
+  /** What to go back to. */
+  before: Pick<AppState, 'photo' | 'markers' | 'markerSource' | 'mask' | 'face' | 'quality' | 'framing' | 'touch' | 'enhance' | 'aiEnhance'>;
+}
+
 export interface AppState {
   preset: Preset | null;
   photo: Photo | null;
@@ -64,6 +70,8 @@ export interface AppState {
   enhance: EnhanceState;
   /** AI enhance (optional, cloud, not for official documents). */
   aiEnhance: AiEnhanceState;
+  /** Posture correction (optional, not for official documents). null = the head is the photo's own. */
+  posed: PosedState | null;
   outfit: OutfitState;
   /** Studio light (optional, not for official documents): evens out the light on the person. */
   light: LightState;
@@ -89,6 +97,7 @@ export const initialState: AppState = {
   retouch: initialRetouch,
   enhance: { on: false, amount: 0, score: null },
   aiEnhance: initialAiEnhance,
+  posed: null,
   outfit: initialOutfit,
   light: { on: false, strength: 60 },
   ai: 'idle',

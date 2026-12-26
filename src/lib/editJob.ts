@@ -3,8 +3,9 @@ import type { AiOutfitRun } from './useAiOutfit';
 import type { AiEnhanceRun } from './useAiEnhance';
 import type { StudioLightRun } from './useStudioLight';
 import type { FineMaskRun } from './useFineMask';
+import type { PostureStatus } from './usePosture';
 
-export type EditKind = 'enhance' | 'outfit' | 'outfitCloud' | 'background' | 'light';
+export type EditKind = 'enhance' | 'outfit' | 'outfitCloud' | 'background' | 'light' | 'posture';
 
 export interface EditJob {
   kind: EditKind;
@@ -19,16 +20,19 @@ export interface EditRuns {
   background: FineMaskRun;
   light: StudioLightRun;
   enhance: AiEnhanceRun['status'];
+  posture: PostureStatus;
 }
 
 /** About how long each edit takes, in seconds. Only paces the counter. */
-export const EDIT_SECONDS: Record<EditKind, number> = { enhance: 45, outfit: 8, outfitCloud: 10, background: 5, light: 4 };
+export const EDIT_SECONDS: Record<EditKind, number> = { enhance: 45, outfit: 8, outfitCloud: 10, background: 5, light: 4, posture: 20 };
 
-/** The edit to show, or null. AI enhance comes first: the others run again on its result. */
-export function editJob({ outfit, outfitBy, background, light, enhance }: EditRuns): EditJob | null {
-  const busy = (r: AiOutfitRun | FineMaskRun | StudioLightRun) => r.status === 'loading' || r.status === 'working';
-  const download = (r: AiOutfitRun | FineMaskRun | StudioLightRun) => (r.status === 'loading' ? { loaded: r.loaded, total: r.total } : null);
+/** The edit to show, or null. AI enhance and posture come first: the others run again on their result. */
+export function editJob({ outfit, outfitBy, background, light, enhance, posture }: EditRuns): EditJob | null {
+  type Run = AiOutfitRun | FineMaskRun | StudioLightRun | PostureStatus;
+  const busy = (r: Run) => r.status === 'loading' || r.status === 'working';
+  const download = (r: Run) => (r.status === 'loading' ? { loaded: r.loaded, total: r.total } : null);
   if (enhance === 'working') return { kind: 'enhance', download: null };
+  if (busy(posture)) return { kind: 'posture', download: download(posture) };
   if (outfitBy && busy(outfit)) return { kind: outfitBy === 'cloud' ? 'outfitCloud' : 'outfit', download: download(outfit) };
   if (busy(background)) return { kind: 'background', download: download(background) };
   if (busy(light)) return { kind: 'light', download: download(light) };

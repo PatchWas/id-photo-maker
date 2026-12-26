@@ -2,7 +2,7 @@
 // photo; canvases, masks and brush layers are kept by reference (they are never changed in place).
 import type { AppState } from '../state';
 
-const KEYS = ['preset', 'photo', 'markers', 'markerSource', 'mask', 'framing', 'bg', 'touch', 'retouch', 'enhance', 'aiEnhance', 'outfit', 'light'] as const;
+const KEYS = ['preset', 'photo', 'markers', 'markerSource', 'mask', 'framing', 'bg', 'touch', 'retouch', 'enhance', 'aiEnhance', 'posed', 'face', 'quality', 'outfit', 'light'] as const;
 export type Snapshot = Pick<AppState, (typeof KEYS)[number]>;
 
 export interface History {

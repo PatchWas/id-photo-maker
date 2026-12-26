@@ -1,7 +1,8 @@
-import { toOutput, type Framing, type Markers, type Pt } from './geometry';
+import { toOutput, toSource, type Framing, type Markers, type Pt } from './geometry';
 import { padJpeg, setJpegDpi, setPngDpi } from './dpi';
 import { MEASURE_HEAD_PX, sharpen } from './enhance';
-import { MAKEUP_KEYS, SKIN_KEYS, anyOn, retouchColour, shapeShift, stillEdges, warp, type Retouch } from './retouch';
+import { postureMove, type Room } from './posture';
+import { MAKEUP_KEYS, SHAPE_KEYS, SKIN_KEYS, MESH_POINTS, anyOn, retouchColour, shapeShift, stillEdges, warp, type Retouch } from './retouch';
 
 export interface RenderInput {
   src: HTMLCanvasElement; // working copy of the photo
@@ -27,8 +28,10 @@ export interface RenderInput {
 
 /** Draw the ID photo at W×H output pixels. */
 export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number, r: RenderInput, original = false) {
-  const shape = original ? null : faceShape(r, W, H);
-  if (!shape) {
+  const face = !original && r.face && r.face.length >= MESH_POINTS;
+  const shaped = face && anyOn(r.retouch, SHAPE_KEYS);
+  const posed = face && r.retouch.shoulders !== 0;
+  if (!shaped && !posed) {
     paint(ctx, W, H, r, original);
     if (!original) brightnessContrast(ctx, W, H, r.retouch);
     return;
@@ -36,24 +39,45 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, W: number, H: number,
   // Moving pixels softens them, so small photos are painted at twice the size first.
   // Larger ones have pixels to spare, and twice their size would make the sliders lag.
   const k = W * H <= 300_000 ? 2 : 1;
-  const [big, bctx] = newCanvas(W * k, H * k);
+  const w = W * k,
+    h = H * k;
   const { framing: f } = r;
   const scaled = { ...r, framing: { ...f, s: f.s * k } };
+  // Levelling the shoulders brings in a little of the photo from outside the frame.
+  const pad = posed ? Math.ceil(Math.max(w, h) * 0.15) : 0;
+  const [big, bctx] = newCanvas(w + 2 * pad, h + 2 * pad);
   paint(bctx, big.width, big.height, scaled, false);
-  const px = bctx.getImageData(0, 0, big.width, big.height).data;
-  const pts = outputFace(scaled, big.width, big.height)!;
-  const slims = r.retouch.slim || r.retouch.jaw;
-  const still = slims ? stillEdges(px, big.width, big.height, { pts, skin: skinAt(scaled, big.width, big.height) }, r.retouch) : null;
-  const moved = warp(px, big.width, big.height, W, H, faceShape(scaled, big.width, big.height)!, still);
-  ctx.putImageData(new ImageData(moved, W, H), 0, 0);
+  let px: Uint8ClampedArray = bctx.getImageData(0, 0, big.width, big.height).data;
+  const pts = outputFace(scaled, w, h)!;
+  if (posed) {
+    const move = postureMove(pts, r.retouch.shoulders, roomAround(scaled, w, h)) ?? (() => [0, 0] as [number, number]);
+    // straight to the final size, unless the face shape still has to change
+    px = warp(px, big.width, big.height, shaped ? w : W, shaped ? h : H, move, null, pad);
+  }
+  if (shaped) {
+    const slims = r.retouch.slim || r.retouch.jaw;
+    const still = slims ? stillEdges(px, w, h, { pts, skin: skinAt(scaled, w, h) }, r.retouch) : null;
+    const shift = shapeShift(pts, r.retouch) ?? (() => [0, 0] as [number, number]);
+    px = warp(px, w, h, W, H, shift, still);
+  }
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(px), W, H), 0, 0);
   brightnessContrast(ctx, W, H, r.retouch);
 }
 
-const outputFace = (r: RenderInput, W: number, H: number) => r.face?.map((p) => toOutput(r.framing, W, H, { x: p.x * r.src.width, y: p.y * r.src.height })) ?? null;
+/** The face mesh in output pixels. */
+const outputFace = (r: RenderInput, W: number, H: number): Pt[] | null =>
+  r.face?.map((p) => toOutput(r.framing, W, H, { x: p.x * r.src.width, y: p.y * r.src.height })) ?? null;
 
-function faceShape(r: RenderInput, W: number, H: number) {
-  const pts = outputFace(r, W, H);
-  return pts && shapeShift(pts, r.retouch);
+/** How far the photo reaches beyond a point of the output, in output pixels. */
+function roomAround(r: RenderInput, W: number, H: number): Room {
+  const { framing: f, src } = r;
+  const cos = Math.cos(f.rot) / f.s;
+  const at = (x: number, y: number) => toSource(f, W, H, { x, y });
+  return {
+    down: (x, y) => (src.height - 1.5 - at(x, y).y) / cos,
+    left: (x, y) => (at(x, y).x - 1.5) / cos,
+    right: (x, y) => (src.width - 1.5 - at(x, y).x) / cos,
+  };
 }
 
 /** From here on, draw in source pixels. */
