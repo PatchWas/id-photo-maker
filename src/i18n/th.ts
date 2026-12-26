@@ -42,7 +42,8 @@ export const th: Strings = {
   fileRange: 'ขนาดไฟล์',
 
   uploadTitle: 'เพิ่มรูปถ่าย',
-  dropHint: 'หรือลากรูปมาวางที่นี่ก็ได้',
+  dropHint: 'ลากรูปมาวางที่นี่ หรือ',
+  dropNow: 'ปล่อยรูปเพื่อใช้รูปนี้',
   reusePhoto: 'ใช้รูปเดิมอีกครั้ง',
   uploadChoose: 'เลือกรูป',
   takePhoto: 'ถ่ายรูป',

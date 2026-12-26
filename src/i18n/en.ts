@@ -43,7 +43,8 @@ export const en = {
 
   // Step 2
   uploadTitle: 'Add a portrait',
-  dropHint: 'You can also drop a photo here',
+  dropHint: 'Drag and drop a photo here, or',
+  dropNow: 'Drop your photo to use it',
   reusePhoto: 'Use the same photo again',
   uploadChoose: 'Choose a photo',
   takePhoto: 'Take photo',

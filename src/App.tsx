@@ -11,6 +11,7 @@ import { showEnhanced } from './lib/aiEnhance';
 import { useAiEnhance } from './lib/useAiEnhance';
 import { useStudioLight } from './lib/useStudioLight';
 import { initialRetouch } from './lib/retouch';
+import { useFileDrop } from './lib/useFileDrop';
 import { useHistory } from './lib/useHistory';
 import { preloadTools } from './lib/detect';
 import { preloadMatting } from './lib/birefnet';
@@ -258,25 +259,8 @@ export default function App() {
     });
   }
 
-  // Dropping a photo on the page works while the photo popup is open. Anywhere else the drop is
-  // ignored: by default the browser would leave the site to show the file, and the edits would be lost.
-  const dropFile = useRef<(f: File | undefined) => void>(() => {});
-  dropFile.current = (f) => sheet === 'upload' && !camera && onFile(f);
-  useEffect(() => {
-    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
-    const over = (e: DragEvent) => hasFiles(e) && e.preventDefault();
-    const drop = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      dropFile.current(e.dataTransfer?.files[0]);
-    };
-    addEventListener('dragover', over);
-    addEventListener('drop', drop);
-    return () => {
-      removeEventListener('dragover', over);
-      removeEventListener('drop', drop);
-    };
-  }, []);
+  // A photo can be dropped anywhere on the page while the photo popup is open.
+  const dropping = useFileDrop(sheet === 'upload' && !camera && progress == null, onFile);
 
   const canEdit = preset && photo && spec && state.framing;
   const editorReady = screen.name === 'editor' && canEdit;
@@ -339,17 +323,27 @@ export default function App() {
                   <Icon.chevron className="size-5 shrink-0 text-muted" />
                 </button>
               )}
-              <div className="flex flex-wrap gap-x-3 gap-y-2">
-                <button className="btn-ghost min-h-13 flex-[1_0_7rem] min-w-max gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base text-tint-ink" onClick={() => setCamera(true)}>
-                  <Icon.camera className="size-5 shrink-0" />
-                  {t.takePhoto}
-                </button>
-                <button className="btn-primary min-h-13 flex-[1_0_7rem] min-w-max gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base" onClick={() => fileRef.current?.click()}>
-                  <Icon.image className="size-5 shrink-0" />
-                  {t.importPhoto}
-                </button>
+              {/* The drop area: outlined where there is a mouse, and on any device while a file is held over the page */}
+              <div
+                className={`flex flex-col gap-2 rounded-[28px] border-2 border-dashed transition-colors [@media(hover:hover)_and_(pointer:fine)]:p-3 ${
+                  dropping ? 'border-brand bg-tint-hover' : 'border-transparent [@media(hover:hover)_and_(pointer:fine)]:border-muted/50'
+                }`}
+              >
+                <p className={`m-0 items-center justify-center gap-2 py-1 text-center text-sm font-semibold ${dropping ? 'flex text-tint-ink' : 'hidden text-ink [@media(hover:hover)_and_(pointer:fine)]:flex'}`}>
+                  <Icon.image className="size-5 shrink-0 text-tint-ink" />
+                  {dropping ? t.dropNow : t.dropHint}
+                </p>
+                <div className="flex flex-wrap gap-x-3 gap-y-2">
+                  <button className="btn-ghost min-h-13 flex-[1_0_7rem] min-w-max gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base text-tint-ink" onClick={() => setCamera(true)}>
+                    <Icon.camera className="size-5 shrink-0" />
+                    {t.takePhoto}
+                  </button>
+                  <button className="btn-primary min-h-13 flex-[1_0_7rem] min-w-max gap-1.5 whitespace-nowrap rounded-full px-2 text-sm min-[390px]:text-base" onClick={() => fileRef.current?.click()}>
+                    <Icon.image className="size-5 shrink-0" />
+                    {t.importPhoto}
+                  </button>
+                </div>
               </div>
-              <p className="m-0 hidden text-center text-xs text-muted [@media(hover:hover)_and_(pointer:fine)]:block">{t.dropHint}</p>
             </div>
           ) : (
             <button className="btn-ghost min-h-12 w-full rounded-full" onClick={() => setSheet('none')}>
