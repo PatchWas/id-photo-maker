@@ -10,15 +10,12 @@ import { apply, fitClothes, GROW, invert, jawMask, modelFrame } from './outfitMo
 import { bodyMaps, drawClamped, IDENTITY } from './aiOutfit';
 import { parse, parseWithHair } from './parsing';
 import { newCanvas } from './render';
+import { CLOUD_OUTFIT_URL as URL_ } from '../config/cloud';
 
-const URL_ = (import.meta.env.VITE_CLOUD_OUTFIT_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
 const SITEKEY = (import.meta.env.VITE_TURNSTILE_SITEKEY as string | undefined) ?? '';
 /** Biggest side of the picture sent (Workers AI takes inputs under 512×512). */
 const SEND_SIDE = 496;
 const PAUSE_KEY = 'idp.cloudOutfitPausedUntil';
-
-/** True when this site was built with a cloud outfit service. */
-export const cloudOutfitConfigured = () => URL_ !== '';
 
 /** True while the service's free daily allowance is used up (until 00:00 UTC). */
 export function cloudPaused(): boolean {

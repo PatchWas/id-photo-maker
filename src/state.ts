@@ -1,7 +1,7 @@
 import type { Preset } from './lib/presets';
 import type { Framing, Markers, Pt } from './lib/geometry';
 import type { Mask } from './lib/mask';
-import { initialRetouch, type Retouch } from './lib/retouch';
+import { initialRetouch, type Retouch } from './lib/retouchSettings';
 import type { FaceQuality } from './lib/faceQuality';
 import type { Enhanced } from './lib/aiEnhance';
 import { initialOutfit, type OutfitState } from './lib/outfit';

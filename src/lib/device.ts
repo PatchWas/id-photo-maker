@@ -13,3 +13,26 @@ export function tooLittleMemory(): boolean {
   const mobile = ios || nav.userAgentData?.mobile === true || /Android|Mobi/i.test(ua);
   return mobile || (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 8);
 }
+
+/** A computer or phone with few processor cores or little memory. Heavy visual effects and early model setup are left out there. */
+export function weakDevice(): boolean {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return nav.hardwareConcurrency <= 4 || (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4);
+}
+
+interface Connection {
+  saveData?: boolean;
+  effectiveType?: string;
+  /** Mbit/s, measured by the browser on recent downloads (it reports at most 10) */
+  downlink?: number;
+}
+const connection = () => (navigator as Navigator & { connection?: Connection }).connection;
+
+/** The browser's data saver is on. */
+export const savesData = () => connection()?.saveData === true;
+
+/** Under about 5 Mbit/s, where the models take minutes to download. False in browsers that don't tell (Safari, Firefox). */
+export function slowConnection(c: Connection | undefined = connection()): boolean {
+  if (!c) return false;
+  return (c.effectiveType !== undefined && c.effectiveType !== '4g') || (typeof c.downlink === 'number' && c.downlink < 5);
+}

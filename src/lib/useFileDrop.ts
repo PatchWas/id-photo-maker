@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isImageFile } from './upload';
+import { isImageFile } from './imageFile';
 
 /** The file to use from a drop: the first picture, or the first file so the caller can say it isn't one. */
 export function pickDropped(files: ArrayLike<File> | undefined): File | undefined {

@@ -40,8 +40,8 @@ The editor's background panel says which method ran.
 - **GitHub Pages** (set up): `.github/workflows/deploy-pages.yml` tests, runs `fetch-models`, builds and publishes `dist/` on every push to `main`. One-time setup: repo Settings → Pages → Source: **GitHub Actions**. Live at https://patchwas.github.io/id-photo-maker/
 - **Vercel**: import the repo. `vercel.json` runs `fetch-models` then `build`, output `dist/`.
 - **Netlify**: `netlify.toml` does the same.
-- The site serves the models and WASM itself, so no third-party request is made at runtime
-  (apart from Google Fonts in `index.html`; self-host the fonts if you want zero third parties).
+- The site serves the models, WASM and fonts itself, so no third-party request is made at runtime
+  (apart from the optional cloud features below).
 
 `npm run build:artifact` makes the variant hosted as a Claude artifact (`dist-artifact/`):
 it loads MediaPipe from jsDelivr and the models from Google's bucket, and falls back to
@@ -62,6 +62,12 @@ on a free Hugging Face ZeroGPU Space (`cloud/enhance-space/`). It also sends a p
 device: it shows only when the site is built with the `VITE_CLOUD_ENHANCE_URL` repository
 variable, is off by default, asks before the first upload, and is not offered for sizes that
 refuse edited photos. Setup: [cloud/enhance-space/README.md](cloud/enhance-space/README.md).
+
+## Loading speed
+
+- The home page is its own small download. The editor, camera and image tools (`src/editor.ts`) load right after it, once the page is idle. Code that only the editor needs should not be imported by `App.tsx` or `HomeScreen.tsx`, or it moves back into the first download; `npm run build` lists the sizes.
+- The on-device models start downloading when the site opens. On a slow connection (3G, or under about 5 Mbit/s) or a weak computer (4 processor cores or fewer, or 4 GB of memory or less) they wait until a size is picked. The limits are in `src/lib/device.ts`.
+- Weak computers also get plain frosted glass instead of the bent-edge effect (`src/lib/liquidGlass.ts`).
 
 ## Light and dark theme
 

@@ -172,6 +172,7 @@ export const th: Strings = {
   customLabel: (w, h) => `กำหนดเอง ${w} × ${h} มม.`,
   errNotImage: 'โปรดเลือกไฟล์รูปภาพ (JPG, PNG หรือ WebP)',
   errOpen: 'เปิดรูปนี้ไม่ได้ ลองใช้ไฟล์ JPG หรือ PNG',
+  errLoad: 'โหลดบางส่วนของแอปไม่สำเร็จ โปรดตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้',
   errSave: 'บันทึกไม่สำเร็จ โปรดลองอีกครั้ง',
   faceCentre: 'กลางใบหน้า',
   positionLabel: 'ตำแหน่ง',

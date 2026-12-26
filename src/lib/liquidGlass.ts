@@ -1,7 +1,7 @@
 // Edge refraction for glass controls: what is behind the glass bends near its rim, like a thick lens.
 // It is an SVG displacement filter used as a backdrop-filter, which only Chromium browsers draw on a
-// backdrop. Everywhere else (Safari, Firefox) and on phones, `.glass` in index.css keeps its frosted blur.
-import { tooLittleMemory } from './device';
+// backdrop. Everywhere else (Safari, Firefox), on phones and on weak computers, `.glass` in index.css keeps its frosted blur.
+import { tooLittleMemory, weakDevice } from './device';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** Strongest shift at the very edge, in CSS px. */
@@ -12,7 +12,7 @@ let supported: boolean | undefined;
 
 function canRefract() {
   // userAgentData exists only in Chromium. CSS.supports() can't tell: other browsers accept the syntax and draw nothing.
-  return (supported ??= 'userAgentData' in navigator && !tooLittleMemory() && !matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)').matches);
+  return (supported ??= 'userAgentData' in navigator && !tooLittleMemory() && !weakDevice() && !matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)').matches);
 }
 
 /**

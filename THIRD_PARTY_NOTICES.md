@@ -19,6 +19,7 @@ own script or from the URL its project publishes.
 | MediaPipe Multi-class Selfie Segmenter (`selfie_multiclass_256x256.tflite`, version 1) | Finding hair and background so AI outfits keep hair on top | n/a | Apache-2.0 (Google model card "MediaPipe Multiclass Segmentation", read 19 Dec 2026) | https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf |
 | MediaPipe Selfie Segmenter (`selfie_segmenter.tflite`) | Background removal fallback when WebGPU or BiRefNet is unavailable | n/a | Apache-2.0 (Google model card) | https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square |
 | React, React DOM | UI | MIT | n/a | https://github.com/facebook/react |
+| Inter and Noto Sans Thai (fonts, from `@fontsource-variable/inter` and `@fontsource-variable/noto-sans-thai` 6.0.0) | Text | n/a | SIL Open Font License 1.1 (package licenses, read 26 Dec 2026; text in `public/font-licenses.txt`) | https://github.com/rsms/inter, https://github.com/notofonts/thai |
 
 Build-only tools (not shipped as code): Vite (MIT), Tailwind CSS (MIT), TypeScript (Apache-2.0), Vitest (MIT).
 

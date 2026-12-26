@@ -12,10 +12,6 @@ import { matte } from './birefnet';
 
 const MAX_SIDE = 1600;
 
-export function isImageFile(file: File) {
-  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
-}
-
 export async function loadImage(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
   try {

@@ -8,8 +8,7 @@ import Notice from '../components/Notice';
 import PhotoThumb from '../components/PhotoThumb';
 import { lens } from '../lib/liquidGlass';
 import ThemeToggle from '../components/ThemeToggle';
-import { cloudOutfitConfigured } from '../lib/cloudOutfit';
-import { aiEnhanceConfigured } from '../lib/aiEnhance';
+import { aiEnhanceConfigured, cloudOutfitConfigured } from '../config/cloud';
 
 export type { AllFilter };
 

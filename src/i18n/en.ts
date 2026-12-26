@@ -181,6 +181,7 @@ export const en = {
   customLabel: (w: string, h: string) => `Custom ${w} × ${h} mm`,
   errNotImage: 'Please choose an image file (JPG, PNG or WebP).',
   errOpen: 'This image could not be opened. Try a JPG or PNG.',
+  errLoad: 'Part of the app could not load. Check your internet connection, then refresh the page.',
   errSave: 'Something went wrong while saving. Please try again.',
   faceCentre: 'Face centre',
   positionLabel: 'Position',

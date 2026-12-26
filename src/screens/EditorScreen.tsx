@@ -12,7 +12,8 @@ import { PAPERS, drawSheet, layoutSheet } from '../lib/sheet';
 import { printSheet } from '../lib/print';
 import { checkAccess } from '../lib/exportGate';
 import { AI_OUTFITS, OUTFIT_CATALOG, OUTFIT_GROUPS, groupOf, isAiOutfit, onDevice, outfitParts, type OutfitGroup, type OutfitId, cloudConsent, setCloudConsent } from '../lib/outfit';
-import { cloudOutfitConfigured, cloudPaused } from '../lib/cloudOutfit';
+import { cloudOutfitConfigured } from '../config/cloud';
+import { cloudPaused } from '../lib/cloudOutfit';
 import { aiOutfitAvailable } from '../lib/aiOutfit';
 import { dressedOf, type AiOutfitRun } from '../lib/useAiOutfit';
 import type { LitImages, StudioLightRun } from '../lib/useStudioLight';
@@ -34,8 +35,11 @@ import { OptionalTag, Slider } from '../components/Controls';
 import { SKIN_KEYS, anyOn } from '../lib/retouch';
 import { useSkinMap } from '../lib/useSkinMap';
 import { Badges, OfficialLink, specLine } from '../components/PresetMeta';
-import { Icon, Photo, PHOTOS, ShieldIcon } from '../components/Art';
+import { Icon, Photo, ShieldIcon } from '../components/Art';
 import { pxLine, sizeLine } from './HomeScreen';
+import outfitNavy from '../assets/examples/outfit-navy.webp';
+import outfitBlack from '../assets/examples/outfit-black.webp';
+import outfitWhite from '../assets/examples/outfit-white.webp';
 
 interface Props {
   state: AppState;
@@ -970,7 +974,7 @@ function OutfitPanel({ state, set, editsNo, run }: { state: AppState; set: (p: P
 // Tile pictures: clothes alone, made with FLUX.2 [klein] 4B (see THIRD_PARTY_NOTICES.md).
 const TILES = import.meta.glob('../assets/outfits/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const OUTFIT_PHOTO = (id: Exclude<OutfitId, 'none'>): string | undefined =>
-  id === 'ai_navy' ? PHOTOS.outfitNavy : id === 'ai_black' ? PHOTOS.outfitBlack : id === 'ai_white' ? PHOTOS.outfitWhite : TILES[`../assets/outfits/${id}.webp`];
+  id === 'ai_navy' ? outfitNavy : id === 'ai_black' ? outfitBlack : id === 'ai_white' ? outfitWhite : TILES[`../assets/outfits/${id}.webp`];
 
 /** Tile picture for an outfit: the clothes alone (no head or neck). "None" is a dashed outline. */
 function OutfitThumb({ id }: { id: OutfitId }) {

@@ -13,6 +13,8 @@
     "build:artifact": "tsc --noEmit && vite build --mode artifact"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/noto-sans-thai": "^6.0.0",
     "@mediapipe/tasks-vision": "^1.2.3",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
