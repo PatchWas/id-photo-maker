@@ -1,5 +1,5 @@
 // Minimal one-page PDF writer: wraps a JPEG so it fills a page of an exact
-// paper size (e.g. 4×6 in or A4). No library needed; the JPEG bytes are
+// paper size (e.g. A5 or A4). No library needed; the JPEG bytes are
 // embedded as-is (DCTDecode), so there is no extra quality loss.
 
 const enc = new TextEncoder();

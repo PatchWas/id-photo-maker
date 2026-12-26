@@ -23,6 +23,7 @@ interface Props {
   state: AppState;
   single: HTMLCanvasElement | null;
   paper: Paper;
+  landscape: boolean;
   copies: number | null;
   cutGuides: boolean;
   stats: FrameStats | null;
@@ -38,7 +39,7 @@ interface ReadyFile {
 }
 
 /** Save sheet: format, pre-export checklist and compliance notice, then a last step with the folder to save to. */
-export default function ExportSheet({ open, onClose, mode, state, single, paper, copies, cutGuides, stats, bg, onAnother }: Props) {
+export default function ExportSheet({ open, onClose, mode, state, single, paper, landscape, copies, cutGuides, stats, bg, onAnother }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -75,7 +76,7 @@ export default function ExportSheet({ open, onClose, mode, state, single, paper,
     if (mode === 'single' && fmt === 'pdf') setFmt(p.digital?.format === 'png' ? 'png' : 'jpeg');
   }, [mode, fmt, p]);
 
-  const layout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies), [paper, p, copies]);
+  const layout = useMemo(() => layoutSheet(paper, p.width_mm, p.height_mm, p.dpi, copies, landscape), [paper, p, copies, landscape]);
 
   // Live file size of the single photo (for the checklist).
   useEffect(() => {
