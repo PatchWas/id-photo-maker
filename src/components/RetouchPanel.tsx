@@ -241,9 +241,9 @@ function StraightenBlock({ state, posture }: { state: AppState; posture: Posture
   const busy = run.status === 'working' || run.status === 'loading';
   const result = run.status === 'done' ? run.result : null;
   // after an undo, what was corrected no longer holds
-  const undone = !!result && (result.face || result.shoulders) && !state.posed && !state.retouch.shoulders;
+  const undone = !!result && (result.face || result.eyes || result.shoulders) && !state.posed && !state.retouch.shoulders;
   const done = undone ? null : result;
-  const fixed = done ? [done.head && t.postureHead, done.face && t.postureFace, done.shoulders && t.postureShoulders].filter((x) => x !== false) : [];
+  const fixed = done ? [done.head && t.postureHead, done.face && t.postureFace, done.eyes && t.postureEyes, done.shoulders && t.postureShoulders].filter((x) => x !== false) : [];
   const says = done
     ? [fixed.length ? t.postureDone(fixed) : !done.failed && (done.shouldersUnseen ? t.postureFaceStraight : t.postureStraight), done.shouldersUnseen && t.postureUnseen, state.posed?.head && t.postureCheck]
     : [!busy && !state.posed && t.postureIntro];

@@ -1,17 +1,18 @@
-// "Posture" in one click. It levels the head by turning the whole photo and evens out the shoulders. Only a
-// face that looks to one side, or a body too tilted to even out, needs the head redrawn by the AI model
-// (a large download). The wall behind the person is never bent. Everything runs on this device.
+// "Posture" in one click. It levels the head by turning the whole photo, turns the eyes to the camera, straightens
+// the neck and evens out the shoulders. Only a face or eyes that look far to one side, or a body too tilted to
+// even out, need the head redrawn by the AI model (a large download). The wall behind the person is never bent. Everything runs on this device.
 import { t } from '../i18n';
 import type { AppState } from '../state';
 import { detect } from './detect';
 import { refit } from './editing';
+import { eyeShift, FAR, turnEyes } from './eyes';
 import { measureFace } from './enhance';
 import { turn as turnPhoto, type Pt } from './geometry';
 import { gaze } from './headModel';
 import { redrawHead } from './headTurn';
 import { offWall } from './outfitModel';
 import { parse } from './parsing';
-import { ALIKE, evenShoulders, posturePlan, shoulderShape, shoulderTilt } from './posture';
+import { ALIKE, closeUp, evenShoulders, posturePlan, shoulderShape, shoulderTilt, type CloseMap, type ShoulderShape } from './posture';
 import { newCanvas } from './render';
 import { plainWallMask } from './upload';
 
@@ -21,6 +22,8 @@ export interface PostureResult {
   /** Which corrections were made. */
   head: boolean;
   face: boolean;
+  /** The eyes look at the camera now. */
+  eyes: boolean;
   shoulders: boolean;
   /** The shoulders are hidden or outside the photo, so they were left alone. */
   shouldersUnseen: boolean;
@@ -49,19 +52,23 @@ export async function correctPosture(s: AppState, signal: AbortSignal, progress:
   if (signal.aborted) return null;
   const found = { head: Math.abs(framing.rot - markers.roll) > LEVEL, shouldersUnseen: tilt == null, tooFar: plan.tooFar };
   const shape = map && shoulderShape(map, pts, src.width, src.height, markers.roll, yaw ?? 0);
-  const redraw = plan.face || (plan.tip !== 0 && (!shape || shape.tooMuch));
+  const aside = Math.abs(eyeShift(pts, yaw ?? 0)) > FAR; // too far to move the irises alone
+  const redraw = plan.face || aside || (plan.tip !== 0 && (!shape || shape.tooMuch));
   const drawn = redraw ? await redrawHead(src, pts, { face: plan.face, tip: plan.tip, gaze: gaze(pts) }, signal, progress) : null;
   if (drawn) await keepWall(drawn, src);
   if (signal.aborted) return null;
   let det = drawn && (await detect(drawn));
   const head = drawn && det?.markers && det.face ? { src: drawn, face: det.face, roll: det.markers.roll, yaw: det.quality?.pose?.yaw ?? 0 } : null;
   const redrawn = !!head;
-  const even = await balance(head ?? { src, face, roll: markers.roll, yaw: yaw ?? 0 });
-  const done = even ?? head?.src;
-  if (even) det = await detect(even);
+  const now = head ?? { src, face, roll: markers.roll, yaw: yaw ?? 0 };
+  // Eyes that look at the camera out of a face that still points elsewhere would only look odd.
+  const eyes = redrawn || !plan.face ? lookAtCamera(now.src, now.face, now.yaw) : null;
+  const even = await balance({ ...now, src: eyes ?? now.src });
+  const done = even ?? eyes ?? head?.src;
+  if (eyes || even) det = await detect(done!);
   if (signal.aborted) return null;
-  const failed = redraw && !redrawn;
-  if (!done || !det?.markers || !det.face) return { ...found, patch: level, face: false, shoulders: false, failed };
+  const failed = redraw && !redrawn && !(eyes && !plan.face && !plan.tip);
+  if (!done || !det?.markers || !det.face) return { ...found, patch: level, face: false, eyes: false, shoulders: false, failed };
   const { markers: m, face: f, quality: q } = det;
   const mask = s.mask?.method === 'edge' || !det.mask ? plainWallMask(done, s.bg.tolerance) : det.mask;
   return {
@@ -87,9 +94,24 @@ export async function correctPosture(s: AppState, signal: AbortSignal, progress:
       return { ...framed, ...level(framed) };
     },
     face: redrawn && plan.face,
+    eyes: !!eyes || (redrawn && aside),
     shoulders: (redrawn && plan.tip !== 0) || !!even,
     failed,
   };
+}
+
+/** A copy of the photo with the eyes on the camera, or null when they already are or can't be seen well. */
+export function lookAtCamera(src: HTMLCanvasElement, face: Pt[], yaw: number): HTMLCanvasElement | null {
+  const { width: W, height: H } = src;
+  const pts = face.map((p) => ({ x: p.x * W, y: p.y * H }));
+  const shift = eyeShift(pts, yaw);
+  if (!shift) return null;
+  const [out, ctx] = newCanvas(W, H);
+  ctx.drawImage(src, 0, 0);
+  const px = turnEyes(ctx.getImageData(0, 0, W, H).data, W, H, pts, shift);
+  if (!px) return null;
+  ctx.putImageData(new ImageData(px, W, H), 0, 0);
+  return out;
 }
 
 /** A copy of the photo with both shoulders alike, or null when they already are or can't be seen. */
@@ -97,11 +119,16 @@ export async function balance({ src, face, roll, yaw }: { src: HTMLCanvasElement
   const { width: W, height: H } = src;
   const pts = face.map((p) => ({ x: p.x * W, y: p.y * H }));
   let done: HTMLCanvasElement | null = null;
+  let twisted = false;
   // The second look catches what the first one could only guess, such as columns that hair or the arm had covered.
+  // It also straightens the neck: a crooked collar cuts the neck off to one side, so that has to be level first.
   for (let pass = 0; pass < 2; pass++) {
-    const map = await parse(done ?? src);
-    const shape = map && shoulderShape(map, pts, W, H, roll, yaw);
-    if (!shape || shape.uneven < ALIKE) break;
+    const now: HTMLCanvasElement = done ?? src;
+    const map = await parse(now);
+    const shape: ShoulderShape | null = map && shoulderShape(map, pts, W, H, roll, yaw, pass && !twisted ? await lookClose(now, pts) : null);
+    if (!shape) break;
+    twisted ||= shape.twisted;
+    if (shape.uneven < ALIKE) continue;
     const [out, ctx] = newCanvas(W, H);
     ctx.drawImage(done ?? src, 0, 0);
     const px = ctx.getImageData(0, 0, W, H);
@@ -109,6 +136,17 @@ export async function balance({ src, face, roll, yaw }: { src: HTMLCanvasElement
     done = out;
   }
   return done;
+}
+
+/** The person map of head and neck alone. */
+async function lookClose(src: HTMLCanvasElement, pts: Pt[]): Promise<CloseMap | null> {
+  const { x, y, size } = closeUp(pts);
+  const side = Math.min(MAP_SIDE, Math.max(1, Math.round(size)));
+  const [c, ctx] = newCanvas(side, side);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, (-x * side) / size, (-y * side) / size, (src.width * side) / size, (src.height * side) / size);
+  const map = await parse(c);
+  return map && { map, x, y, size };
 }
 
 /** Side of the pictures the person is looked for in. */

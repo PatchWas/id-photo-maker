@@ -156,5 +156,29 @@ describe('evening out the shoulders', () => {
     expect(centre(before, 400)).toBeGreaterThan(off - 2);
     expect(Math.abs(centre(after, 400))).toBeLessThan(5);
   });
+  it('straightens a neck that leans, and only when told where it is', () => {
+    const map = { ...body(0), skin: new Float32Array(W * H) };
+    const mid = (y: number) => 200 + Math.max(0, y - 250) * 0.15;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const o = y * W + x,
+          u = Math.abs(x - mid(y));
+        const head = ((x - 200) / 60) ** 2 + ((y - 200) / 80) ** 2 < 1;
+        map.background[o] = head || u < 34 || y > 330 + Math.abs(x - 200) * 0.2 ? 0 : 1;
+        map.skin[o] = head || (u < 34 && y < 335) ? 1 : 0;
+      }
+    const px = photo(map);
+    const neck = (p: Uint8ClampedArray, y: number) => {
+      let a = 200,
+        b = 200;
+      while (p[(y * W + a) * 4] < 130) a--;
+      while (p[(y * W + b) * 4] < 130) b++;
+      return (a + b) / 2 - 200;
+    };
+    const straight = evenShoulders(px, W, H, shoulderShape(map, pts, W, H, 0, 0)!);
+    expect(neck(px, 322)).toBeGreaterThan(9);
+    expect(Math.abs(neck(straight, 322))).toBeLessThan(5);
+    expect(shoulderShape(map, pts, W, H, 0, 0, null)!.neck.every((v) => v === 0)).toBe(true);
+  });
   it('leaves a person seen from the side alone', () => expect(shoulderShape(m, pts, W, H, 0, 40)).toBeNull());
 });
