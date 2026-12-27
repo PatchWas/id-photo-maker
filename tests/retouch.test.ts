@@ -72,15 +72,9 @@ describe('retouch', () => {
     expect(Math.hypot(...f(2, 150))).toBeLessThan(0.5);
   });
   it('never folds the picture, even with everything at the most', () => {
-    const f = shape({ slim: 100, jaw: 100, eyes: 100, nose: 100, shoulders: 50 })!;
+    const f = shape({ slim: 100, jaw: 100, eyes: 100, nose: 100 })!;
     for (let y = 0; y < H; y += 3) for (let x = 1; x < W; x++) expect(x + f(x, y)[0]).toBeGreaterThan(x - 1 + f(x - 1, y)[0]);
     for (let x = 0; x < W; x += 3) for (let y = 1; y < H; y++) expect(y + f(x, y)[1]).toBeGreaterThan(y - 1 + f(x, y - 1)[1]);
-  });
-  it('lowers only the shoulder the slider points to', () => {
-    const f = shape({ shoulders: 50 })!;
-    expect(f(190, 250)[1]).toBeLessThan(-2);
-    expect(f(10, 250)[1]).toBeCloseTo(0);
-    expect(f(190, 120)[1]).toBeCloseTo(0);
   });
   it('keeps the hair behind a slimmer face exactly where it was', () => {
     // striped hair on both sides, so any move shows

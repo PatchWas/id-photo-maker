@@ -12,6 +12,7 @@ import { useCutCheck } from '../lib/useCutCheck';
 import { touchedCutout } from '../lib/touchup';
 import { dressedOf, useAiOutfit } from '../lib/useAiOutfit';
 import { useAiEnhance } from '../lib/useAiEnhance';
+import { usePosture } from '../lib/usePosture';
 import { useStudioLight } from '../lib/useStudioLight';
 import { useHistory } from '../lib/useHistory';
 import { plainWallMask } from '../lib/upload';
@@ -81,6 +82,8 @@ export default function EditorHost({ state, set, visible, onBack, onAnother, onO
   const cut = useMemo(() => (baseCut && cutSrc && state.touch ? touchedCutout(baseCut, cutSrc, state.touch) : baseCut), [baseCut, cutSrc, state.touch]);
   // AI enhance (optional, cloud): a clearer copy of the photo, when the user asks for it.
   const aiEnhance = useAiEnhance(state, set, !!preset && preset.digital_edits_allowed !== 'no' && !doNotCrop);
+  // Posture correction (optional): straightens the head and shoulders, on this device.
+  const posture = usePosture(state, set);
   // Studio light (optional): evens out the light on the person, on this device.
   const studioLight = useStudioLight(state, cut, dressed?.layer ?? null);
 
@@ -99,6 +102,7 @@ export default function EditorHost({ state, set, visible, onBack, onAnother, onO
       maskMethod={cutMask?.method ?? null}
       studioLight={studioLight}
       aiEnhance={aiEnhance}
+      posture={posture}
       edits={edits}
       onBack={onBack}
       onAnother={onAnother}

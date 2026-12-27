@@ -26,6 +26,9 @@ interface Props {
   flat?: boolean;
 }
 
+/** The photo as uploaded, for the "Original" view. */
+const uploadedOf = ({ posed, aiEnhance }: AppState) => (posed ? (posed.before.aiEnhance.base ?? posed.before.photo)?.src : aiEnhance.on ? aiEnhance.base?.src : null);
+
 /** Live preview of the ID photo at its true output pixels, scaled to fit, with optional guides. */
 export default function Stage({ state, spec, cut, outfitLayer, light, skinMap, guides, original, interactive, onFraming, label, width, flat }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -38,7 +41,7 @@ export default function Stage({ state, spec, cut, outfitLayer, light, skinMap, g
     const c = canvas.current;
     if (!c || !photo || !framing) return;
     const id = requestAnimationFrame(() => {
-      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, uploaded: state.aiEnhance.on ? state.aiEnhance.base?.src : null, cut, framing, bg, retouch: state.retouch, face: state.face, skinMap, markers, outfitLayer, sharpen: sharpenAmount(state), light }, original);
+      renderPhoto(c.getContext('2d')!, W, H, { src: photo.src, uploaded: uploadedOf(state), cut, framing, bg, retouch: state.retouch, face: state.face, skinMap, markers, outfitLayer, sharpen: sharpenAmount(state), light }, original);
     });
     return () => cancelAnimationFrame(id);
   }, [photo, framing, cut, bg, state.retouch, state.face, skinMap, outfitLayer, light, state.enhance, markers, original, W, H]); // eslint-disable-line react-hooks/exhaustive-deps

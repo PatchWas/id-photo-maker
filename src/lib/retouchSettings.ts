@@ -8,8 +8,9 @@ export interface Retouch {
   jaw: number; // 0..100
   eyes: number; // 0..100
   nose: number; // 0..100
-  /** Level the shoulders: + lowers the one on the right of the photo, - the one on the left. */
-  shoulders: number; // -50..50
+  // posture (src/lib/posture.ts)
+  /** Level the shoulders, in degrees: + lowers the one on the right of the photo and lifts the other. */
+  shoulders: number; // -12..12
   // skin
   whiten: number; // 0..100
   tone: number; // -50 (cool) .. 50 (warm)

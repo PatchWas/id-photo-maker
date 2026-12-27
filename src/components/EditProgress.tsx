@@ -14,6 +14,7 @@ const HINT: Record<EditKind, () => string> = {
   outfitCloud: () => t.outfitCloudWorking,
   background: () => t.bgWorking,
   light: () => t.lightWorking,
+  posture: () => t.postureWorking,
 };
 
 /** The progress popup with the magic wand, for the slow edits in the editor. `succeeded` tells if an edit that just ended worked. */
@@ -54,7 +55,7 @@ export default function EditProgress({ job, succeeded, onCancel }: { job: EditJo
       seconds={EDIT_SECONDS[shown.kind]}
       hint={HINT[shown.kind]()}
       download={download}
-      downloadHint={shown.kind === 'light' ? t.lightLoading : shown.kind === 'background' ? t.bgLoading : t.outfitAiLoading}
+      downloadHint={shown.kind === 'light' ? t.lightLoading : shown.kind === 'background' ? t.bgLoading : shown.kind === 'posture' ? t.postureLoading : t.outfitAiLoading}
       onCancel={() => onCancel(shown.kind)}
     />
   );

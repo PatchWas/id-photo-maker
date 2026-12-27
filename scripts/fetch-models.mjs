@@ -246,3 +246,58 @@ else {
     console.warn(`WARNING: studio light model not available (${e.message}). The app will hide Studio light.`);
   }
 }
+
+// Head model of the Posture button (optional feature, "not for official documents"): LivePortrait (MIT),
+// made ready for browsers with training/posture/export.py and published as a release asset of this repository
+// (never committed). Each file in it is checked against its SHA-256. If it can't be fetched the build goes
+// on, and the app says the face can't be straightened. POSTURE_ZIP=/path/posture-model.zip uses a local copy.
+const POSTURE = {
+  version: 'v1',
+  url: 'https://github.com/PatchWas/id-photo-maker/releases/download/posture-model-v1/posture-model.zip',
+  // in the order they run
+  files: {
+    motion: '97923252e2cd0c02ae4987b4e412b1cafd41a06bbed23f8f29803e0ace1ab857',
+    stitch: '959af86b183e4e21114503b6615ff418efb28e9500501891e50a31c27affa8a7',
+    bend: '5723908d459fc1efc15fc2ef7d76e9de6cb5af2dcf9cf275b60f53ec0695bcea',
+    middle: 'd348126633331a6f9f96a21fae86bf9513f90496de37263d971e5b40e73f1cdb',
+    draw: 'f63d2a9285515687a39ed7d56c4632cb1222e60a293d84a0789e80a178ceeaa3',
+  },
+};
+const pOut = join(root, 'public', 'posture');
+const pManifest = join(pOut, 'manifest.json');
+let havePosture = false;
+try {
+  havePosture = JSON.parse(await readFile(pManifest, 'utf8')).dir === POSTURE.version;
+} catch {}
+if (havePosture) console.log('exists  posture model');
+else {
+  try {
+    await rm(pOut, { recursive: true, force: true });
+    await mkdir(join(pOut, POSTURE.version), { recursive: true });
+    let zip;
+    if (process.env.POSTURE_ZIP) zip = await readFile(process.env.POSTURE_ZIP);
+    else {
+      const res = await fetch(POSTURE.url);
+      if (!res.ok) throw new Error(`download failed: ${res.status} ${POSTURE.url}`);
+      zip = Buffer.from(await res.arrayBuffer());
+    }
+    const manifest = { dir: POSTURE.version, bytes: 0, files: {} };
+    for (const [name, sha256] of Object.entries(POSTURE.files)) {
+      const buf = unzipOne(zip, `${name}.onnx`);
+      const hash = createHash('sha256').update(buf).digest('hex');
+      if (hash !== sha256) throw new Error(`checksum mismatch for ${name} (${hash})`);
+      manifest.bytes += buf.length;
+      manifest.files[name] = [];
+      for (let i = 0; i * PART < buf.length; i++) {
+        const part = `${name}-${i}.bin`;
+        await writeFile(join(pOut, POSTURE.version, part), buf.subarray(i * PART, (i + 1) * PART));
+        manifest.files[name].push(part);
+      }
+    }
+    await writeFile(pManifest, JSON.stringify(manifest, null, 2));
+    console.log('fetched', `posture model ${(manifest.bytes / 1e6).toFixed(1)} MB`);
+  } catch (e) {
+    await rm(pOut, { recursive: true, force: true });
+    console.warn(`WARNING: posture model not available (${e.message}). The app will not straighten faces.`);
+  }
+}

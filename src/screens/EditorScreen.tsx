@@ -28,6 +28,7 @@ import ScrollRow from '../components/ScrollRow';
 import MarkerEditor from '../components/MarkerEditor';
 import AreaBrush from '../components/AreaBrush';
 import BottomSheet from '../components/BottomSheet';
+import type { PostureRun } from '../lib/usePosture';
 import EditProgress from '../components/EditProgress';
 import ExportSheet from '../components/ExportSheet';
 import ResultPreview from '../components/ResultPreview';
@@ -62,6 +63,7 @@ interface Props {
   studioLight: { run: StudioLightRun; lit: LitImages };
   /** AI enhance run (cloud, optional). */
   aiEnhance: AiEnhanceRun;
+  posture: PostureRun;
   /** Undo / redo. */
   edits: EditHistory;
   onBack: () => void;
@@ -98,7 +100,7 @@ const SWATCHES = ['#FFFFFF', '#F0F0F0', '#438EDB', '#9CC3F0', '#D9001B'];
 const TAP_MS = 350;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, fineMask, onCancelFineMask, maskMethod, studioLight, aiEnhance, edits, onBack, onAnother, onPickPreset, onOpenAll }: Props) {
+export default function EditorScreen({ state, set, refit, spec, cut, baseCut, aiOutfit, fineMask, onCancelFineMask, maskMethod, studioLight, aiEnhance, posture, edits, onBack, onAnother, onPickPreset, onOpenAll }: Props) {
   const p = state.preset!;
   const photo = state.photo!;
   const doNotCrop = isDoNotCrop(p);
@@ -145,10 +147,11 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
   // outfit in the background, and the popup would interrupt the drag.
   const { id: outfitId, cloud: outfitCloud } = state.outfit;
   const outfitBy = outfitCloud && cloudOutfitConfigured() && !cloudPaused() && cloudConsent() === 'yes' ? 'cloud' : isAiOutfit(outfitId) && onDevice(outfitId) ? 'device' : null;
-  const job = markersOpen ? null : editJob({ outfit: aiOutfit, outfitBy, background: fineMask, light: studioLight.run, enhance: aiEnhance.status });
-  const editSucceeded = (k: EditKind) => !markersOpen && (k === 'enhance' ? state.aiEnhance.on : k === 'light' ? studioLight.run.status === 'done' : k === 'background' ? fineMask.status === 'done' : aiOutfit.status === 'done');
+  const job = markersOpen ? null : editJob({ outfit: aiOutfit, outfitBy, background: fineMask, light: studioLight.run, enhance: aiEnhance.status, posture: posture.run });
+  const editSucceeded = (k: EditKind) => !markersOpen && (k === 'enhance' ? state.aiEnhance.on : k === 'posture' ? posture.run.status === 'done' : k === 'light' ? studioLight.run.status === 'done' : k === 'background' ? fineMask.status === 'done' : aiOutfit.status === 'done');
   const cancelEdit = (k: EditKind) => {
     if (k === 'enhance') aiEnhance.toggle(false);
+    else if (k === 'posture') posture.clear();
     else if (k === 'background') onCancelFineMask();
     else if (k === 'light') edits.amend((s) => ({ light: { ...s.light, on: false } }));
     else edits.amend((s) => ({ outfit: { ...s.outfit, id: 'none' } }));
@@ -404,7 +407,7 @@ export default function EditorScreen({ state, set, refit, spec, cut, baseCut, ai
           ) : tab === 'background' ? (
             <BackgroundPanel state={state} set={set} method={maskMethod} />
           ) : tab === 'retouch' ? (
-            <RetouchPanel state={state} set={set} editsNo={editsNo} light={studioLight.run} aiEnhance={aiEnhance} />
+            <RetouchPanel state={state} set={set} editsNo={editsNo} light={studioLight.run} aiEnhance={aiEnhance} posture={posture} />
           ) : (
             <OutfitPanel state={state} set={set} editsNo={editsNo} run={aiOutfit} />
           )}
