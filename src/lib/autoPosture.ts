@@ -94,15 +94,21 @@ export async function correctPosture(s: AppState, signal: AbortSignal, progress:
 
 /** A copy of the photo with both shoulders alike, or null when they already are or can't be seen. */
 export async function balance({ src, face, roll, yaw }: { src: HTMLCanvasElement; face: Pt[]; roll: number; yaw: number }): Promise<HTMLCanvasElement | null> {
-  const map = await parse(src);
   const { width: W, height: H } = src;
-  const shape = map && shoulderShape(map, face.map((p) => ({ x: p.x * W, y: p.y * H })), W, H, roll, yaw);
-  if (!shape || shape.uneven < ALIKE) return null;
-  const [out, ctx] = newCanvas(W, H);
-  ctx.drawImage(src, 0, 0);
-  const px = ctx.getImageData(0, 0, W, H);
-  ctx.putImageData(new ImageData(evenShoulders(px.data, W, H, shape), W, H), 0, 0);
-  return out;
+  const pts = face.map((p) => ({ x: p.x * W, y: p.y * H }));
+  let done: HTMLCanvasElement | null = null;
+  // The second look catches what the first one could only guess, such as columns that hair or the arm had covered.
+  for (let pass = 0; pass < 2; pass++) {
+    const map = await parse(done ?? src);
+    const shape = map && shoulderShape(map, pts, W, H, roll, yaw);
+    if (!shape || shape.uneven < ALIKE) break;
+    const [out, ctx] = newCanvas(W, H);
+    ctx.drawImage(done ?? src, 0, 0);
+    const px = ctx.getImageData(0, 0, W, H);
+    ctx.putImageData(new ImageData(evenShoulders(px.data, W, H, shape), W, H), 0, 0);
+    done = out;
+  }
+  return done;
 }
 
 /** Side of the pictures the person is looked for in. */

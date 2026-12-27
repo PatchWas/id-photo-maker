@@ -131,5 +131,30 @@ describe('evening out the shoulders', () => {
     expect(shape.tooMuch).toBe(false);
     expect(shoulderShape(body(20), pts, W, H, 0)!.tooMuch).toBe(true);
   });
+  it('brings a body that stands beside the head under it, arms included', () => {
+    const off = 18; // the body is this far to the right of the head
+    const map = { ...body(0), skin: new Float32Array(W * H) };
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const o = y * W + x,
+          u = Math.abs(x - 200 - off * (y > 290 ? 1 : 0));
+        const head = ((x - 200) / 60) ** 2 + ((y - 200) / 80) ** 2 < 1;
+        map.background[o] = head || (y > 270 && u < 40) || (y > 320 + u * 0.2 && u < 140) ? 0 : 1;
+        map.skin[o] = head || (y > 270 && u < 30 && y < 345 - u) ? 1 : 0;
+      }
+    const beside = shoulderShape(map, pts, W, H, 0)!;
+    const before = photo(map),
+      after = evenShoulders(before, W, H, beside);
+    /** How far the middle between both arms is to the right of the head. */
+    const centre = (px: Uint8ClampedArray, y: number) => {
+      let a = 45,
+        b = W - 5;
+      while (px[(y * W + a) * 4] > 130) a++;
+      while (px[(y * W + b) * 4] > 130) b--;
+      return (a + b) / 2 - 200;
+    };
+    expect(centre(before, 400)).toBeGreaterThan(off - 2);
+    expect(Math.abs(centre(after, 400))).toBeLessThan(5);
+  });
   it('leaves a person seen from the side alone', () => expect(shoulderShape(m, pts, W, H, 0, 40)).toBeNull());
 });

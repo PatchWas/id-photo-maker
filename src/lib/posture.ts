@@ -59,6 +59,8 @@ export interface BodyMap {
   h: number;
   background: Float32Array;
   hair: Float32Array;
+  /** Face, neck and body skin, to find the middle of the collar. */
+  skin?: Float32Array;
 }
 
 /** How many of the 30 columns must show a shoulder on both sides. A sliver in the corner of a close-up tells nothing. */
@@ -137,17 +139,32 @@ export function shoulderTilt(map: BodyMap, pts: Pt[], W: number, H: number, roll
 /** Columns the shoulders are compared in, from the neck outwards, in half face widths. */
 const COLUMN = 0.05,
   NECK = 0.75,
-  REACH = 3.2;
+  REACH = 3.6;
 /** Most a shoulder is moved up or down, in half face widths. More would show on the sleeves. */
-const MAX_MOVE = 0.5;
+const MAX_MOVE = 0.6;
+/** Most the collar and the edges of the neck are moved to the side, and the arms in or out, in half face widths. */
+const MAX_ASIDE = 0.4;
+const TWISTED = 0.45;
+/** Where the neck meets the shoulders. */
+const NECK_SIDE = 0.85;
+
+interface ShoulderSide {
+  /** Per column: the outline in the photo. */
+  line: Float32Array;
+  /** Per column: the outline after the sideways part, before it goes up or down. */
+  next: Float32Array;
+  /** Per column: how much of a shoulder (not hair) is seen there (0..1). */
+  seen: Float32Array;
+  /** Per column: how far to the right of it the new content comes from. */
+  slide: Float32Array;
+}
 
 export interface ShoulderShape {
   mid: Pt;
   hw: number;
   roll: number;
-  /** Per column: the outline on the left and right of the photo, and how much of a shoulder (not hair) is seen there (0..1). */
-  left: { line: Float32Array; seen: Float32Array };
-  right: { line: Float32Array; seen: Float32Array };
+  left: ShoulderSide;
+  right: ShoulderSide;
   /** Per column: how far the right side has to go down and the left side up to meet in the middle. */
   move: Float32Array;
   /** The biggest difference between the sides, in half face widths. */
@@ -194,13 +211,54 @@ export function shoulderShape(map: BodyMap, pts: Pt[], W: number, H: number, rol
   const l = look(-1),
     r = look(1);
   // Outside the shoulder the outline drops down the arm: a height tells nothing there.
-  const last = (a: (number | null)[]) => {
-    const steep = a.findIndex((v, i) => v != null && a[i - 4] != null && v - a[i - 4]! > 4 * COLUMN * hw * 1.4);
-    return steep < 0 ? n : steep - 4;
+  const end = (a: (number | null)[]) => {
+    // (close to the neck a steep line is the collar)
+    const steep = a.findIndex((v, i) => i * COLUMN > 1.4 && v != null && a[i - 4] != null && v - a[i - 4]! > 4 * COLUMN * hw * 1.4);
+    return steep < 0 ? null : steep - 4;
   };
-  const end = Math.min(last(l), last(r));
-  const diff = l.map((v, i) => (v == null || r[i] == null || i > end ? null : (v - r[i]!) / 2));
-  if (diff.filter((v) => v != null).length < MIN_COLUMNS) return null;
+  const endL = end(l),
+    endR = end(r);
+  if (l.filter((v, i) => v != null && r[i] != null && i <= Math.min(endL ?? n, endR ?? n)).length < MIN_COLUMNS) return null;
+
+  // Sideways: the middle of the collar, the edges of the neck and the arms each go to where they mirror the other side.
+  const limit = (v: number, most: number) => Math.min(most, Math.max(-most, v));
+  const seat = l.concat(r).filter((v) => v != null).sort((p, q) => p! - q!)[0]!; // top of the shoulders
+  const arms = armSpan(map, mid, hw, W, H, roll, seat);
+  const uneven = arms ? (arms[1] - arms[0]) / 2 : 0;
+  // One arm much further out: the body is turned away. Moving its collar would tear it off the neck.
+  const twisted = Math.abs(uneven) > TWISTED;
+  const middleOff = twisted ? 0 : collar(map, mid, hw, W, H, roll);
+  const neckOff = twisted ? 0 : limit(neckSide(map, mid, hw, W, H, roll) ?? middleOff / 2, MAX_ASIDE);
+  const aside = limit(middleOff, MAX_ASIDE);
+  const armOff = limit(uneven, twisted ? MAX_ASIDE / 2 : MAX_ASIDE);
+  const reach = arms ? (arms[0] + arms[1]) / 2 : 2.4;
+  const slide = () =>
+    smoothed(
+      Float32Array.from({ length: n }, (_, i) => {
+        const u = i * COLUMN;
+        const between = (a: number, b: number, from: number, to: number) => a + (b - a) * Math.min(1, Math.max(0, (u - from) / (to - from)));
+        const v = u < NECK_SIDE ? between(aside, neckOff, 0, NECK_SIDE) : u < reach ? between(neckOff, armOff, NECK_SIDE, reach) : between(armOff, 0, reach + 0.3, reach + 1.5);
+        return v * hw;
+      }),
+      2,
+    );
+  const slides = [slide(), slide()]; // both sides move the same way: what one arm gains the other loses
+
+  const lines = [filled(l), filled(r)];
+  const known = [l, r].map((a) => Float32Array.from(a, (v) => (v == null ? 0 : 1)));
+  /** What stands in a column after the sideways part. */
+  const slid = (a: Float32Array, k: 0 | 1) =>
+    a.map((_, i) => {
+      const c = Math.min(n - 1.001, Math.max(0, i + ((k ? 1 : -1) * slides[k][i]) / (COLUMN * hw)));
+      const j = Math.floor(c);
+      return a[j] + (a[j + 1] - a[j]) * (c - j);
+    });
+  const [nl, nr] = [slid(lines[0], 0), slid(lines[1], 1)],
+    [kl, kr] = [slid(known[0], 0), slid(known[1], 1)];
+  const last = Math.min(endL ?? n, endR ?? n);
+  const diff = Array.from(nl, (v, i) => (kl[i] < 0.99 || kr[i] < 0.99 || i > last ? null : (v - nr[i]) / 2));
+  if (diff.every((v) => v == null)) return null;
+
   const cap = MAX_MOVE * hw;
   // From the middle of the chest outwards the movement grows evenly, as when a body turns, so the collar gets no kink.
   const near = Math.round((NECK + 0.15) / COLUMN);
@@ -208,14 +266,123 @@ export function shoulderShape(map: BodyMap, pts: Pt[], W: number, H: number, rol
   const beside = wanted.map((v) => Math.min(cap, Math.max(-cap, v)));
   const move = smoothed(beside.map((v, i) => (i < near ? (beside[near] * i) / near : v)), 2);
   move[0] = 0;
-  const line = (a: (number | null)[]) => ({ line: smoothed(filled(a), 1), seen: smoothed(Float32Array.from(a, (v) => (v == null ? 0 : 1)), 2) });
-  return { mid, hw, roll, left: line(l), right: line(r), move, uneven: (2 * Math.max(...move.map(Math.abs))) / hw, tooMuch: wanted.some((v) => Math.abs(v) > cap) };
+  // Down the arm a column has no outline to keep to: there the arm and the wall beside it move together.
+  const arm = Math.min(n - 1, last);
+  const flat = (a: Float32Array) => smoothed(a.map((v, i) => (i > arm ? a[arm] : v)), 1);
+  const side = (k: 0 | 1): ShoulderSide => ({
+    line: flat(lines[k]),
+    next: flat(k ? nr : nl),
+    seen: smoothed(known[k].map((v, i) => (last < n && i > last - 3 ? 0 : Math.min(v, (k ? kr : kl)[i]))), 2),
+    slide: slides[k],
+  });
+  const most = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  return {
+    mid,
+    hw,
+    roll,
+    left: side(0),
+    right: side(1),
+    move,
+    uneven: Math.max(2 * most(move), most(slides[0]), most(slides[1])) / hw,
+    tooMuch: wanted.some((v) => Math.abs(v) > cap),
+  };
+}
+
+/** Looks at a map in half face widths: to the side of the chin and down from it. -1 = outside the photo. */
+const lookup = (map: BodyMap, mid: Pt, hw: number, W: number, H: number, roll: number) => {
+  const cos = Math.cos(roll) * hw,
+    sin = Math.sin(roll) * hw;
+  return (u: number, v: number) => {
+    const i = Math.floor(((mid.x + u * cos - v * sin) / W) * map.w),
+      j = Math.floor(((mid.y + u * sin + v * cos) / H) * map.h);
+    return i >= 0 && j >= 0 && i < map.w && j < map.h ? j * map.w + i : -1;
+  };
+};
+const median = (a: number[]) => a.sort((p, q) => p - q)[a.length >> 1];
+
+/** How far each arm reaches to the left and right below the shoulders; null when one of them is cut off by the photo. */
+function armSpan(map: BodyMap, mid: Pt, hw: number, W: number, H: number, roll: number, seat: number): [number, number] | null {
+  const at = lookup(map, mid, hw, W, H, roll);
+  const spans: [number, number][] = [];
+  for (let v = seat / hw + 0.9; v < seat / hw + 1.6; v += 0.05) {
+    const edge = (side: 1 | -1) => {
+      for (let u = 1; u < 3.4; u += 0.02) {
+        const o = at(side * u, v);
+        if (o < 0) return null;
+        // the wall must go on: at the edge of the photo the map is often wrong
+        const next = at(side * (u + 0.12), v);
+        if (map.background[o] >= 0.5) return next >= 0 && map.background[next] >= 0.5 ? u : null;
+      }
+      return null;
+    };
+    const a = edge(-1),
+      b = edge(1);
+    if (a != null && b != null) spans.push([a, b]);
+  }
+  return spans.length < 5 ? null : [median(spans.map((s) => s[0])), median(spans.map((s) => s[1]))];
+}
+
+/** How far the neck stands to the side of the chin where it meets the shoulders; null when hair hides its edges. */
+function neckSide(map: BodyMap, mid: Pt, hw: number, W: number, H: number, roll: number): number | null {
+  const at = lookup(map, mid, hw, W, H, roll);
+  const rows: number[] = [];
+  for (let v = 0; v < 1.2; v += 0.03) {
+    const edge = (side: 1 | -1) => {
+      for (let u = 0.2; u < 1.15; u += 0.02) {
+        const o = at(side * u, v);
+        if (o < 0) return null;
+        if (map.background[o] >= 0.5) return map.hair[at(side * (u - 0.08), v)] > 0.4 ? null : u;
+      }
+      return null;
+    };
+    const a = edge(-1),
+      b = edge(1);
+    if (a != null && b != null) rows.push((b - a) / 2);
+  }
+  return rows.length < 4 ? null : median(rows.slice(-4)); // the lowest rows, just above the shoulders
+}
+
+/** How far the lowest point of the bare neck (the middle of the collar) is to the side of the chin, in half face widths; 0 when unclear. */
+function collar(map: BodyMap, mid: Pt, hw: number, W: number, H: number, roll: number): number {
+  if (!map.skin) return 0;
+  const cos = Math.cos(roll),
+    sin = Math.sin(roll);
+  const skin = (u: number, v: number) => {
+    const i = Math.floor(((mid.x + u * cos - v * sin) / W) * map.w),
+      j = Math.floor(((mid.y + u * sin + v * cos) / H) * map.h);
+    return i >= 0 && j >= 0 && i < map.w && j < map.h && map.skin![j * map.w + i] > 0.5;
+  };
+  const d = hw * 0.04;
+  // Follow the skin down from the chin, row by row; each row keeps to what touches the one above.
+  let at = 0,
+    found: number | null = null;
+  const rows: number[] = [];
+  for (let v = hw * 0.1; ; v += d) {
+    let a = at,
+      b = at;
+    if (!skin(at, v)) {
+      const near = [1, -1, 2, -2, 3, -3].find((k) => skin(at + k * d, v));
+      if (near == null) break;
+      a = b = at + near * d;
+    }
+    while (b < hw * 1.3 && skin(b + d, v)) b += d;
+    while (a > -hw * 1.3 && skin(a - d, v)) a -= d;
+    // bare shoulders, a hand, or a neckline out of sight
+    if (b - a > hw * 2.2 || v > hw * 2.2) return 0;
+    at = (a + b) / 2;
+    rows.push(at);
+    found = v;
+  }
+  if (found == null || found < hw * 0.25) return 0;
+  const low = rows.slice(-3);
+  const u = low.reduce((p, q) => p + q, 0) / low.length;
+  return Math.abs(u) > hw * 0.6 ? 0 : u / hw;
 }
 
 /**
- * Draw the photo with both shoulders alike. The body moves up or down under its own outline; the wall
+ * Draw the photo with both shoulders alike. The body moves up, down and sideways under its own outline; the wall
  * behind it stays where it is, and the strip that a lowered shoulder uncovers is filled with the wall
- * right above it. Head, neck and the middle of the chest stay too.
+ * right above it. The head stays too.
  */
 export function evenShoulders(src: Uint8ClampedArray, W: number, H: number, s: ShoulderShape): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(src);
@@ -240,26 +407,38 @@ export function evenShoulders(src: Uint8ClampedArray, W: number, H: number, s: S
         f = c - i;
       const at = (a: Float32Array) => a[i] + (a[i + 1] - a[i]) * f;
       const move = at(s.move) * (u < 0 ? -1 : 1); // + = down
-      if (Math.abs(move) < 0.02) continue;
+      const slide = at(side.slide);
+      if (Math.abs(move) < 0.02 && Math.abs(slide) < 0.02) continue;
       const line = at(side.line),
         seen = at(side.seen);
-      const take = (tv: number, into: Float32Array) => {
+      const take = (du: number, tv: number, into: Float32Array) => {
         const k = tv - v;
-        sample(src, W, H, x - k * sin, y + k * cos, into);
+        sample(src, W, H, x + du * cos - k * sin, y + du * sin + k * cos, into);
       };
       // A lifted body needs more photo below; near the bottom edge it stretches instead.
       const room = (H - 1.5 - y) / cos;
       const from = v - (move < 0 ? -within(-move, room) : move);
-      const edge = line + move - rim;
+      const edge = at(side.next) + move - rim;
       const isBody = smoothstep(edge - fade, edge, v);
-      take(from, body);
+      take(slide, from, body);
       if (isBody < 1 && seen > 0) {
         const last = line - rim - fade;
-        take(v < last ? v : last - (v - last) * 0.6, wall);
+        take(0, v < last ? v : last - (v - last) * 0.6, wall);
       }
-      // Hair hangs over the outline here: bend it along softly instead of cutting it from the wall.
-      // The same below the neck, where there is no outline: jaw and chin stay.
-      if (seen < 1) take(v - (v - from) * smoothstep(Math.max(-0.3 * s.hw, line - 1.2 * s.hw), Math.max(0.4 * s.hw, line), v), bent);
+      // Hair hangs over the outline here: bend it along softly instead of cutting it from the wall. The
+      // same below the neck, where there is no outline: the movement grows from the jaw (which rises
+      // towards the ears) down to the outline, so both ways put the edge of the clothes in the same place.
+      if (seen < 1) {
+        const out = Math.min(1, Math.abs(u) / (NECK_SIDE * s.hw));
+        // just under the jaw line, whose shadow would smear if it were stretched
+        const jaw = (0.1 - 1.3 * (1 - Math.sqrt(1 - Math.min(1, Math.abs(u) / s.hw) ** 2))) * s.hw;
+        const end = 0.6 * s.hw * (1 - out) + (edge - rim) * out;
+        // over well more than the distance moved, or the skin would fold; and never up into the jaw
+        const start = Math.max(jaw, Math.min(-0.35 * s.hw * out, end - Math.max(0.3 * s.hw, 2 * Math.abs(move))));
+        const low = Math.max(end, start + Math.max(0.1 * s.hw, 3 * Math.abs(move) * (1 - out) + 1.8 * Math.abs(move) * out));
+        const w = smoothstep(start, low, v);
+        take(slide * w, v - (v - from) * w, bent);
+      }
       const o = (y * W + x) * 4;
       for (let k = 0; k < 4; k++) {
         const cut = isBody >= 1 || seen <= 0 ? body[k] : wall[k] + (body[k] - wall[k]) * isBody;
